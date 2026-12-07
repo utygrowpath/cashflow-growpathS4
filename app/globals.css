@@ -1,26 +1,62 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --warm-cream: #fff9f0;
+  --soft-ivory: #fffdf8;
+  --charcoal: #30302f;
+  --royal-navy: #2b4869;
+  --royal-navy-hover: #223a55;
+  --terracotta: #8d493a;
+  --terracotta-hover: #753b2e;
+  --amber: #d98a1c;
+  --warm-border: #eadbbd;
+  --descriptive-text: #625b54;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-warm-cream: var(--warm-cream);
+  --color-soft-ivory: var(--soft-ivory);
+  --color-charcoal: var(--charcoal);
+  --color-royal-navy: var(--royal-navy);
+  --color-royal-navy-hover: var(--royal-navy-hover);
+  --color-terracotta: var(--terracotta);
+  --color-terracotta-hover: var(--terracotta-hover);
+  --color-amber: var(--amber);
+  --color-warm-border: var(--warm-border);
+  --color-descriptive: var(--descriptive-text);
+
+  --color-background: var(--warm-cream);
+  --color-foreground: var(--charcoal);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background-color: var(--warm-cream);
+  color: var(--charcoal);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--warm-cream);
+  color: var(--charcoal);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+}
+
+/* Visible keyboard focus ring using Amber token */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* Respect reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
