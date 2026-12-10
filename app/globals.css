@@ -9,6 +9,7 @@
   --terracotta: #8d493a;
   --terracotta-hover: #753b2e;
   --amber: #d98a1c;
+  --amber-focus: #a65f12;
   --warm-border: #eadbbd;
   --descriptive-text: #625b54;
 }
@@ -43,10 +44,54 @@ body {
   line-height: 1.5;
 }
 
-/* Visible keyboard focus ring using Amber token */
+/* Visible keyboard focus ring with contrast against the warm surfaces */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--amber-focus);
   outline-offset: 2px;
+}
+
+.price-input-field:focus-within {
+  border-color: var(--amber-focus);
+}
+
+#product-price:focus-visible {
+  outline: none;
+}
+
+@layer base {
+  :where(
+    a[href],
+    button:not(:disabled),
+    summary,
+    select:not(:disabled),
+    label[for],
+    input[type="checkbox"]:not(:disabled),
+    input[type="radio"]:not(:disabled),
+    [role="button"]:not([aria-disabled="true"])
+  ) {
+    cursor: pointer;
+    transition: filter 120ms ease;
+  }
+
+  :where(a[href], button:not(:disabled)):hover {
+    filter: brightness(0.96);
+  }
+
+  :where(a[href], button:not(:disabled)):active {
+    filter: brightness(0.9);
+  }
+
+  :where(button:disabled, select:disabled, input:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+}
+
+* {
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
 }
 
 /* Respect reduced motion preference */
