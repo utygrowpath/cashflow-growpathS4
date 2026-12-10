@@ -208,6 +208,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  if (pathname.startsWith("/tenant")) {
+    return <>{children}</>;
+  }
+
   return (
     <div className="flex min-h-screen bg-warm-cream text-charcoal">
       {/* Skip link */}
