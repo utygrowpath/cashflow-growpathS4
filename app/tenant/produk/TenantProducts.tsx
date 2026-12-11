@@ -13,6 +13,7 @@ import {
   type TenantProduct,
 } from "@/lib/tenant-preview";
 import { TenantNavigation } from "@/app/tenant/components/TenantNavigation";
+import { TenantFeedbackDialog, type TenantFeedback } from "@/app/tenant/components/TenantFeedbackDialog";
 
 interface ProductFormState {
   name: string;
@@ -32,6 +33,11 @@ const EMPTY_FORM: ProductFormState = {
   active: false,
 };
 
+const PRODUCT_STATUSES = [
+  { value: true, label: "Aktif" },
+  { value: false, label: "Nonaktif" },
+] as const;
+
 function formatGroupedDigits(value: string) {
   const digits = value.replace(/\D/g, "").slice(0, 16);
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -44,11 +50,14 @@ export function TenantProducts() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
   const [formError, setFormError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [feedback, setFeedback] = useState<TenantFeedback | null>(null);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [activeCategoryIndex, setActiveCategoryIndex] = useState(0);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [activeStatusIndex, setActiveStatusIndex] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const categoryRef = useRef<HTMLDivElement>(null);
+  const statusRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -58,13 +67,14 @@ export function TenantProducts() {
   }, [formOpen]);
 
   useEffect(() => {
-    if (!categoryOpen) return;
+    if (!categoryOpen && !statusOpen) return;
     function closeOnOutsidePointer(event: PointerEvent) {
-      if (!categoryRef.current?.contains(event.target as Node)) setCategoryOpen(false);
+      if (categoryOpen && !categoryRef.current?.contains(event.target as Node)) setCategoryOpen(false);
+      if (statusOpen && !statusRef.current?.contains(event.target as Node)) setStatusOpen(false);
     }
     document.addEventListener("pointerdown", closeOnOutsidePointer);
     return () => document.removeEventListener("pointerdown", closeOnOutsidePointer);
-  }, [categoryOpen]);
+  }, [categoryOpen, statusOpen]);
 
   const counts = useMemo(() => ({
     total: data.products.length,
@@ -78,9 +88,8 @@ export function TenantProducts() {
     return true;
   }), [data.products, productFilter]);
 
-  function persistProducts(products: TenantProduct[], message: string) {
-    const saved = saveTenantPreview({ ...data, products });
-    setNotice(saved ? message : "Perubahan tampil sementara, tetapi tidak dapat disimpan di browser ini.");
+  function persistProducts(products: TenantProduct[]) {
+    return saveTenantPreview({ ...data, products });
   }
 
   function openAddForm() {
@@ -88,6 +97,7 @@ export function TenantProducts() {
     setForm(EMPTY_FORM);
     setFormError("");
     setCategoryOpen(false);
+    setStatusOpen(false);
     setActiveCategoryIndex(0);
     setFormOpen(true);
   }
@@ -103,7 +113,9 @@ export function TenantProducts() {
       active: product.active,
     });
     setCategoryOpen(false);
+    setStatusOpen(false);
     setActiveCategoryIndex(Math.max(0, PRODUCT_CATEGORIES.indexOf(product.category as (typeof PRODUCT_CATEGORIES)[number])));
+    setActiveStatusIndex(product.active ? 0 : 1);
     setFormError("");
     setFormOpen(true);
   }
@@ -142,6 +154,44 @@ export function TenantProducts() {
     }
   }
 
+  function selectStatus(index: number) {
+    const status = PRODUCT_STATUSES[index];
+    setForm((current) => ({ ...current, active: status.value }));
+    setActiveStatusIndex(index);
+    setStatusOpen(false);
+    setFormError("");
+  }
+
+  function handleStatusKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!statusOpen) {
+        setActiveStatusIndex(form.active ? 0 : 1);
+        setStatusOpen(true);
+      } else {
+        setActiveStatusIndex((index) => event.key === "ArrowDown"
+          ? Math.min(index + 1, PRODUCT_STATUSES.length - 1)
+          : Math.max(index - 1, 0));
+      }
+    } else if (event.key === "Home" && statusOpen) {
+      event.preventDefault();
+      setActiveStatusIndex(0);
+    } else if (event.key === "End" && statusOpen) {
+      event.preventDefault();
+      setActiveStatusIndex(PRODUCT_STATUSES.length - 1);
+    } else if ((event.key === "Enter" || event.key === " ") && statusOpen) {
+      event.preventDefault();
+      selectStatus(activeStatusIndex);
+    } else if ((event.key === "Enter" || event.key === " ") && !statusOpen) {
+      event.preventDefault();
+      setActiveStatusIndex(form.active ? 0 : 1);
+      setStatusOpen(true);
+    } else if (event.key === "Escape" && statusOpen) {
+      event.preventDefault();
+      setStatusOpen(false);
+    }
+  }
+
   function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = form.name.trim();
@@ -153,8 +203,16 @@ export function TenantProducts() {
       setFormError("Nama produk minimal 2 karakter.");
       return;
     }
+    if (!form.price.trim()) {
+      setFormError("Masukkan harga produk.");
+      return;
+    }
     if (!Number.isSafeInteger(price) || price < 1) {
       setFormError("Harga harus berupa angka bulat lebih dari Rp 0.");
+      return;
+    }
+    if (!form.stock.trim()) {
+      setFormError("Masukkan jumlah stok.");
       return;
     }
     if (!Number.isSafeInteger(stock) || stock < 0) {
@@ -187,13 +245,34 @@ export function TenantProducts() {
       ? data.products.map((item) => item.id === editingId ? product : item)
       : [product, ...data.products];
 
-    persistProducts(products, editingId ? "Produk berhasil diperbarui." : "Produk berhasil ditambahkan.");
+    const saved = persistProducts(products);
     setFormOpen(false);
+    setFeedback(saved
+      ? {
+          tone: "success",
+          title: editingId ? "Produk diperbarui" : "Produk ditambahkan",
+          message: `“${name}” berhasil ${editingId ? "diperbarui" : "ditambahkan"} ke katalog.`,
+        }
+      : {
+          tone: "error",
+          title: "Perubahan belum tersimpan",
+          message: `“${name}” hanya tampil sementara. Browser tidak dapat menyimpan perubahan ini.`,
+        });
   }
 
   function removeProduct(product: TenantProduct) {
-    if (!window.confirm(`Hapus produk contoh “${product.name}” dari katalog lokal ini?`)) return;
-    persistProducts(data.products.filter((item) => item.id !== product.id), "Produk berhasil dihapus dari katalog lokal.");
+    setFeedback({
+      tone: "warning",
+      title: "Hapus produk?",
+      message: `“${product.name}” akan dihapus dari katalog pratinjau. Tindakan ini tidak dapat dibatalkan.`,
+      confirmLabel: "Hapus produk",
+      onConfirm: () => {
+        const saved = persistProducts(data.products.filter((item) => item.id !== product.id));
+        setFeedback(saved
+          ? { tone: "success", title: "Produk dihapus", message: `“${product.name}” telah dihapus dari katalog.` }
+          : { tone: "error", title: "Perubahan belum tersimpan", message: "Produk hanya dihapus dari tampilan sementara. Browser tidak dapat menyimpan perubahan ini." });
+      },
+    });
   }
 
   return (
@@ -225,17 +304,9 @@ export function TenantProducts() {
         </div>
 
         {storageError && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">Browser tidak dapat mengakses local storage. Perubahan hanya tampil sementara.</p>}
-        {notice && (
-          <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-xl border border-royal-navy/25 bg-soft-ivory px-4 py-3">
-            <p className="text-sm text-royal-navy">{notice}</p>
-            <button type="button" onClick={() => setNotice("")} aria-label="Tutup pemberitahuan" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-sm font-semibold text-royal-navy hover:bg-warm-cream">Tutup</button>
-          </div>
-        )}
-
         <section aria-labelledby="products-title" className="relative isolate overflow-hidden rounded-2xl bg-terracotta p-5 text-white sm:p-6">
           <Image src="/motif/motif2.png" alt="" width={200} height={200} className="pointer-events-none absolute -right-8 -top-8 -z-10 h-36 w-36 object-contain opacity-20" />
           <div className="relative">
-            <p className="text-xs font-semibold uppercase tracking-wide text-white/85">Katalog tenant</p>
             <h1 id="products-title" className="mt-1 text-2xl font-semibold tracking-tight">Produk</h1>
             <p className="mt-2 max-w-sm text-sm leading-5 text-white/90">Atur nama, harga, stok, dan status jual produk yang tampil di menu tenant.</p>
           </div>
@@ -324,9 +395,9 @@ export function TenantProducts() {
       <dialog
         ref={dialogRef}
         aria-labelledby="product-form-title"
-        onClose={() => { setFormOpen(false); setCategoryOpen(false); }}
+        onClose={() => { setFormOpen(false); setCategoryOpen(false); setStatusOpen(false); }}
         onClick={(event) => {
-          if (event.target === event.currentTarget) { setFormOpen(false); setCategoryOpen(false); }
+          if (event.target === event.currentTarget) { setFormOpen(false); setCategoryOpen(false); setStatusOpen(false); }
         }}
         className="fixed inset-0 m-0 h-full w-full max-h-none max-w-none overflow-visible border-0 bg-transparent p-0 text-charcoal backdrop:bg-charcoal/55"
       >
@@ -338,7 +409,7 @@ export function TenantProducts() {
             </button>
           </header>
 
-          <form onSubmit={saveProduct} className="flex min-h-0 flex-1 flex-col">
+          <form noValidate onSubmit={saveProduct} className="flex min-h-0 flex-1 flex-col">
             <div className="space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
               <div>
                 <label htmlFor="product-name" className="mb-1 block text-sm font-medium text-charcoal">Nama produk <span aria-hidden="true" className="text-terracotta">*</span></label>
@@ -408,10 +479,60 @@ export function TenantProducts() {
                   )}
                 </div>
               </div>
-              <label className="flex min-h-12 items-start gap-3 rounded-xl border border-warm-border bg-white px-3 py-3 text-sm text-charcoal">
-                <input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} required={!editingId} className="mt-0.5 h-4 w-4 accent-terracotta" />
-                <span><span className="block font-medium">Produk aktif dan bisa dijual</span><span className="mt-0.5 block text-xs leading-5 text-descriptive">Stok harus tersedia agar produk dapat dijual.</span></span>
-              </label>
+              {editingId ? (
+                <div>
+                  <label id="product-status-label" htmlFor="product-status" className="mb-1 block text-sm font-medium text-charcoal">Status penjualan</label>
+                  <div ref={statusRef} className="relative">
+                    <button
+                      id="product-status"
+                      type="button"
+                      role="combobox"
+                      aria-labelledby="product-status-label"
+                      aria-haspopup="listbox"
+                      aria-expanded={statusOpen}
+                      aria-controls="product-status-options"
+                      aria-activedescendant={statusOpen ? `product-status-option-${activeStatusIndex}` : undefined}
+                      onClick={() => {
+                        if (statusOpen) {
+                          setStatusOpen(false);
+                        } else {
+                          setActiveStatusIndex(form.active ? 0 : 1);
+                          setStatusOpen(true);
+                        }
+                      }}
+                      onKeyDown={handleStatusKeyDown}
+                      className="flex min-h-11 w-full items-center justify-between rounded-xl border border-warm-border bg-white px-3 text-left text-sm text-charcoal hover:border-royal-navy"
+                    >
+                      <span>{PRODUCT_STATUSES[form.active ? 0 : 1].label}</span>
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 text-descriptive transition-transform ${statusOpen ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
+                    </button>
+                    {statusOpen && (
+                      <div id="product-status-options" role="listbox" aria-labelledby="product-status-label" className="absolute inset-x-0 top-full z-30 mt-1 overflow-y-auto rounded-xl border border-warm-border bg-soft-ivory p-1 shadow-lg">
+                        {PRODUCT_STATUSES.map((status, index) => (
+                          <div
+                            key={status.label}
+                            id={`product-status-option-${index}`}
+                            role="option"
+                            aria-selected={form.active === status.value}
+                            onMouseEnter={() => setActiveStatusIndex(index)}
+                            onClick={() => selectStatus(index)}
+                            className={`flex min-h-11 cursor-pointer items-center justify-between rounded-lg px-3 text-sm ${activeStatusIndex === index ? "bg-warm-cream text-royal-navy" : "text-charcoal hover:bg-warm-cream"}`}
+                          >
+                            <span>{status.label}</span>
+                            {form.active === status.value && <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 text-terracotta"><path d="m5 12 4 4L19 6" /></svg>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs leading-4 text-descriptive">Produk nonaktif tidak ditampilkan untuk dijual.</p>
+                </div>
+              ) : (
+                <label className="flex min-h-12 items-start gap-3 rounded-xl border border-warm-border bg-white px-3 py-3 text-sm text-charcoal">
+                  <input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} required className="mt-0.5 h-4 w-4 accent-terracotta" />
+                  <span><span className="block font-medium">Produk aktif dan bisa dijual</span><span className="mt-0.5 block text-xs leading-5 text-descriptive">Stok harus tersedia agar produk dapat dijual.</span></span>
+                </label>
+              )}
               {formError && <p role="alert" className="text-sm text-terracotta">{formError}</p>}
             </div>
 
@@ -423,6 +544,7 @@ export function TenantProducts() {
         </section>
       </dialog>
 
+      <TenantFeedbackDialog feedback={feedback} onClose={() => setFeedback(null)} />
       <TenantNavigation />
     </div>
   );
