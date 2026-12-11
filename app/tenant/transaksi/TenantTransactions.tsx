@@ -29,7 +29,7 @@ function formatGroupedDigits(value: string) {
 }
 
 function formatTransactionDate(value?: string) {
-  if (!value) return "Data contoh";
+  if (!value) return "Tanggal tidak tersedia";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Waktu tidak tersedia";
   return `${new Intl.DateTimeFormat("id-ID", {
@@ -73,6 +73,13 @@ export function TenantTransactions() {
     if (formOpen && !dialog.open) dialog.showModal();
     if (!formOpen && dialog.open) dialog.close();
   }, [formOpen]);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("aksi") === "catat-pengeluaran") {
+      const frame = window.requestAnimationFrame(() => setFormOpen(true));
+      return () => window.cancelAnimationFrame(frame);
+    }
+  }, []);
 
   useEffect(() => {
     const dialog = detailDialogRef.current;
@@ -181,14 +188,14 @@ export function TenantTransactions() {
   const selectedOrderTotal = selectedOrderItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
 
   return (
-    <div className="min-h-dvh bg-warm-cream text-charcoal">
+    <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
       <a href="#transactions-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-royal-navy focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-white">
         Langsung ke transaksi
       </a>
 
       <header className="border-b border-warm-border bg-soft-ivory">
-        <div className="mx-auto flex min-h-[68px] max-w-lg items-center justify-between gap-3 px-4 sm:px-5">
-          <Link href="/tenant#beranda" aria-label="Growpath, beranda penjual" className="flex min-h-11 items-center gap-3 rounded-lg">
+        <div className="mx-auto flex min-h-[68px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-5 lg:justify-end lg:px-8">
+          <Link href="/tenant" aria-label="Growpath, beranda penjual" className="flex min-h-11 items-center gap-3 rounded-lg lg:hidden">
             <Image src="/logo/gowpaths4.png" alt="Logo UTY Growpath" width={40} height={40} priority className="h-10 w-10 object-contain" />
             <span>
               <span className="block text-sm font-semibold leading-5 text-royal-navy">Growpath</span>
@@ -197,27 +204,25 @@ export function TenantTransactions() {
           </Link>
           <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 text-xs font-semibold text-terracotta">
             <span aria-hidden="true" className="h-2 w-2 rounded-full bg-terracotta" />
-            Pratinjau<span className="hidden sm:inline"> · data dummy</span>
+            Data simulasi
           </span>
         </div>
       </header>
 
-      <main id="transactions-main" className="mx-auto w-full max-w-lg space-y-5 px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-6">
-        <div role={storageError ? "alert" : "status"} className="flex items-start gap-3 rounded-xl border border-amber/60 bg-soft-ivory px-4 py-3">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="mt-0.5 h-5 w-5 shrink-0 text-terracotta"><circle cx="12" cy="12" r="9" /><path d="M12 8v4m0 4h.01" /></svg>
-          <p className="text-sm leading-5 text-charcoal">Data pratinjau tersimpan di browser ini. Pemasukan berasal dari pesanan dibayar, pengeluaran dicatat oleh penjual.</p>
-        </div>
-        {storageError && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">Browser tidak dapat mengakses local storage. Perubahan hanya tampil sementara.</p>}
+      <main id="transactions-main" className="mx-auto w-full max-w-7xl space-y-5 px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-6 md:px-6 lg:px-8 lg:pb-28">
+        {storageError && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta lg:col-span-2">Browser tidak dapat menyimpan perubahan. Perubahan hanya tampil sementara.</p>}
 
-        <section aria-labelledby="transactions-title" className="relative isolate overflow-hidden rounded-2xl bg-royal-navy p-5 text-white sm:p-6">
+        <section aria-labelledby="transactions-title" className="relative isolate flex h-[288px] flex-col justify-between overflow-hidden rounded-2xl bg-royal-navy p-5 text-white sm:p-6">
           <Image src="/motif/motif2.png" alt="" width={180} height={180} className="pointer-events-none absolute -right-8 -top-8 -z-10 h-32 w-32 object-contain opacity-15" />
-          <p className="text-sm font-medium text-white/85">Ringkasan cashflow · {data.tenantName}</p>
-          <h1 id="transactions-title" className="mt-1 text-2xl font-semibold tracking-tight">Transaksi</h1>
-          <div className="mt-4 border-t border-white/20 pt-4">
-            <p className="text-sm text-white/85">Saldo bersih</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{formatIDR(totals.balance)}</p>
+          <div className="relative">
+            <p className="text-sm font-medium text-white/85">Ringkasan cashflow · {data.tenantName}</p>
+            <h1 id="transactions-title" className="mt-1 text-2xl font-semibold tracking-tight">Transaksi</h1>
+            <div className="mt-4 border-t border-white/20 pt-4">
+              <p className="text-sm text-white/85">Saldo bersih</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">{formatIDR(totals.balance)}</p>
+            </div>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="relative grid grid-cols-2 gap-2">
             <div className="rounded-xl border border-white/25 bg-white/10 p-3">
               <div className="flex items-center gap-2">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0 text-white/90"><path d="M7 17 17 7M7 7h10v10" /></svg>
@@ -303,7 +308,7 @@ export function TenantTransactions() {
         </section>
       </main>
 
-      <div className="fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-10 border-t border-warm-border bg-soft-ivory/95 px-4 py-2.5 backdrop-blur-sm">
+      <div className="fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-10 border-t border-warm-border bg-soft-ivory/95 px-4 py-2.5 backdrop-blur-sm lg:left-64 lg:bottom-0 lg:px-8">
         <div className="mx-auto max-w-lg">
           <button type="button" onClick={openExpenseForm} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover active:bg-terracotta-hover">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5"><path d="M12 5v14M5 12h14" /></svg>
@@ -356,7 +361,7 @@ export function TenantTransactions() {
                     <button type="button" onClick={() => receiptInputRef.current?.click()} disabled={readingReceipt} className="min-h-10 rounded-lg bg-warm-cream px-3 text-xs font-semibold text-royal-navy hover:bg-warm-border disabled:cursor-not-allowed disabled:opacity-60">Pilih file</button>
                   </div>
                 </div>
-                <p className="mt-1 text-xs leading-4 text-descriptive">Bukti disimpan di browser ini bersama data pratinjau.</p>
+                <p className="mt-1 text-xs leading-4 text-descriptive">Bukti disimpan bersama catatan pengeluaran.</p>
                 {receiptError && <p role="alert" className="mt-1 text-xs text-terracotta">{receiptError}</p>}
               </div>
               {formError && <p role="alert" className="rounded-lg bg-terracotta/10 px-3 py-2 text-sm text-terracotta">{formError}</p>}
