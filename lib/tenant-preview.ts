@@ -12,6 +12,13 @@ export interface TenantProduct {
   active: boolean;
 }
 
+export interface TenantOrderItem {
+  productId?: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+}
+
 export interface TenantTransaction {
   id: string;
   description: string;
@@ -19,6 +26,10 @@ export interface TenantTransaction {
   amount: number;
   source: "pesanan" | "pengeluaran";
   status: "tercatat" | "dibatalkan";
+  items?: TenantOrderItem[];
+  note?: string;
+  receiptName?: string;
+  receiptDataUrl?: string;
   createdAt?: string;
   cancelledAt?: string;
 }
@@ -47,6 +58,17 @@ export const PRODUCT_CATEGORIES = [
   "Lainnya",
 ] as const;
 
+const SAMPLE_ORDER_ITEMS: Record<string, TenantOrderItem[]> = {
+  "transaction-1": [
+    { productId: "product-1", name: "Nasi Padi", quantity: 1, unitPrice: 18000 },
+    { productId: "product-2", name: "Es Teh Padi", quantity: 4, unitPrice: 7000 },
+  ],
+  "transaction-3": [
+    { productId: "product-1", name: "Nasi Padi", quantity: 2, unitPrice: 18000 },
+    { productId: "product-3", name: "Pisang Goreng", quantity: 3, unitPrice: 12000 },
+  ],
+};
+
 export const INITIAL_TENANT_PREVIEW: TenantPreviewData = {
   tenantName: "Kedai Padi",
   sellerName: "Ayu Pratama",
@@ -58,9 +80,9 @@ export const INITIAL_TENANT_PREVIEW: TenantPreviewData = {
     { id: "product-3", name: "Pisang Goreng", description: "Camilan untuk contoh katalog.", price: 12000, stock: 0, category: "Camilan", active: false },
   ],
   transactions: [
-    { id: "transaction-1", description: "Pesanan #GP-014", type: "pemasukan", amount: 46000, source: "pesanan", status: "tercatat" },
+    { id: "transaction-1", description: "Pesanan #GP-014", type: "pemasukan", amount: 46000, source: "pesanan", status: "tercatat", items: SAMPLE_ORDER_ITEMS["transaction-1"] },
     { id: "transaction-2", description: "Belanja bahan baku", type: "pengeluaran", amount: 125000, source: "pengeluaran", status: "tercatat" },
-    { id: "transaction-3", description: "Pesanan #GP-013", type: "pemasukan", amount: 72000, source: "pesanan", status: "tercatat" },
+    { id: "transaction-3", description: "Pesanan #GP-013", type: "pemasukan", amount: 72000, source: "pesanan", status: "tercatat", items: SAMPLE_ORDER_ITEMS["transaction-3"] },
   ],
 };
 
@@ -93,6 +115,7 @@ function readStoredPreview(): TenantPreviewData {
         ...transaction,
         source: transaction.source ?? (transaction.type === "pemasukan" ? "pesanan" : "pengeluaran"),
         status: transaction.status ?? "tercatat",
+        items: transaction.items ?? SAMPLE_ORDER_ITEMS[transaction.id],
       }))
     : INITIAL_TENANT_PREVIEW.transactions;
 

@@ -2,15 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import type { FormEvent } from "react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { formatIDR } from "@/lib/cashflow";
 import {
-  createTenantRecordId,
-  saveTenantPreview,
   useTenantPreview,
-  type TenantPreviewData,
-  type TenantTransaction,
 } from "@/lib/tenant-preview";
 import { TenantNavigation } from "@/app/tenant/components/TenantNavigation";
 
@@ -61,11 +56,6 @@ export function TenantDashboard() {
   // Mobile-first seller dashboard, in the calm UTY direction: ENERGY 1 / RHYTHM 1 / MOTION 1.
   const snapshot = useTenantPreview();
   const { data, storageError } = snapshot;
-  const [notice, setNotice] = useState("");
-  const [transactionFormOpen, setTransactionFormOpen] = useState(false);
-  const [transactionDescription, setTransactionDescription] = useState("");
-  const [transactionAmount, setTransactionAmount] = useState("");
-  const [transactionError, setTransactionError] = useState("");
 
   const totals = useMemo(() => {
     const income = data.transactions
@@ -83,49 +73,6 @@ export function TenantDashboard() {
       activeTransactions: data.transactions.filter((transaction) => transaction.status === "tercatat").length,
     };
   }, [data]);
-
-  function commit(next: TenantPreviewData, successMessage: string) {
-    const saved = saveTenantPreview(next);
-    setNotice(saved ? successMessage : "Perubahan tampil sementara, tetapi tidak dapat disimpan di browser ini.");
-  }
-
-  function saveTransaction(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const description = transactionDescription.trim();
-    const amount = Number(transactionAmount);
-    if (description.length < 3) {
-      setTransactionError("Keterangan minimal 3 karakter.");
-      return;
-    }
-    if (!Number.isSafeInteger(amount) || amount < 1) {
-      setTransactionError("Masukkan nominal bulat lebih dari Rp 0.");
-      return;
-    }
-
-    const transaction: TenantTransaction = {
-      id: createTenantRecordId("transaction"),
-      description,
-      type: "pengeluaran",
-      amount,
-      source: "pengeluaran",
-      status: "tercatat",
-      createdAt: new Date().toISOString(),
-    };
-    commit({ ...data, transactions: [transaction, ...data.transactions] }, "Pengeluaran contoh berhasil dicatat.");
-    setTransactionFormOpen(false);
-    setTransactionDescription("");
-    setTransactionAmount("");
-    setTransactionError("");
-  }
-
-  function cancelExpense(transaction: TenantTransaction) {
-    if (transaction.source !== "pengeluaran" || transaction.status === "dibatalkan") return;
-    if (!window.confirm(`Batalkan catatan pengeluaran “${transaction.description}” sebesar ${formatIDR(transaction.amount)}? Catatan tetap disimpan dalam riwayat.`)) return;
-    const transactions = data.transactions.map((item) => item.id === transaction.id
-      ? { ...item, status: "dibatalkan" as const, cancelledAt: new Date().toISOString() }
-      : item);
-    commit({ ...data, transactions }, "Catatan pengeluaran dibatalkan dan tetap tersimpan di riwayat.");
-  }
 
   const summaryValues = [
     formatIDR(totals.income),
@@ -176,13 +123,6 @@ export function TenantDashboard() {
             </p>
           )}
 
-          {notice && (
-            <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-xl border border-royal-navy/25 bg-soft-ivory px-4 py-3">
-              <p className="text-sm text-royal-navy">{notice}</p>
-              <button type="button" onClick={() => setNotice("")} aria-label="Tutup pemberitahuan" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-sm font-semibold text-royal-navy hover:bg-warm-cream">Tutup</button>
-            </div>
-          )}
-
           <section aria-labelledby="welcome-title" className="relative isolate overflow-hidden rounded-2xl bg-terracotta p-5 text-soft-ivory sm:p-6">
             <Image src="/motif/motif2.png" alt="" width={200} height={200} className="pointer-events-none absolute -right-8 -top-8 -z-10 h-36 w-36 object-contain opacity-20" />
             <p className="text-sm font-medium text-white/90">Selamat datang kembali</p>
@@ -215,14 +155,14 @@ export function TenantDashboard() {
           <section aria-labelledby="actions-title" className="rounded-2xl border border-warm-border bg-soft-ivory p-4">
             <h2 id="actions-title" className="text-base font-semibold text-royal-navy">Akses cepat</h2>
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <button type="button" onClick={() => { setTransactionFormOpen(true); setTransactionError(""); }} className="inline-flex min-h-12 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-terracotta px-2 text-center text-xs font-medium text-white transition-colors hover:bg-terracotta-hover active:bg-terracotta-hover sm:px-3 sm:text-sm">
+              <Link href="/tenant/transaksi" className="inline-flex min-h-12 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-terracotta px-2 text-center text-xs font-medium text-white transition-colors hover:bg-terracotta-hover active:bg-terracotta-hover sm:px-3 sm:text-sm">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-4 w-4 shrink-0"><path d="M12 5v14M5 12h14" /></svg>
                 Catat pengeluaran
-              </button>
-              <a href="#transaksi" className="inline-flex min-h-12 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-warm-border bg-warm-cream px-2 text-center text-xs font-medium text-royal-navy transition-colors hover:border-royal-navy active:bg-soft-ivory sm:gap-2 sm:px-3 sm:text-sm">
+              </Link>
+              <Link href="/tenant/transaksi" className="inline-flex min-h-12 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-warm-border bg-warm-cream px-2 text-center text-xs font-medium text-royal-navy transition-colors hover:border-royal-navy active:bg-soft-ivory sm:gap-2 sm:px-3 sm:text-sm">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4"><path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" /><path d="M14 3v5h5M8 12h7M8 16h7" /></svg>
                 Lihat transaksi
-              </a>
+              </Link>
             </div>
           </section>
 
@@ -232,28 +172,8 @@ export function TenantDashboard() {
                 <h2 id="transactions-title" className="text-base font-semibold text-royal-navy">Transaksi terbaru</h2>
                 <p className="mt-0.5 text-xs text-descriptive">Data contoh tersimpan di perangkat ini</p>
               </div>
-              <button type="button" onClick={() => { setTransactionFormOpen((open) => !open); setTransactionError(""); }} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-warm-border bg-warm-cream px-3 text-sm font-medium text-royal-navy hover:border-royal-navy">{transactionFormOpen ? "Tutup form" : "Tambah"}</button>
+              <Link href="/tenant/transaksi" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-warm-border bg-warm-cream px-3 text-sm font-medium text-royal-navy hover:border-royal-navy">Lihat semua</Link>
             </div>
-
-            {transactionFormOpen && (
-              <form onSubmit={saveTransaction} className="mt-4 space-y-3 rounded-xl border border-warm-border bg-warm-cream p-4">
-                <h3 className="text-sm font-semibold text-royal-navy">Catat pengeluaran contoh</h3>
-                <p className="text-xs leading-5 text-descriptive">Pemasukan tidak dapat dicatat manual. Sistem akan mengambilnya dari pesanan yang sudah dibayar dan tervalidasi.</p>
-                <div>
-                  <label htmlFor="transaction-description" className="mb-1 block text-sm font-medium text-charcoal">Keterangan</label>
-                  <input id="transaction-description" value={transactionDescription} onChange={(event) => setTransactionDescription(event.target.value)} required minLength={3} autoComplete="off" className="min-h-11 w-full rounded-xl border border-warm-border bg-soft-ivory px-3 text-sm text-charcoal" />
-                </div>
-                <div>
-                  <label htmlFor="transaction-amount" className="mb-1 block text-sm font-medium text-charcoal">Nominal (Rp)</label>
-                  <input id="transaction-amount" type="number" inputMode="numeric" min="1" step="1" value={transactionAmount} onChange={(event) => setTransactionAmount(event.target.value)} required className="min-h-11 w-full rounded-xl border border-warm-border bg-soft-ivory px-3 text-sm text-charcoal" />
-                </div>
-                {transactionError && <p role="alert" className="text-sm text-terracotta">{transactionError}</p>}
-                <div className="flex gap-2">
-                  <button type="submit" className="min-h-11 flex-1 rounded-xl bg-royal-navy px-4 text-sm font-medium text-white hover:bg-royal-navy-hover">Simpan pengeluaran</button>
-                  <button type="button" onClick={() => setTransactionFormOpen(false)} className="min-h-11 rounded-xl border border-warm-border bg-soft-ivory px-4 text-sm font-medium text-charcoal">Batal</button>
-                </div>
-              </form>
-            )}
 
             <ul className="mt-3 divide-y divide-warm-border">
               {data.transactions.map((transaction) => (
@@ -271,9 +191,6 @@ export function TenantDashboard() {
                   </div>
                   <div className="shrink-0 text-right">
                     <p className={`text-sm font-semibold tabular-nums ${transaction.status === "dibatalkan" ? "text-descriptive line-through" : transaction.type === "pemasukan" ? "text-royal-navy" : "text-terracotta"}`}>{transaction.type === "pemasukan" ? "+" : "−"} {formatIDR(transaction.amount)}</p>
-                    {transaction.source === "pengeluaran" && transaction.status === "tercatat" && (
-                      <button type="button" onClick={() => cancelExpense(transaction)} aria-label={`Batalkan pengeluaran ${transaction.description}`} className="mt-1 inline-flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-terracotta hover:bg-terracotta/10">Batalkan</button>
-                    )}
                   </div>
                 </li>
               ))}

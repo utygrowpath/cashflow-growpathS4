@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const ITEMS = [
   { label: "Beranda", href: "/tenant#beranda", path: "/tenant", icon: "home" },
   { label: "Produk", href: "/tenant/produk", path: "/tenant/produk", icon: "product" },
-  { label: "Transaksi", href: "/tenant#transaksi", path: "/tenant#transaksi", icon: "transactions" },
+  { label: "Transaksi", href: "/tenant/transaksi", path: "/tenant/transaksi", icon: "transactions" },
 ] as const;
 
 function NavigationIcon({ name }: { name: (typeof ITEMS)[number]["icon"] }) {
