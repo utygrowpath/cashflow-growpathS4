@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useAdminStore } from "@/lib/admin-store";
+import { useAdminStore } from "@/app/(admin)/lib/admin-store";
 
 interface NavItem {
   href: string;
@@ -206,10 +206,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
     );
-  }
-
-  if (pathname.startsWith("/tenant")) {
-    return <>{children}</>;
   }
 
   return (

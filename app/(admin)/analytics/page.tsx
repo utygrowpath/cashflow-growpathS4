@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { getAdminMetrics, useAdminStore } from "@/lib/admin-store";
+import { getAdminMetrics, useAdminStore } from "@/app/(admin)/lib/admin-store";
 import { formatIDR } from "@/lib/cashflow";
 
 interface CategoryBreakdown {

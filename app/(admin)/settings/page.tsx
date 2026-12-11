@@ -5,7 +5,7 @@ import {
   resetAdminDemoData,
   updateAdminSettings,
   useAdminStore,
-} from "@/lib/admin-store";
+} from "@/app/(admin)/lib/admin-store";
 
 export default function SettingsPage() {
   const { isLoaded, settings } = useAdminStore();

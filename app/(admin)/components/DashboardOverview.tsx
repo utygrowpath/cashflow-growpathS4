@@ -6,7 +6,7 @@ import {
   addAdminTransaction,
   getAdminMetrics,
   useAdminStore,
-} from "@/lib/admin-store";
+} from "@/app/(admin)/lib/admin-store";
 import {
   TransactionFormValues,
   formatDateTimeWIB,
@@ -14,7 +14,7 @@ import {
   formatSignedIDR,
   formatTimeWIB,
 } from "@/lib/cashflow";
-import { TransactionFormModal } from "@/components/TransactionFormModal";
+import { TransactionFormModal } from "@/app/(admin)/components/TransactionFormModal";
 
 interface HourlyBucket {
   label: string;

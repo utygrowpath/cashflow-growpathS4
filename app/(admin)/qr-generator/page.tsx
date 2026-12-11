@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import QRCode from "qrcode";
-import { useAdminStore } from "@/lib/admin-store";
+import { useAdminStore } from "@/app/(admin)/lib/admin-store";
 
 type QrPurpose = "booth-tenant" | "pos-registrasi";
 

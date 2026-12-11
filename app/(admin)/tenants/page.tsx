@@ -6,7 +6,7 @@ import {
   addAdminTenant,
   updateTenantStatus,
   useAdminStore,
-} from "@/lib/admin-store";
+} from "@/app/(admin)/lib/admin-store";
 import { formatIDR, parseAmountInput } from "@/lib/cashflow";
 
 const CLUSTERS = [

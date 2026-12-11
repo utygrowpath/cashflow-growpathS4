@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { addAdminVisitor, useAdminStore } from "@/lib/admin-store";
+import { addAdminVisitor, useAdminStore } from "@/app/(admin)/lib/admin-store";
 import { formatDateTimeWIB } from "@/lib/cashflow";
 
 const SESSIONS = [

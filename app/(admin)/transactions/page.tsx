@@ -5,21 +5,21 @@ import {
   addAdminTransaction,
   cancelAdminTransaction,
   useAdminStore,
-} from "@/lib/admin-store";
+} from "@/app/(admin)/lib/admin-store";
 import {
   TransactionFormValues,
   calculateSummary,
   formatDateTimeWIB,
   formatIDR,
 } from "@/lib/cashflow";
-import { SummarySection } from "@/components/SummarySection";
+import { SummarySection } from "@/app/(admin)/components/SummarySection";
 import {
   StatusFilter,
   TransactionList,
   TypeFilter,
-} from "@/components/TransactionList";
-import { TransactionFormModal } from "@/components/TransactionFormModal";
-import { TransactionDetailModal } from "@/components/TransactionDetailModal";
+} from "@/app/(admin)/components/TransactionList";
+import { TransactionFormModal } from "@/app/(admin)/components/TransactionFormModal";
+import { TransactionDetailModal } from "@/app/(admin)/components/TransactionDetailModal";
 
 interface FeedbackBanner {
   tone: "info" | "warning";

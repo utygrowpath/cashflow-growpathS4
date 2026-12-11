@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { AdminShell } from "@/components/AdminShell";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -25,9 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="id"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-warm-cream text-charcoal font-sans">
-        <AdminShell>{children}</AdminShell>
-      </body>
+      <body className="min-h-full bg-warm-cream text-charcoal font-sans">{children}</body>
     </html>
   );
 }
