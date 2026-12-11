@@ -12,7 +12,6 @@ import {
   type TenantTransaction,
 } from "@/lib/tenant-preview";
 import { TenantFeedbackDialog, type TenantFeedback } from "@/app/tenant/components/TenantFeedbackDialog";
-import { TenantNavigation } from "@/app/tenant/components/TenantNavigation";
 
 type TransactionFilter = "all" | "pemasukan" | "pengeluaran";
 
@@ -287,7 +286,6 @@ export function TenantTransactions() {
                   </p>
                 </div>
                 <div className="min-w-0">
-                  {transaction.note && <p className="mt-2 break-words text-sm leading-5 text-charcoal">Catatan: {transaction.note}</p>}
                   <button type="button" onClick={() => setSelectedTransaction(transaction)} className="mt-2 inline-flex min-h-11 w-full items-center justify-between rounded-xl border border-warm-border bg-warm-cream px-3 text-left text-xs font-semibold text-royal-navy transition-colors hover:border-royal-navy hover:bg-soft-ivory active:bg-soft-ivory">
                     <span className="inline-flex items-center gap-2">
                       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></svg>
@@ -310,7 +308,7 @@ export function TenantTransactions() {
 
       <div className="fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-10 border-t border-warm-border bg-soft-ivory/95 px-4 py-2.5 backdrop-blur-sm lg:left-64 lg:bottom-0 lg:px-8">
         <div className="mx-auto max-w-lg">
-          <button type="button" onClick={openExpenseForm} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover active:bg-terracotta-hover">
+          <button type="button" onClick={openExpenseForm} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-royal-navy px-4 text-sm font-semibold text-white hover:bg-terracotta-hover active:bg-terracotta-hover">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5"><path d="M12 5v14M5 12h14" /></svg>
             Catat pengeluaran
           </button>
@@ -466,7 +464,6 @@ export function TenantTransactions() {
       </dialog>
 
       <TenantFeedbackDialog feedback={feedback} onClose={() => setFeedback(null)} />
-      <TenantNavigation />
     </div>
   );
 }

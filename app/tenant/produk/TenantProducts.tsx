@@ -12,7 +12,6 @@ import {
   useTenantPreview,
   type TenantProduct,
 } from "@/lib/tenant-preview";
-import { TenantNavigation } from "@/app/tenant/components/TenantNavigation";
 import { TenantFeedbackDialog, type TenantFeedback } from "@/app/tenant/components/TenantFeedbackDialog";
 
 interface ProductFormState {
@@ -540,7 +539,6 @@ export function TenantProducts() {
       </dialog>
 
       <TenantFeedbackDialog feedback={feedback} onClose={() => setFeedback(null)} />
-      <TenantNavigation />
     </div>
   );
 }

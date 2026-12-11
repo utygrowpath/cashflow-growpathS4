@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { TenantNavigation } from "@/app/tenant/components/TenantNavigation";
 
 export const metadata: Metadata = {
   title: "Beranda Penjual | UTY Growpath Expo",
@@ -11,5 +12,10 @@ export default function SellerLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return children;
+  return (
+    <>
+      {children}
+      <TenantNavigation />
+    </>
+  );
 }

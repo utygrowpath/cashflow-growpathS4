@@ -19,8 +19,21 @@ export interface TenantOrderItem {
   unitPrice: number;
 }
 
+export interface TenantOrder {
+  id: string;
+  orderNumber: string;
+  items: TenantOrderItem[];
+  total: number;
+  status: "menunggu" | "berhasil" | "ditolak";
+  createdAt?: string;
+  validatedAt?: string;
+  rejectionReason?: string;
+  incomeTransactionId?: string;
+}
+
 export interface TenantTransaction {
   id: string;
+  orderId?: string;
   description: string;
   type: TenantTransactionType;
   amount: number;
@@ -41,6 +54,7 @@ export interface TenantPreviewData {
   paymentMethod: string;
   products: TenantProduct[];
   transactions: TenantTransaction[];
+  orders: TenantOrder[];
 }
 
 export interface TenantPreviewSnapshot {
@@ -49,6 +63,8 @@ export interface TenantPreviewSnapshot {
 }
 
 export const TENANT_PREVIEW_STORAGE_KEY = "uty_growpath_tenant_preview_v2";
+export const TENANT_ORDER_TO_OPEN_KEY = "uty_growpath_order_to_open";
+export const TENANT_NOTIFIED_ORDERS_KEY = "uty_growpath_notified_orders_v1";
 
 export const PRODUCT_CATEGORIES = [
   "Makanan & Minuman",
@@ -84,6 +100,39 @@ export const INITIAL_TENANT_PREVIEW: TenantPreviewData = {
     { id: "transaction-2", description: "Belanja bahan baku", type: "pengeluaran", amount: 125000, source: "pengeluaran", status: "tercatat" },
     { id: "transaction-3", description: "Pesanan #GP-013", type: "pemasukan", amount: 72000, source: "pesanan", status: "tercatat", items: SAMPLE_ORDER_ITEMS["transaction-3"] },
   ],
+  orders: [
+    {
+      id: "order-014",
+      orderNumber: "GP-014",
+      items: SAMPLE_ORDER_ITEMS["transaction-1"],
+      total: 46000,
+      status: "berhasil",
+      createdAt: "2026-12-11T15:13:00+07:00",
+      validatedAt: "2026-12-11T15:18:00+07:00",
+      incomeTransactionId: "transaction-1",
+    },
+    {
+      id: "order-013",
+      orderNumber: "GP-013",
+      items: SAMPLE_ORDER_ITEMS["transaction-3"],
+      total: 72000,
+      status: "berhasil",
+      createdAt: "2026-12-11T14:42:00+07:00",
+      validatedAt: "2026-12-11T14:47:00+07:00",
+      incomeTransactionId: "transaction-3",
+    },
+    {
+      id: "order-015",
+      orderNumber: "GP-015",
+      items: [
+        { productId: "product-1", name: "Nasi Padi", quantity: 1, unitPrice: 18000 },
+        { productId: "product-2", name: "Es Teh Padi", quantity: 1, unitPrice: 7000 },
+      ],
+      total: 25000,
+      status: "menunggu",
+      createdAt: "2026-12-12T10:15:00+07:00",
+    },
+  ],
 };
 
 const SERVER_SNAPSHOT: TenantPreviewSnapshot = {
@@ -116,8 +165,38 @@ function readStoredPreview(): TenantPreviewData {
         source: transaction.source ?? (transaction.type === "pemasukan" ? "pesanan" : "pengeluaran"),
         status: transaction.status ?? "tercatat",
         items: transaction.items ?? SAMPLE_ORDER_ITEMS[transaction.id],
-      }))
+    }))
     : INITIAL_TENANT_PREVIEW.transactions;
+  const orders = Array.isArray(parsed.orders)
+    ? parsed.orders
+    : [
+        ...transactions
+          .filter((transaction) => transaction.type === "pemasukan" && transaction.source === "pesanan")
+          .map((transaction, index) => {
+            const orderNumber = transaction.description.match(/#([\w-]+)/)?.[1] ?? `GP-${String(index + 1).padStart(3, "0")}`;
+            const isRecorded = transaction.status === "tercatat";
+            return {
+              id: `order-${transaction.id}`,
+              orderNumber,
+              items: transaction.items ?? [],
+              total: transaction.amount,
+              status: isRecorded ? "berhasil" as const : "ditolak" as const,
+              createdAt: transaction.createdAt,
+              validatedAt: transaction.createdAt,
+              rejectionReason: isRecorded ? undefined : "Pesanan dibatalkan.",
+              incomeTransactionId: isRecorded ? transaction.id : undefined,
+            };
+          }),
+        {
+          ...INITIAL_TENANT_PREVIEW.orders.find((order) => order.status === "menunggu")!,
+          items: (products.filter((product) => product.active && product.stock > 0).slice(0, 2).map((product) => ({
+            productId: product.id,
+            name: product.name,
+            quantity: 1,
+            unitPrice: product.price,
+          }))),
+        },
+      ].filter((order) => order.items.length > 0);
 
   return {
     tenantName: typeof parsed.tenantName === "string" ? parsed.tenantName : INITIAL_TENANT_PREVIEW.tenantName,
@@ -126,6 +205,7 @@ function readStoredPreview(): TenantPreviewData {
     paymentMethod: typeof parsed.paymentMethod === "string" ? parsed.paymentMethod : INITIAL_TENANT_PREVIEW.paymentMethod,
     products,
     transactions,
+    orders,
   };
 }
 
@@ -175,6 +255,57 @@ export function saveTenantPreview(data: TenantPreviewData) {
   previewSnapshot = { data, storageError };
   for (const subscriber of previewListeners) subscriber();
   return !storageError;
+}
+
+export function resolveTenantOrder(
+  data: TenantPreviewData,
+  orderId: string,
+  outcome: { status: "berhasil" } | { status: "ditolak"; rejectionReason: string },
+): TenantPreviewData | null {
+  const order = data.orders.find((item) => item.id === orderId);
+  if (!order || order.status !== "menunggu") return null;
+
+  const validatedAt = new Date().toISOString();
+  if (outcome.status === "ditolak") {
+    const rejectionReason = outcome.rejectionReason.trim();
+    if (!rejectionReason) return null;
+    return {
+      ...data,
+      orders: data.orders.map((item) => item.id === orderId
+        ? { ...item, status: "ditolak", rejectionReason, validatedAt }
+        : item),
+    };
+  }
+
+  const existingIncome = data.transactions.find((transaction) => (
+    transaction.type === "pemasukan" && transaction.source === "pesanan" && (
+      transaction.orderId === order.id ||
+      transaction.id === order.incomeTransactionId ||
+      transaction.description === `Pesanan #${order.orderNumber}`
+    )
+  ));
+  const incomeTransactionId = existingIncome?.id ?? createTenantRecordId("transaction");
+  const transactions = existingIncome
+    ? data.transactions
+    : [{
+        id: incomeTransactionId,
+        orderId: order.id,
+        description: `Pesanan #${order.orderNumber}`,
+        type: "pemasukan" as const,
+        amount: order.total,
+        source: "pesanan" as const,
+        status: "tercatat" as const,
+        items: order.items,
+        createdAt: validatedAt,
+      }, ...data.transactions];
+
+  return {
+    ...data,
+    transactions,
+    orders: data.orders.map((item) => item.id === orderId
+      ? { ...item, status: "berhasil", validatedAt, incomeTransactionId }
+      : item),
+  };
 }
 
 export function createTenantRecordId(prefix: string) {

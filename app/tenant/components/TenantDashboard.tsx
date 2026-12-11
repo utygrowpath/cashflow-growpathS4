@@ -7,7 +7,6 @@ import { formatIDR } from "@/lib/cashflow";
 import {
   useTenantPreview,
 } from "@/lib/tenant-preview";
-import { TenantNavigation } from "@/app/tenant/components/TenantNavigation";
 
 const SUMMARY = [
   { label: "Pemasukan", tone: "navy", icon: "income" },
@@ -192,7 +191,6 @@ export function TenantDashboard() {
         </div>
       </main>
 
-      <TenantNavigation />
     </div>
   );
 }

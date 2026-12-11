@@ -33,7 +33,7 @@ export function TenantFeedbackDialog({
     <dialog
       ref={dialogRef}
       aria-labelledby="tenant-feedback-title"
-      aria-describedby={feedback?.tone !== "success" ? "tenant-feedback-message" : undefined}
+      aria-describedby={feedback ? "tenant-feedback-message" : undefined}
       onClose={onClose}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -50,7 +50,7 @@ export function TenantFeedbackDialog({
             )}
           </div>
           <h2 id="tenant-feedback-title" className={`${feedback.tone === "success" ? "mt-5" : "mt-4"} text-lg font-semibold ${feedback.tone === "warning" ? "text-terracotta" : "text-royal-navy"}`}>{feedback.title}</h2>
-          {feedback.tone !== "success" && <p id="tenant-feedback-message" className="mt-2 text-sm leading-6 text-descriptive">{feedback.message}</p>}
+          <p id="tenant-feedback-message" className="mt-2 text-sm leading-6 text-descriptive">{feedback.message}</p>
           <div className="mt-6 flex gap-3">
             {isConfirmation && (
               <button type="button" onClick={onClose} className="min-h-12 flex-1 rounded-xl border border-warm-border bg-white px-4 text-sm font-medium text-charcoal hover:bg-warm-cream">Batal</button>

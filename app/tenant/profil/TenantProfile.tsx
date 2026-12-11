@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
 import { TenantFeedbackDialog, type TenantFeedback } from "@/app/tenant/components/TenantFeedbackDialog";
-import { TenantNavigation } from "@/app/tenant/components/TenantNavigation";
 
 const PROFILE_DATA = {
   name: "Ayu Pratama",
@@ -191,7 +190,6 @@ export function TenantProfile() {
       </main>
 
       <TenantFeedbackDialog feedback={feedback} onClose={() => setFeedback(null)} />
-      <TenantNavigation />
     </div>
   );
 }

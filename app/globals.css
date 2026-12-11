@@ -36,6 +36,7 @@
 html {
   background-color: var(--warm-cream);
   color: var(--charcoal);
+  overscroll-behavior-x: none;
 }
 
 body {
@@ -43,6 +44,18 @@ body {
   color: var(--charcoal);
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   line-height: 1.5;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+
+html:has(dialog[open]),
+body:has(dialog[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+dialog[open] {
+  overscroll-behavior: contain;
 }
 
 /* Visible keyboard focus ring with contrast against the warm surfaces */
@@ -64,6 +77,10 @@ body {
 }
 
 #expense-amount:focus-visible {
+  outline: none;
+}
+
+#rejection-reason:focus-visible {
   outline: none;
 }
 
