@@ -33,9 +33,9 @@ const SUMMARY_STYLES = {
     label: "text-descriptive",
   },
   amber: {
-    card: "border-amber bg-amber text-charcoal",
-    icon: "bg-charcoal/10 text-charcoal",
-    label: "text-charcoal",
+    card: "border-amber-focus bg-amber-focus text-white",
+    icon: "bg-white/15 text-white",
+    label: "text-white/90",
   },
 } as const;
 
@@ -56,6 +56,10 @@ export function TenantDashboard() {
   // Mobile-first seller dashboard, in the calm UTY direction: ENERGY 1 / RHYTHM 1 / MOTION 1.
   const snapshot = useTenantPreview();
   const { data, storageError } = snapshot;
+  const latestTransactions = useMemo(() => data.transactions
+    .filter((transaction) => transaction.status === "tercatat")
+    .sort((left, right) => new Date(right.createdAt ?? 0).getTime() - new Date(left.createdAt ?? 0).getTime())
+    .slice(0, 3), [data.transactions]);
 
   const totals = useMemo(() => {
     const income = data.transactions
@@ -82,14 +86,14 @@ export function TenantDashboard() {
   ];
 
   return (
-    <div className="min-h-dvh bg-warm-cream text-charcoal">
+    <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
       <a href="#seller-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-royal-navy focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-white">
         Langsung ke konten utama
       </a>
 
       <header className="border-b border-warm-border bg-soft-ivory">
-        <div className="mx-auto flex min-h-[68px] max-w-lg items-center justify-between gap-3 px-4 sm:px-5">
-          <Link href="#beranda" aria-label="Growpath, beranda penjual" className="flex min-h-11 items-center gap-3 rounded-lg">
+        <div className="mx-auto flex min-h-[68px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-5 lg:justify-end lg:px-8">
+          <Link href="/tenant" aria-label="Growpath, beranda penjual" className="flex min-h-11 items-center gap-3 rounded-lg lg:hidden">
             <Image src="/logo/gowpaths4.png" alt="Logo UTY Growpath" width={40} height={40} priority className="h-10 w-10 object-contain" />
             <span className="min-w-0">
               <span className="block text-sm font-semibold leading-5 text-royal-navy">Growpath</span>
@@ -98,48 +102,37 @@ export function TenantDashboard() {
           </Link>
           <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 text-xs font-semibold text-terracotta">
             <span aria-hidden="true" className="h-2 w-2 rounded-full bg-terracotta" />
-            Pratinjau<span className="hidden sm:inline"> · data dummy</span>
+            Data simulasi
           </span>
         </div>
       </header>
 
-      <main id="seller-main" className="mx-auto w-full max-w-lg px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-6">
-        <div id="beranda" className="space-y-5">
-          <div role={storageError ? "alert" : "status"} className="flex items-start gap-3 rounded-xl border border-amber/60 bg-soft-ivory px-4 py-3">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="mt-0.5 h-5 w-5 shrink-0 text-terracotta">
-              <circle cx="12" cy="12" r="9" /><path d="M12 8v4m0 4h.01" />
-            </svg>
-            <div>
-              <p className="text-sm font-semibold text-charcoal">Belum tersambung ke database</p>
-              <p className="mt-0.5 text-xs leading-5 text-descriptive">
-                Perubahan hanya disimpan di local storage browser ini. Data contoh tidak dikirim ke Supabase.
-              </p>
-            </div>
-          </div>
-
+      <main id="seller-main" className="mx-auto w-full max-w-7xl px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-6 md:px-6 lg:px-8 lg:pb-8">
+        <div className="space-y-5 md:grid md:grid-cols-2 md:items-start md:gap-5 md:space-y-0">
           {storageError && (
             <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">
-              Browser tidak dapat mengakses local storage. Perubahan terbaru hanya tampil sementara.
+              Browser tidak dapat menyimpan perubahan. Perubahan terbaru hanya tampil sementara.
             </p>
           )}
 
-          <section aria-labelledby="welcome-title" className="relative isolate overflow-hidden rounded-2xl bg-terracotta p-5 text-soft-ivory sm:p-6">
+          <section aria-labelledby="welcome-title" className="relative isolate flex h-[224px] flex-col overflow-hidden rounded-2xl bg-terracotta p-5 text-soft-ivory sm:p-6">
             <Image src="/motif/motif2.png" alt="" width={200} height={200} className="pointer-events-none absolute -right-8 -top-8 -z-10 h-36 w-36 object-contain opacity-20" />
-            <p className="text-sm font-medium text-white/90">Selamat datang kembali</p>
-            <h1 id="welcome-title" className="mt-1 text-2xl font-semibold tracking-tight text-white">{data.tenantName}</h1>
-            <p className="mt-1 text-sm text-white/90">{data.sellerName} <span className="px-1">·</span> Booth {data.booth}</p>
-            <div className="my-5 h-px bg-white/25" />
-            <p className="text-sm text-white/90">Saldo bersih</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-white">{formatIDR(totals.balance)}</p>
-            <p className="mt-2 text-xs text-white/90">Nilai dihitung dari transaksi contoh di perangkat ini.</p>
+            <div className="relative">
+              <p className="text-sm font-medium text-white/90">Selamat datang kembali</p>
+              <h1 id="welcome-title" className="mt-1 text-2xl font-semibold tracking-tight text-white">{data.tenantName}</h1>
+              <p className="mt-1 text-sm text-white/90">{data.sellerName} <span className="px-1">·</span> Booth {data.booth}</p>
+            </div>
+            <div className="relative mt-5 border-t border-white/25 pt-4">
+              <p className="text-sm text-white/90">Saldo bersih</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-white">{formatIDR(totals.balance)}</p>
+            </div>
           </section>
 
-          <section aria-labelledby="summary-title">
+          <section aria-labelledby="summary-title" className="md:row-span-2 md:self-stretch md:flex md:flex-col">
             <div className="mb-3">
               <h2 id="summary-title" className="text-base font-semibold text-royal-navy">Ringkasan cashflow</h2>
-              <p className="mt-0.5 text-xs text-descriptive">Pratinjau data tenant</p>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 md:flex-1 md:auto-rows-fr">
               {SUMMARY.map((item, index) => (
                 <article key={item.label} className={`min-h-[112px] rounded-2xl border p-4 ${SUMMARY_STYLES[item.tone].card}`}>
                   <div className="flex items-center gap-2.5">
@@ -155,28 +148,27 @@ export function TenantDashboard() {
           <section aria-labelledby="actions-title" className="rounded-2xl border border-warm-border bg-soft-ivory p-4">
             <h2 id="actions-title" className="text-base font-semibold text-royal-navy">Akses cepat</h2>
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <Link href="/tenant/transaksi" className="inline-flex min-h-12 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-terracotta px-2 text-center text-xs font-medium text-white transition-colors hover:bg-terracotta-hover active:bg-terracotta-hover sm:px-3 sm:text-sm">
+              <Link href="/tenant/transaksi?aksi=catat-pengeluaran" className="inline-flex min-h-12 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-terracotta px-2 text-center text-xs font-medium text-white transition-colors hover:bg-terracotta-hover active:bg-terracotta-hover sm:px-3 sm:text-sm">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-4 w-4 shrink-0"><path d="M12 5v14M5 12h14" /></svg>
                 Catat pengeluaran
               </Link>
-              <Link href="/tenant/transaksi" className="inline-flex min-h-12 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-warm-border bg-warm-cream px-2 text-center text-xs font-medium text-royal-navy transition-colors hover:border-royal-navy active:bg-soft-ivory sm:gap-2 sm:px-3 sm:text-sm">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4"><path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" /><path d="M14 3v5h5M8 12h7M8 16h7" /></svg>
-                Lihat transaksi
+              <Link href="/tenant/produk" className="inline-flex min-h-12 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-warm-border bg-warm-cream px-2 text-center text-xs font-medium text-royal-navy transition-colors hover:border-royal-navy active:bg-soft-ivory sm:gap-2 sm:px-3 sm:text-sm">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="m4.5 7.8 7.5 4.4 7.5-4.4M12 12.2V21" /></svg>
+                Kelola produk
               </Link>
             </div>
           </section>
 
-          <section id="transaksi" aria-labelledby="transactions-title" className="scroll-mt-4 rounded-2xl border border-warm-border bg-soft-ivory p-4 sm:p-5">
+          <section id="transaksi" aria-labelledby="transactions-title" className="scroll-mt-4 rounded-2xl border border-warm-border bg-soft-ivory p-4 sm:p-5 md:col-span-2">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 id="transactions-title" className="text-base font-semibold text-royal-navy">Transaksi terbaru</h2>
-                <p className="mt-0.5 text-xs text-descriptive">Data contoh tersimpan di perangkat ini</p>
               </div>
               <Link href="/tenant/transaksi" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-warm-border bg-warm-cream px-3 text-sm font-medium text-royal-navy hover:border-royal-navy">Lihat semua</Link>
             </div>
 
             <ul className="mt-3 divide-y divide-warm-border">
-              {data.transactions.map((transaction) => (
+              {latestTransactions.map((transaction) => (
                 <li key={transaction.id} className="flex items-center gap-3 py-3 first:pt-1 last:pb-1">
                   <span aria-hidden="true" className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${transaction.type === "pemasukan" ? "bg-royal-navy/10 text-royal-navy" : "bg-terracotta/10 text-terracotta"}`}>
                     <SummaryIcon name={transaction.type === "pemasukan" ? "income" : "expense"} />
@@ -186,7 +178,7 @@ export function TenantDashboard() {
                     <p className="mt-0.5 text-xs text-descriptive">
                       {transaction.type === "pemasukan" ? "Pemasukan dari pesanan dibayar, otomatis" : "Pengeluaran manual"}
                       {transaction.status === "dibatalkan" ? ` · Dibatalkan${transaction.cancelledAt ? ` ${new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).format(new Date(transaction.cancelledAt))} WIB` : ""}` : ""}
-                      {transaction.createdAt ? ` · ${new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).format(new Date(transaction.createdAt))} WIB` : " · Data dummy"}
+                      {transaction.createdAt ? ` · ${new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).format(new Date(transaction.createdAt))} WIB` : ""}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
@@ -194,7 +186,7 @@ export function TenantDashboard() {
                   </div>
                 </li>
               ))}
-              {data.transactions.length === 0 && <li className="py-5 text-center text-sm text-descriptive">Belum ada transaksi contoh. Catat pengeluaran atau tunggu pemasukan dari pesanan yang dibayar.</li>}
+              {latestTransactions.length === 0 && <li className="py-5 text-center text-sm text-descriptive">Belum ada transaksi. Catat pengeluaran atau pemasukan akan tercatat setelah pesanan dibayar.</li>}
             </ul>
           </section>
         </div>
