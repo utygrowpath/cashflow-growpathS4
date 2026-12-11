@@ -23,6 +23,7 @@
   --color-terracotta: var(--terracotta);
   --color-terracotta-hover: var(--terracotta-hover);
   --color-amber: var(--amber);
+  --color-amber-focus: var(--amber-focus);
   --color-warm-border: var(--warm-border);
   --color-descriptive: var(--descriptive-text);
 
@@ -54,8 +55,28 @@ body {
   border-color: var(--amber-focus);
 }
 
+.expense-amount-field:focus-within {
+  border-color: var(--amber-focus);
+}
+
 #product-price:focus-visible {
   outline: none;
+}
+
+#expense-amount:focus-visible {
+  outline: none;
+}
+
+.success-check-path {
+  stroke-dasharray: 18;
+  stroke-dashoffset: 18;
+  animation: tenant-check-draw 480ms ease-out 100ms forwards;
+}
+
+@keyframes tenant-check-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 @layer base {
