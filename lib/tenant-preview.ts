@@ -75,9 +75,9 @@ export const INITIAL_TENANT_PREVIEW: TenantPreviewData = {
   booth: "B-07",
   paymentMethod: "QRIS",
   products: [
-    { id: "product-1", name: "Nasi Padi", description: "Menu nasi untuk contoh katalog.", price: 18000, stock: 20, category: "Makanan & Minuman", active: true },
-    { id: "product-2", name: "Es Teh Padi", description: "Minuman segar untuk contoh katalog.", price: 7000, stock: 30, category: "Makanan & Minuman", active: true },
-    { id: "product-3", name: "Pisang Goreng", description: "Camilan untuk contoh katalog.", price: 12000, stock: 0, category: "Camilan", active: false },
+    { id: "product-1", name: "Nasi Padi", description: "Nasi putih dengan lauk pilihan.", price: 18000, stock: 20, category: "Makanan & Minuman", active: true },
+    { id: "product-2", name: "Es Teh Padi", description: "Teh manis dingin.", price: 7000, stock: 30, category: "Makanan & Minuman", active: true },
+    { id: "product-3", name: "Pisang Goreng", description: "Pisang goreng hangat.", price: 12000, stock: 0, category: "Camilan", active: false },
   ],
   transactions: [
     { id: "transaction-1", description: "Pesanan #GP-014", type: "pemasukan", amount: 46000, source: "pesanan", status: "tercatat", items: SAMPLE_ORDER_ITEMS["transaction-1"] },

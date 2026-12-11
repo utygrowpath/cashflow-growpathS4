@@ -264,7 +264,7 @@ export function TenantProducts() {
     setFeedback({
       tone: "warning",
       title: "Hapus produk?",
-      message: `“${product.name}” akan dihapus dari katalog pratinjau. Tindakan ini tidak dapat dibatalkan.`,
+      message: `“${product.name}” akan dihapus dari katalog. Tindakan ini tidak dapat dibatalkan.`,
       confirmLabel: "Hapus produk",
       onConfirm: () => {
         const saved = persistProducts(data.products.filter((item) => item.id !== product.id));
@@ -276,14 +276,14 @@ export function TenantProducts() {
   }
 
   return (
-    <div className="min-h-dvh bg-warm-cream text-charcoal">
+    <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
       <a href="#products-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-royal-navy focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-white">
         Langsung ke konten utama
       </a>
 
       <header className="border-b border-warm-border bg-soft-ivory">
-        <div className="mx-auto flex min-h-[68px] max-w-lg items-center justify-between gap-3 px-4 sm:px-5">
-          <Link href="/tenant#beranda" aria-label="Growpath, beranda penjual" className="flex min-h-11 items-center gap-3 rounded-lg">
+        <div className="mx-auto flex min-h-[68px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-5 lg:justify-end lg:px-8">
+          <Link href="/tenant" aria-label="Growpath, beranda penjual" className="flex min-h-11 items-center gap-3 rounded-lg lg:hidden">
             <Image src="/logo/gowpaths4.png" alt="Logo UTY Growpath" width={40} height={40} priority className="h-10 w-10 object-contain" />
             <span>
               <span className="block text-sm font-semibold leading-5 text-royal-navy">Growpath</span>
@@ -292,25 +292,20 @@ export function TenantProducts() {
           </Link>
           <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 text-xs font-semibold text-terracotta">
             <span aria-hidden="true" className="h-2 w-2 rounded-full bg-terracotta" />
-            Pratinjau<span className="hidden sm:inline"> · data dummy</span>
+            Data simulasi
           </span>
         </div>
       </header>
 
-      <main id="products-main" className="mx-auto w-full max-w-lg space-y-5 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-6">
-        <div role={storageError ? "alert" : "status"} className="flex items-start gap-3 rounded-xl border border-amber/60 bg-soft-ivory px-4 py-3">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="mt-0.5 h-5 w-5 shrink-0 text-terracotta"><circle cx="12" cy="12" r="9" /><path d="M12 8v4m0 4h.01" /></svg>
-          <p className="text-sm leading-5 text-charcoal">Belum tersambung ke database. Perubahan katalog hanya tersimpan di local storage browser ini.</p>
-        </div>
-
-        {storageError && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">Browser tidak dapat mengakses local storage. Perubahan hanya tampil sementara.</p>}
-        <section aria-labelledby="products-title" className="relative isolate overflow-hidden rounded-2xl bg-terracotta p-5 text-white sm:p-6">
+      <main id="products-main" className="mx-auto w-full max-w-7xl space-y-5 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-6 md:px-6 lg:px-8 lg:pb-8">
+        {storageError && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">Browser tidak dapat menyimpan perubahan. Perubahan hanya tampil sementara.</p>}
+        <section aria-labelledby="products-title" className="relative isolate w-full overflow-hidden rounded-2xl bg-terracotta p-5 text-white sm:p-6">
           <Image src="/motif/motif2.png" alt="" width={200} height={200} className="pointer-events-none absolute -right-8 -top-8 -z-10 h-36 w-36 object-contain opacity-20" />
           <div className="relative">
             <h1 id="products-title" className="mt-1 text-2xl font-semibold tracking-tight">Produk</h1>
             <p className="mt-2 max-w-sm text-sm leading-5 text-white/90">Atur nama, harga, stok, dan status jual produk yang tampil di menu tenant.</p>
           </div>
-          <div role="group" aria-label="Filter daftar produk" className="relative mt-5 grid grid-cols-3 gap-2">
+          <div role="group" aria-label="Filter daftar produk" className="relative mt-4 grid grid-cols-3 gap-2">
             <button
               type="button"
               aria-pressed={productFilter === "all"}
@@ -352,7 +347,7 @@ export function TenantProducts() {
             </button>
           </div>
 
-          <ul className="space-y-3">
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {filteredProducts.map((product) => (
               <li key={product.id} className="rounded-2xl border border-warm-border bg-soft-ivory p-4 sm:p-5">
                 <div className="flex items-start justify-between gap-3">
