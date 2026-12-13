@@ -185,7 +185,17 @@ export function TenantDashboard() {
                   </div>
                 </li>
               ))}
-              {latestTransactions.length === 0 && <li className="py-5 text-center text-sm text-descriptive">Belum ada transaksi. Catat pengeluaran atau pemasukan akan tercatat setelah pesanan dibayar.</li>}
+              {latestTransactions.length === 0 && (
+                <li className="py-5 text-center">
+                  <p className="text-sm font-semibold text-royal-navy">Belum ada transaksi</p>
+                  <p className="mx-auto mt-1 max-w-md text-sm leading-5 text-descriptive">{totals.activeProducts === 0 ? "Tambahkan produk agar pembeli dapat mulai memesan." : "Pengeluaran yang dicatat dan pemasukan dari pesanan dibayar akan muncul di sini."}</p>
+                  {totals.activeProducts === 0 ? (
+                    <Link href="/tenant/produk" className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover">Tambah produk</Link>
+                  ) : (
+                    <Link href="/tenant/transaksi?aksi=catat-pengeluaran" className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-warm-border px-4 text-sm font-semibold text-royal-navy hover:bg-warm-cream">Catat pengeluaran</Link>
+                  )}
+                </li>
+              )}
             </ul>
           </section>
         </div>

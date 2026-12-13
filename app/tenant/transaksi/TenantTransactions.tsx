@@ -297,9 +297,10 @@ export function TenantTransactions() {
               </li>
             ))}
             {filteredTransactions.length === 0 && (
-              <li className="py-8 text-center">
-                <p className="text-sm font-medium text-amber-focus">{filter === "all" ? "Belum ada transaksi" : `Belum ada ${filter}`}</p>
-                <p className="mt-1 text-sm text-descriptive">{filter === "pemasukan" ? "Pemasukan akan muncul setelah ada pesanan yang dibayar." : filter === "pengeluaran" ? "Catat pengeluaran agar riwayat cashflow tenant tetap lengkap." : "Pemasukan akan muncul dari pesanan, atau catat pengeluaran penjual."}</p>
+              <li className="px-2 py-8 text-center">
+                <p className="text-sm font-semibold text-royal-navy">{filter === "all" ? "Belum ada transaksi" : `Belum ada ${filter}`}</p>
+                <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-descriptive">{filter === "pemasukan" ? "Pemasukan akan tercatat setelah pesanan dibayar dan diterima." : filter === "pengeluaran" ? "Catat pengeluaran pertama untuk mulai mengisi riwayat cashflow." : "Catatan pengeluaran dan pemasukan dari pesanan akan muncul di sini."}</p>
+                {filter !== "pemasukan" && <button type="button" onClick={openExpenseForm} className="mt-4 min-h-11 rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover">Catat pengeluaran</button>}
               </li>
             )}
           </ul>

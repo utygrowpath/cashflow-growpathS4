@@ -59,6 +59,7 @@ export interface TenantPreviewData {
 
 export interface TenantPreviewSnapshot {
   data: TenantPreviewData;
+  isLoaded: boolean;
   storageError: boolean;
 }
 
@@ -137,6 +138,7 @@ export const INITIAL_TENANT_PREVIEW: TenantPreviewData = {
 
 const SERVER_SNAPSHOT: TenantPreviewSnapshot = {
   data: INITIAL_TENANT_PREVIEW,
+  isLoaded: false,
   storageError: false,
 };
 
@@ -213,9 +215,9 @@ function getSnapshot(): TenantPreviewSnapshot {
   if (previewSnapshot) return previewSnapshot;
 
   try {
-    previewSnapshot = { data: readStoredPreview(), storageError: false };
+    previewSnapshot = { data: readStoredPreview(), isLoaded: true, storageError: false };
   } catch {
-    previewSnapshot = { data: INITIAL_TENANT_PREVIEW, storageError: true };
+    previewSnapshot = { data: INITIAL_TENANT_PREVIEW, isLoaded: true, storageError: true };
   }
 
   return previewSnapshot;
@@ -252,7 +254,7 @@ export function saveTenantPreview(data: TenantPreviewData) {
     storageError = true;
   }
 
-  previewSnapshot = { data, storageError };
+  previewSnapshot = { data, isLoaded: true, storageError };
   for (const subscriber of previewListeners) subscriber();
   return !storageError;
 }

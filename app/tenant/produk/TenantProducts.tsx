@@ -374,10 +374,17 @@ export function TenantProducts() {
               </li>
             ))}
             {filteredProducts.length === 0 && (
-              <li className="rounded-2xl border border-dashed border-warm-border bg-soft-ivory px-4 py-8 text-center">
-                <p className="text-sm font-medium text-royal-navy">{data.products.length === 0 ? "Belum ada produk" : productFilter === "active" ? "Belum ada produk siap dijual" : "Tidak ada produk yang stoknya habis"}</p>
-                <p className="mt-1 text-sm text-descriptive">{data.products.length === 0 ? "Tambahkan produk untuk mengisi katalog tenant." : "Coba filter lain untuk melihat produk di katalog."}</p>
-                {data.products.length > 0 && (
+              <li className="rounded-2xl border border-dashed border-warm-border bg-soft-ivory px-4 py-8 text-center md:col-span-2 xl:col-span-3">
+                {data.products.length === 0 && (
+                  <span aria-hidden="true" className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-terracotta/10 text-terracotta">
+                    <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="M12 12v9m7.5-13.2L12 12 4.5 7.8" /></svg>
+                  </span>
+                )}
+                <p className="text-sm font-medium text-royal-navy">{data.products.length === 0 ? "Katalog produk masih kosong" : productFilter === "active" ? "Belum ada produk siap dijual" : "Tidak ada produk yang stoknya habis"}</p>
+                <p className="mt-1 text-sm text-descriptive">{data.products.length === 0 ? "Tambahkan menu agar pembeli dapat mulai memesan." : "Coba filter lain untuk melihat produk di katalog."}</p>
+                {data.products.length === 0 ? (
+                  <button type="button" onClick={openAddForm} className="mt-4 min-h-11 rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover">Tambah produk pertama</button>
+                ) : (
                   <button type="button" onClick={() => setProductFilter("all")} className="mt-3 min-h-11 rounded-xl px-3 text-sm font-semibold text-terracotta hover:bg-terracotta/10 active:bg-terracotta/15">Tampilkan semua produk</button>
                 )}
               </li>

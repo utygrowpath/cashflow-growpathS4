@@ -40,7 +40,7 @@ function formatOrderDate(value?: string) {
 
 function statusLabel(status: TenantOrder["status"]) {
   if (status === "menunggu") return "Menunggu verifikasi";
-  if (status === "berhasil") return "Berhasil";
+  if (status === "berhasil") return "Diterima & tercatat";
   return "Ditolak";
 }
 
@@ -125,16 +125,16 @@ export function TenantOrders() {
     }
     const saved = saveTenantPreview(updated);
     setFeedback(saved
-      ? { tone: "success", title: outcome.status === "berhasil" ? "Pesanan berhasil" : "Pesanan ditolak", message: outcome.status === "berhasil" ? "Pesanan ditandai selesai dan pemasukan dicatat ke dalam cashflow." : "Pesanan ditolak dan alasannya tersimpan." }
+      ? { tone: "success", title: outcome.status === "berhasil" ? "Pesanan diterima" : "Pesanan ditolak", message: outcome.status === "berhasil" ? "Pesanan diterima dan pemasukan sudah dicatat ke cashflow." : "Pesanan ditolak dan alasannya tersimpan." }
       : { tone: "error", title: "Perubahan belum tersimpan", message: "Status hanya tampil sementara karena browser tidak dapat menyimpan data." });
   }
 
   function confirmSuccess(order: TenantOrder) {
     setFeedback({
       tone: "warning",
-      title: `Tandai ${order.orderNumber} berhasil?`,
-      message: "Total pesanan akan dicatat sebagai pemasukan di cashflow.",
-      confirmLabel: "Ya",
+      title: `Terima pesanan ${order.orderNumber} & catat pemasukan?`,
+      message: "Pastikan pembayaran sudah diterima. Tindakan ini akan menyelesaikan pesanan dan mencatat totalnya sebagai pemasukan di cashflow.",
+      confirmLabel: "Terima pesanan & catat pemasukan",
       onConfirm: () => {
         setFeedback(null);
         setSelectedOrder(null);
@@ -235,7 +235,8 @@ export function TenantOrders() {
           {visibleOrders.length === 0 ? (
             <div className="rounded-2xl border border-warm-border bg-soft-ivory px-5 py-8 text-center">
               <h3 className="text-sm font-semibold text-royal-navy">{data.orders.length === 0 ? "Belum ada pesanan" : `Tidak ada pesanan ${filter}`}</h3>
-              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-descriptive">{data.orders.length === 0 ? "Pesanan yang dikirim pengunjung akan muncul di sini untuk diperiksa." : "Coba pilih status lain untuk melihat pesanan."}</p>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-descriptive">{data.orders.length === 0 ? data.products.length === 0 ? "Tambahkan menu dan pesanan pembeli akan muncul di sini." : "Pesanan pembeli akan muncul di sini untuk diperiksa." : "Coba pilih status lain untuk melihat pesanan."}</p>
+              {data.orders.length === 0 && data.products.length === 0 && <Link href="/tenant/produk" className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover">Tambah menu</Link>}
               {data.orders.length > 0 && filter !== "semua" && <button type="button" onClick={() => setFilter("semua")} className="mt-4 min-h-11 rounded-xl border border-warm-border px-4 text-sm font-semibold text-royal-navy hover:bg-warm-cream">Tampilkan semua pesanan</button>}
             </div>
           ) : (
@@ -295,7 +296,7 @@ export function TenantOrders() {
             {selectedOrder.status === "berhasil" && <p className="mt-4 rounded-xl bg-warm-cream p-3 text-sm leading-5">Pemasukan sudah dicatat di cashflow.</p>}
             {selectedOrder.status === "menunggu" ? (
               <div className="mt-5 grid gap-2 sm:grid-cols-2">
-                <button type="button" onClick={() => confirmSuccess(selectedOrder)} className="min-h-11 rounded-xl bg-royal-navy px-4 text-sm font-semibold text-white hover:bg-royal-navy-hover">Tandai berhasil</button>
+                <button type="button" onClick={() => confirmSuccess(selectedOrder)} className="min-h-11 rounded-xl bg-royal-navy px-4 text-sm font-semibold text-white hover:bg-royal-navy-hover">Terima pesanan &amp; catat pemasukan</button>
                 <button type="button" onClick={() => openRejectForm(selectedOrder)} className="min-h-11 rounded-xl border border-terracotta/50 px-4 text-sm font-semibold text-terracotta hover:bg-terracotta/10">Tolak pesanan</button>
               </div>
             ) : (

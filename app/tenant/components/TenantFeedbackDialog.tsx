@@ -51,12 +51,12 @@ export function TenantFeedbackDialog({
           </div>
           <h2 id="tenant-feedback-title" className={`${feedback.tone === "success" ? "mt-5" : "mt-4"} text-lg font-semibold ${feedback.tone === "warning" ? "text-terracotta" : "text-royal-navy"}`}>{feedback.title}</h2>
           <p id="tenant-feedback-message" className="mt-2 text-sm leading-6 text-descriptive">{feedback.message}</p>
-          <div className="mt-6 flex gap-3">
+          <div className="mt-6 flex flex-col gap-3">
             {isConfirmation && (
-              <button type="button" onClick={onClose} className="min-h-12 flex-1 rounded-xl border border-warm-border bg-white px-4 text-sm font-medium text-charcoal hover:bg-warm-cream">Batal</button>
+              <button type="button" onClick={onClose} className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-sm font-medium text-charcoal hover:bg-warm-cream">Batal</button>
             )}
             {isConfirmation ? (
-              <button type="button" onClick={feedback.onConfirm} className="min-h-12 flex-1 rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover">{feedback.confirmLabel ?? "Lanjutkan"}</button>
+              <button type="button" onClick={feedback.onConfirm} className="min-h-12 w-full rounded-xl bg-terracotta px-4 py-2 text-sm font-semibold text-white hover:bg-terracotta-hover">{feedback.confirmLabel ?? "Lanjutkan"}</button>
             ) : (
               <button type="button" onClick={onClose} className="min-h-12 w-full rounded-xl bg-royal-navy px-4 text-sm font-semibold text-white hover:bg-royal-navy-hover">Tutup</button>
             )}
