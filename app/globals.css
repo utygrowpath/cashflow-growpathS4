@@ -9,6 +9,7 @@
   --terracotta: #8d493a;
   --terracotta-hover: #753b2e;
   --amber: #d98a1c;
+  --amber-focus: #a65f12;
   --warm-border: #eadbbd;
   --descriptive-text: #625b54;
 }
@@ -22,6 +23,7 @@
   --color-terracotta: var(--terracotta);
   --color-terracotta-hover: var(--terracotta-hover);
   --color-amber: var(--amber);
+  --color-amber-focus: var(--amber-focus);
   --color-warm-border: var(--warm-border);
   --color-descriptive: var(--descriptive-text);
 
@@ -34,6 +36,7 @@
 html {
   background-color: var(--warm-cream);
   color: var(--charcoal);
+  overscroll-behavior-x: none;
 }
 
 body {
@@ -41,12 +44,97 @@ body {
   color: var(--charcoal);
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   line-height: 1.5;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
 }
 
-/* Visible keyboard focus ring using Amber token */
+html:has(dialog[open]),
+body:has(dialog[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+dialog[open] {
+  overscroll-behavior: contain;
+}
+
+#register-password::-ms-reveal,
+#register-confirmation::-ms-reveal {
+  display: none;
+}
+
+/* Visible keyboard focus ring with contrast against the warm surfaces */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--amber-focus);
   outline-offset: 2px;
+}
+
+.price-input-field:focus-within {
+  border-color: var(--amber-focus);
+}
+
+.expense-amount-field:focus-within {
+  border-color: var(--amber-focus);
+}
+
+#product-price:focus-visible {
+  outline: none;
+}
+
+#expense-amount:focus-visible {
+  outline: none;
+}
+
+#rejection-reason:focus-visible {
+  outline: none;
+}
+
+.success-check-path {
+  stroke-dasharray: 18;
+  stroke-dashoffset: 18;
+  animation: tenant-check-draw 480ms ease-out 100ms forwards;
+}
+
+@keyframes tenant-check-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@layer base {
+  :where(
+    a[href],
+    button:not(:disabled),
+    summary,
+    select:not(:disabled),
+    label[for],
+    input[type="checkbox"]:not(:disabled),
+    input[type="radio"]:not(:disabled),
+    [role="button"]:not([aria-disabled="true"])
+  ) {
+    cursor: pointer;
+    transition: filter 120ms ease;
+  }
+
+  :where(a[href], button:not(:disabled)):hover {
+    filter: brightness(0.96);
+  }
+
+  :where(a[href], button:not(:disabled)):active {
+    filter: brightness(0.9);
+  }
+
+  :where(button:disabled, select:disabled, input:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+}
+
+* {
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
 }
 
 /* Respect reduced motion preference */

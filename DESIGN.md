@@ -103,4 +103,6 @@ Gunakan token berikut sebagai dasar. Warna status harus selalu disertai label te
 
 ## 9. Batas penggunaan panduan
 
-Dokumen ini hanya mengatur antarmuka aplikasi cashflow. Jangan mengandalkan komponen, route, file, font variable, logo, motif, atau gambar dari repo website utama. Jika identitas visual memerlukan logo atau motif, tambahkan aset yang memang disediakan untuk repo cashflow dan gunakan hanya sebagai elemen pendukung.
+Dokumen ini mengatur antarmuka aplikasi cashflow. Jangan mengambil komponen, route, file, font variable, logo, motif, atau gambar langsung dari repo website utama.
+
+Aset visual yang tersedia di `public/motif/` serta `public/logo/` boleh digunakan pada aplikasi cashflow, terutama pencantuman logo pada bagian atas. Pilih aset yang mendukung identitas UTY Growpath Expo dan gunakan sebagai elemen pendukung, misalnya pada latar area non-interaktif atau pemisah bagian. Motif tidak boleh mengurangi keterbacaan nominal, status transaksi, label, maupun kontrol; hindari menempatkannya di belakang teks atau informasi yang perlu dipindai dengan cepat. Penggunaan motif bersifat opsional dan tidak perlu dipaksakan ke setiap halaman atau komponen.
