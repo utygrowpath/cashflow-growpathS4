@@ -58,6 +58,11 @@ dialog[open] {
   overscroll-behavior: contain;
 }
 
+#register-password::-ms-reveal,
+#register-confirmation::-ms-reveal {
+  display: none;
+}
+
 /* Visible keyboard focus ring with contrast against the warm surfaces */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--amber-focus);
