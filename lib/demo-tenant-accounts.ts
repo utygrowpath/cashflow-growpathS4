@@ -1,7 +1,12 @@
+import type { TenantType } from "@/lib/tenant";
+
 export const DEMO_TENANT_ACCOUNTS_KEY = "uty_growpath_demo_tenant_accounts_v1";
 export const PENDING_TENANT_LOGIN_KEY = "uty_growpath_pending_tenant_login";
 
 export interface DemoTenantAccount {
+  tenantType?: TenantType;
+  npm?: string;
+  prodi?: string;
   name: string;
   businessName: string;
   phone: string;
@@ -12,7 +17,7 @@ export interface DemoTenantAccount {
   createdAt: string;
 }
 
-function readAccounts(): DemoTenantAccount[] {
+export function readDemoTenantAccounts(): DemoTenantAccount[] {
   try {
     const raw = window.localStorage.getItem(DEMO_TENANT_ACCOUNTS_KEY);
     if (!raw) return [];
@@ -30,7 +35,7 @@ function readAccounts(): DemoTenantAccount[] {
 
 export function saveDemoTenantAccount(account: DemoTenantAccount): "saved" | "duplicate-username" | "duplicate-email" | "storage-error" {
   try {
-    const accounts = readAccounts();
+    const accounts = readDemoTenantAccounts();
     const username = account.username.trim().toLocaleLowerCase("id-ID");
     const email = account.email.trim().toLocaleLowerCase("id-ID");
 
@@ -50,5 +55,5 @@ export function saveDemoTenantAccount(account: DemoTenantAccount): "saved" | "du
 
 export function findDemoTenantAccount(username: string): DemoTenantAccount | undefined {
   const normalizedUsername = username.trim().toLocaleLowerCase("id-ID");
-  return readAccounts().find((account) => account.username.trim().toLocaleLowerCase("id-ID") === normalizedUsername);
+  return readDemoTenantAccounts().find((account) => account.username.trim().toLocaleLowerCase("id-ID") === normalizedUsername);
 }
