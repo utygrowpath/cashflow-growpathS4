@@ -31,7 +31,7 @@ Gunakan token berikut sebagai dasar. Warna status harus selalu disertai label te
 
 ## 3. Tipografi dan angka
 
-- Gunakan Geist Sans untuk teks antarmuka dan Geist Mono hanya jika penyelarasan angka atau kode benar-benar terbantu.
+- Gunakan Geist Sans untuk seluruh teks antarmuka, termasuk angka dan kode. Gunakan angka tabular untuk menjaga perataan digit tanpa mengganti keluarga font.
 - Gunakan judul yang ringkas dan hierarki yang jelas. Hindari heading dekoratif atau huruf kapital dengan jarak huruf berlebihan.
 - Nominal uang harus mudah dipindai, disejajarkan secara konsisten, dan menggunakan format lokal Indonesia. Contoh format harus mengikuti aturan mata uang yang dipilih aplikasi, bukan ditulis berbeda antarhalaman.
 - Tanggal dan waktu menggunakan format lokal yang konsisten. Tampilkan zona waktu secara jelas bila transaksi dapat dicatat dari lokasi atau perangkat dengan zona waktu berbeda.

@@ -10,19 +10,26 @@ import {
   generateTransactionId,
   parseAmountInput,
 } from "@/lib/cashflow";
+import type { TenantType } from "@/lib/tenant";
 
 export type TenantStatus = "aktif" | "menunggu" | "nonaktif";
 
 export interface Tenant {
   id: string;
   boothCode: string;
+  tenantType?: TenantType;
+  username?: string;
+  npm?: string;
   name: string;
+  email?: string;
+  prodi?: string;
   cluster: string;
   picName: string;
   contact: string;
   feeAmount: number;
   paid: boolean;
   status: TenantStatus;
+  hasProducts?: boolean;
   createdAt: string;
 }
 
@@ -119,7 +126,7 @@ export const INITIAL_TENANTS: Tenant[] = [
     id: "TNT-003",
     boothCode: "B-06",
     name: "Nusa Craft Studio",
-    cluster: "Kriya & Kreatif",
+    cluster: "Kerajinan",
     picName: "Rendra Mahendra",
     contact: "0857-8800-1106",
     feeAmount: 500000,
@@ -131,7 +138,7 @@ export const INITIAL_TENANTS: Tenant[] = [
     id: "TNT-004",
     boothCode: "A-02",
     name: "UTY Career & Tech Hub",
-    cluster: "Teknologi & Karier",
+    cluster: "Bisnis digital",
     picName: "Dina Kartika",
     contact: "0821-7700-1102",
     feeAmount: 0,
@@ -143,7 +150,7 @@ export const INITIAL_TENANTS: Tenant[] = [
     id: "TNT-005",
     boothCode: "C-01",
     name: "Sari Herbal Nusantara",
-    cluster: "UMKM Binaan",
+    cluster: "Industri",
     picName: "Hendra Wijaya",
     contact: "0819-5500-1109",
     feeAmount: 350000,
@@ -231,7 +238,7 @@ export const INITIAL_PRODUCT_SALES: ProductSaleRecord[] = [
     tenantId: "TNT-003",
     tenantName: "Nusa Craft Studio",
     boothCode: "B-06",
-    category: "Kriya & Kreatif",
+    category: "Kerajinan",
     unitPrice: 45000,
     quantitySold: 14,
     orderCount: 12,
@@ -243,7 +250,7 @@ export const INITIAL_PRODUCT_SALES: ProductSaleRecord[] = [
     tenantId: "TNT-005",
     tenantName: "Sari Herbal Nusantara",
     boothCode: "C-01",
-    category: "UMKM Binaan",
+    category: "Industri",
     unitPrice: 15000,
     quantitySold: 12,
     orderCount: 9,
@@ -293,13 +300,13 @@ function readClientSnapshot(): AdminStoreState {
           transactions: parsed.transactions,
           tenants: Array.isArray(parsed.tenants)
             ? parsed.tenants
-            : INITIAL_TENANTS,
+            : [],
           visitors: Array.isArray(parsed.visitors)
             ? parsed.visitors
-            : INITIAL_VISITORS,
+            : [],
           productSales: Array.isArray(parsed.productSales)
             ? parsed.productSales
-            : INITIAL_PRODUCT_SALES,
+            : [],
           settings: {
             ...INITIAL_SETTINGS,
             ...(parsed.settings ?? {}),
@@ -313,9 +320,67 @@ function readClientSnapshot(): AdminStoreState {
     // Fallback to initial operational state
   }
 
+const INITIAL_TENANT_TRANSACTIONS: Transaction[] = [
+  {
+    id: "TRX-1001",
+    type: "pemasukan",
+    amount: 36000,
+    category: "Kuliner",
+    description: "2x Es Kopi Susu Nalar",
+    officer: "Arif Budiman",
+    occurredAt: "2026-12-18T09:15:00+07:00",
+    status: "tercatat",
+    note: "ID Order: #ORD-101 · Pesanan pembeli a.n. Nadia",
+  },
+  {
+    id: "TRX-1002",
+    type: "pengeluaran",
+    amount: 45000,
+    category: "Kuliner",
+    description: "Beli es batu & cup plastik",
+    officer: "Arif Budiman",
+    occurredAt: "2026-12-18T09:40:00+07:00",
+    status: "tercatat",
+    note: "Pengeluaran operasional tenant: es batu 2 kantong & cup 50 pcs",
+  },
+  {
+    id: "TRX-1003",
+    type: "pemasukan",
+    amount: 55000,
+    category: "Kuliner",
+    description: "2x Rice Bowl Ayam Sambal Matah",
+    officer: "Ayu Pratama",
+    occurredAt: "2026-12-18T10:05:00+07:00",
+    status: "tercatat",
+    note: "ID Order: #ORD-102 · Pesanan pembeli a.n. Bagas",
+  },
+  {
+    id: "TRX-1004",
+    type: "pengeluaran",
+    amount: 25000,
+    category: "Kuliner",
+    description: "Beli plastik kresek & tisu",
+    officer: "Ayu Pratama",
+    occurredAt: "2026-12-18T10:30:00+07:00",
+    status: "tercatat",
+    note: "Pengeluaran operasional tenant: kresek 1 pack & tisu makan",
+  },
+  {
+    id: "TRX-1005",
+    type: "pemasukan",
+    amount: 85000,
+    category: "Kerajinan",
+    description: "1x Totebag Kanvas Ecoprint",
+    officer: "Rendra Mahendra",
+    occurredAt: "2026-12-18T11:10:00+07:00",
+    status: "tercatat",
+    note: "ID Order: #ORD-103 · Pesanan pembeli a.n. Sinta",
+  },
+];
+
   clientSnapshot = {
     isLoaded: true,
-    transactions: INITIAL_TRANSACTIONS,
+    transactions: INITIAL_TENANT_TRANSACTIONS,
     tenants: INITIAL_TENANTS,
     visitors: INITIAL_VISITORS,
     productSales: INITIAL_PRODUCT_SALES,
@@ -432,14 +497,29 @@ export function cancelAdminTransaction(
 }
 
 export function addAdminTenant(
-  input: Omit<Tenant, "id" | "createdAt">
+  input: Omit<Tenant, "id" | "createdAt" | "boothCode"> & {
+    boothCode?: string;
+    createdAt?: string;
+  }
 ): { tenant: Tenant; savedToStorage: boolean } {
   const current = readClientSnapshot();
+  const normalizedUsername = input.username?.trim().toLocaleLowerCase("id-ID");
+  const existingTenant = normalizedUsername
+    ? current.tenants.find(
+        (tenant) =>
+          tenant.username?.trim().toLocaleLowerCase("id-ID") === normalizedUsername
+      )
+    : undefined;
+  if (existingTenant) {
+    return { tenant: existingTenant, savedToStorage: true };
+  }
+
   const seq = String(current.tenants.length + 1).padStart(3, "0");
   const tenant: Tenant = {
     ...input,
+    boothCode: input.boothCode ?? `T-${seq}`,
     id: `TNT-${seq}`,
-    createdAt: new Date().toISOString(),
+    createdAt: input.createdAt ?? new Date().toISOString(),
   };
 
   const savedToStorage = commitState({
@@ -462,6 +542,35 @@ export function updateTenantStatus(
   const nextTenants = current.tenants.map((t) =>
     t.id === id ? { ...t, status, paid: paid ?? t.paid } : t
   );
+  return commitState({
+    transactions: current.transactions,
+    tenants: nextTenants,
+    visitors: current.visitors,
+    productSales: current.productSales,
+    settings: current.settings,
+  });
+}
+
+export function updateAdminTenant(
+  id: string,
+  partial: Partial<Omit<Tenant, "id" | "createdAt">>
+): boolean {
+  const current = readClientSnapshot();
+  const nextTenants = current.tenants.map((t) =>
+    t.id === id ? { ...t, ...partial } : t
+  );
+  return commitState({
+    transactions: current.transactions,
+    tenants: nextTenants,
+    visitors: current.visitors,
+    productSales: current.productSales,
+    settings: current.settings,
+  });
+}
+
+export function deleteAdminTenant(id: string): boolean {
+  const current = readClientSnapshot();
+  const nextTenants = current.tenants.filter((t) => t.id !== id);
   return commitState({
     transactions: current.transactions,
     tenants: nextTenants,
