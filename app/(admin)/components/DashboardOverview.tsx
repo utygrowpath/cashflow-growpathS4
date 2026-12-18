@@ -12,7 +12,6 @@ import {
 } from "@/app/(admin)/lib/admin-store";
 import {
   TransactionFormValues,
-  formatDateTimeWIB,
   formatIDR,
   formatTimeWIB,
 } from "@/lib/cashflow";
@@ -109,6 +108,12 @@ export function DashboardOverview() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isTopProductsOpen, setIsTopProductsOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [chartMounted, setChartMounted] = useState(false);
+
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => setChartMounted(true));
+    return () => window.cancelAnimationFrame(id);
+  }, []);
 
   useEffect(() => {
     if (!isTopProductsOpen) return;
@@ -229,18 +234,6 @@ export function DashboardOverview() {
           </h1>
           <p className="mt-1 text-sm text-descriptive">
             Ringkasan performa dan aktivitas terkini {store.settings.eventName}.
-            {store.lastUpdatedAt && !hideData && (
-              <>
-                {" "}
-                <span className="text-xs">
-                  (Diperbarui{" "}
-                  <span className="font-mono tabular-nums text-charcoal">
-                    {formatDateTimeWIB(store.lastUpdatedAt)}
-                  </span>
-                  )
-                </span>
-              </>
-            )}
           </p>
         </div>
 
@@ -248,24 +241,6 @@ export function DashboardOverview() {
           <span className="inline-flex min-h-11 items-center rounded-xl border border-warm-border bg-soft-ivory px-3.5 text-xs font-medium text-descriptive">
             {store.settings.eventDateLabel}
           </span>
-          <button
-            type="button"
-            onClick={() => setIsFormOpen(true)}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-royal-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-royal-navy-hover"
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              className="h-4 w-4 shrink-0"
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            <span>Catat Transaksi</span>
-          </button>
         </div>
       </div>
 
@@ -305,9 +280,6 @@ export function DashboardOverview() {
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white">
               <MetricIcon name="wallet" />
             </span>
-            <span className="inline-flex rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white">
-              {metrics.currentBalance < 0 ? "Defisit" : "Kas Aktif"}
-            </span>
           </div>
           <p className="mt-4 text-xs font-medium text-white/85">
             Total Pendapatan Bersih
@@ -323,9 +295,6 @@ export function DashboardOverview() {
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white">
               <MetricIcon name="income" />
             </span>
-            <span className="inline-flex rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white">
-              + Masuk
-            </span>
           </div>
           <p className="mt-4 text-xs font-medium text-white/85">Pemasukan</p>
           <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-white">
@@ -338,9 +307,6 @@ export function DashboardOverview() {
           <div className="flex items-center justify-between gap-2">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white">
               <MetricIcon name="expense" />
-            </span>
-            <span className="inline-flex rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white">
-              − Keluar
             </span>
           </div>
           <p className="mt-4 text-xs font-medium text-white/85">Pengeluaran</p>
@@ -355,7 +321,6 @@ export function DashboardOverview() {
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-focus/12 text-amber-focus">
               <MetricIcon name="transactions" />
             </span>
-            <span className="text-xs text-descriptive">Tercatat</span>
           </div>
           <p className="mt-4 text-xs font-medium text-descriptive">
             Total Transaksi
@@ -370,9 +335,6 @@ export function DashboardOverview() {
           <div className="flex items-center justify-between gap-2">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-royal-navy/10 text-royal-navy">
               <MetricIcon name="tenants" />
-            </span>
-            <span className="text-xs text-descriptive">
-              dari {metrics.totalTenantCount} terdaftar
             </span>
           </div>
           <p className="mt-4 text-xs font-medium text-descriptive">
@@ -389,7 +351,6 @@ export function DashboardOverview() {
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-terracotta/10 text-terracotta">
               <MetricIcon name="visitors" />
             </span>
-            <span className="text-xs text-descriptive">Check-in</span>
           </div>
           <p className="mt-4 text-xs font-medium text-descriptive">
             Total Pengunjung
@@ -415,25 +376,8 @@ export function DashboardOverview() {
                 Tren Pendapatan &amp; Pengeluaran
               </h2>
               <p className="mt-0.5 text-xs text-descriptive">
-                Perbandingan arus kas per jam ({store.settings.timezoneLabel})
+                Perbandingan arus kas harian secara per jam
               </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-              <span className="inline-flex items-center gap-1.5 text-royal-navy">
-                <span
-                  aria-hidden="true"
-                  className="inline-block h-2.5 w-2.5 rounded-full bg-royal-navy"
-                />
-                + Pemasukan
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-terracotta">
-                <span
-                  aria-hidden="true"
-                  className="inline-block h-2.5 w-2.5 rounded-full bg-terracotta"
-                />
-                − Pengeluaran
-              </span>
             </div>
           </div>
 
@@ -458,72 +402,116 @@ export function DashboardOverview() {
               <div
                 role="img"
                 aria-label={`Grafik tren pemasukan dan pengeluaran untuk ${hourlyBuckets.length} rentang jam. Total pemasukan ${formatIDR(metrics.totalIncome)}, total pengeluaran ${formatIDR(metrics.totalExpense)}.`}
-                className="space-y-3"
+                className="flex flex-1 flex-col justify-between rounded-xl border border-warm-border bg-white p-4 pt-10"
               >
-                {hourlyBuckets.map((bucket) => {
-                  const incomePct =
-                    maxBucketValue > 0
-                      ? Math.max(
-                          bucket.income > 0 ? 4 : 0,
-                          Math.round((bucket.income / maxBucketValue) * 100)
-                        )
-                      : 0;
-                  const expensePct =
-                    maxBucketValue > 0
-                      ? Math.max(
-                          bucket.expense > 0 ? 4 : 0,
-                          Math.round((bucket.expense / maxBucketValue) * 100)
-                        )
-                      : 0;
+                <div className="flex h-72 gap-3">
+                  {/* Y-Axis */}
+                  <div className="relative h-full w-16 shrink-0 text-right text-[11px] font-medium text-descriptive">
+                    {[1, 0.75, 0.5, 0.25, 0].map((ratio) => (
+                      <span
+                        key={ratio}
+                        className="absolute right-0 -translate-y-1/2 font-mono tabular-nums"
+                        style={{ bottom: `${ratio * 100}%` }}
+                      >
+                        {formatIDR(Math.round(maxBucketValue * ratio))}
+                      </span>
+                    ))}
+                  </div>
 
-                  return (
-                    <div
-                      key={bucket.label}
-                      className="rounded-xl border border-warm-border bg-warm-cream/70 p-3.5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-mono font-semibold tabular-nums text-charcoal">
-                          Pukul {bucket.label} WIB
-                        </span>
-                        <div className="flex flex-wrap gap-3 font-mono font-semibold tabular-nums">
-                          <span className="text-royal-navy">
-                            + {formatIDR(bucket.income)}
-                          </span>
-                          <span className="text-terracotta">
-                            − {formatIDR(bucket.expense)}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="mt-2.5 space-y-1.5">
-                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-warm-border/70">
-                          <div
-                            className="h-full rounded-full bg-royal-navy"
-                            style={{ width: `${incomePct}%` }}
-                          />
-                        </div>
-                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-warm-border/70">
-                          <div
-                            className="h-full rounded-full bg-terracotta"
-                            style={{ width: `${expensePct}%` }}
-                          />
-                        </div>
-                      </div>
+                  {/* Bars + Gridlines */}
+                  <div className="relative flex flex-1 items-end gap-4">
+                    <div className="pointer-events-none absolute inset-0">
+                      {[1, 0.75, 0.5, 0.25, 0].map((ratio) => (
+                        <div
+                          key={ratio}
+                          className="absolute inset-x-0 border-b border-dashed border-warm-border/80"
+                          style={{ bottom: `${ratio * 100}%` }}
+                        />
+                      ))}
                     </div>
-                  );
-                })}
-              </div>
 
-              <p className="border-t border-warm-border pt-3 text-xs text-descriptive">
-                Ringkasan periode ini: total pemasukan{" "}
-                <span className="font-mono font-semibold tabular-nums text-charcoal">
-                  {formatIDR(metrics.totalIncome)}
-                </span>{" "}
-                ({metrics.incomeCount} transaksi) dan total pengeluaran{" "}
-                <span className="font-mono font-semibold tabular-nums text-charcoal">
-                  {formatIDR(metrics.totalExpense)}
-                </span>{" "}
-                ({metrics.expenseCount} transaksi).
-              </p>
+                    {hourlyBuckets.map((bucket) => {
+                      const incomePct =
+                        maxBucketValue > 0
+                          ? Math.max(
+                              bucket.income > 0 ? 6 : 2,
+                              Math.round((bucket.income / maxBucketValue) * 100)
+                            )
+                          : 2;
+                      const expensePct =
+                        maxBucketValue > 0
+                          ? Math.max(
+                              bucket.expense > 0 ? 6 : 2,
+                              Math.round((bucket.expense / maxBucketValue) * 100)
+                            )
+                          : 2;
+
+                      return (
+                        <div
+                          key={bucket.label}
+                          className="group relative z-10 flex h-full flex-1 items-end justify-center gap-1.5"
+                        >
+                          {/* Hover Tooltip */}
+                          <div
+                            className="pointer-events-none absolute z-30 w-48 -translate-y-1 scale-95 rounded-xl border border-white/10 bg-charcoal p-2.5 text-[11px] text-white opacity-0 shadow-lg transition-all duration-150 group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100"
+                            style={{
+                              bottom: `calc(${Math.max(incomePct, expensePct)}% + 10px)`,
+                            }}
+                          >
+                            <p className="border-b border-white/15 pb-1 font-mono font-semibold text-white">
+                              Pukul {bucket.label} WIB
+                            </p>
+                            <div className="mt-1.5 space-y-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 text-white/80">
+                                  <span className="h-2 w-2 rounded-full bg-royal-navy ring-1 ring-white/40" />
+                                  Pemasukan
+                                </span>
+                                <span className="font-mono font-semibold text-white">
+                                  +{formatIDR(bucket.income)}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 text-white/80">
+                                  <span className="h-2 w-2 rounded-full bg-terracotta ring-1 ring-white/40" />
+                                  Pengeluaran
+                                </span>
+                                <span className="font-mono font-semibold text-white">
+                                  −{formatIDR(bucket.expense)}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div
+                            className="w-full max-w-7 rounded-t-lg bg-royal-navy transition-all duration-700 ease-out"
+                            style={{ height: chartMounted ? `${incomePct}%` : "0%" }}
+                          />
+                          <div
+                            className="w-full max-w-7 rounded-t-lg bg-terracotta transition-all duration-700 ease-out"
+                            style={{ height: chartMounted ? `${expensePct}%` : "0%" }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* X-Axis Labels */}
+                <div className="mt-2.5 flex gap-3">
+                  <div className="w-16 shrink-0" />
+                  <div className="flex flex-1 gap-4">
+                    {hourlyBuckets.map((bucket) => (
+                      <span
+                        key={bucket.label}
+                        className="flex-1 text-center font-mono text-[11px] font-medium text-descriptive"
+                      >
+                        {bucket.label} WIB
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </section>
@@ -640,7 +628,7 @@ export function DashboardOverview() {
                   id="top-tenant-heading"
                   className="text-base font-semibold text-royal-navy"
                 >
-                  Top Tenant (Transaksi &amp; Net Revenue)
+                  Top Tenant
                 </h2>
                 <p className="text-xs text-descriptive">
                   Diurutkan dari jumlah transaksi terbanyak dan net revenue
@@ -648,12 +636,6 @@ export function DashboardOverview() {
                 </p>
               </div>
             </div>
-            <Link
-              href="/tenants"
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-warm-border bg-warm-cream px-3 text-xs font-semibold text-royal-navy hover:border-royal-navy"
-            >
-              Kelola tenant
-            </Link>
           </div>
 
           {hideData ? (
@@ -778,7 +760,7 @@ export function DashboardOverview() {
         {/* Top Produk Terjual (1 Produk Terlaris) */}
         <section
           aria-labelledby="top-product-heading"
-          className="relative isolate flex flex-col justify-between overflow-hidden rounded-2xl border border-royal-navy bg-royal-navy p-5 text-white"
+          className="relative isolate flex flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-royal-navy bg-royal-navy p-5 text-white"
         >
           <Image
             src="/motif/motif2.png"
@@ -829,17 +811,17 @@ export function DashboardOverview() {
                   </p>
                 </div>
 
-                <dl className="grid grid-cols-2 gap-3 border-t border-white/20 pt-4">
-                  <div className="rounded-xl bg-white/10 p-3">
-                    <dt className="text-xs text-white/80">Total terjual</dt>
+                <dl className="grid flex-1 grid-cols-1 gap-3 border-t border-white/20 pt-4">
+                  <div className="flex flex-col justify-center rounded-xl bg-white/10 p-4">
+                    <dt className="text-xs text-white/80">Terjual</dt>
                     <dd className="mt-1 font-mono text-xl font-semibold tabular-nums text-white">
                       {topProduct.quantitySold} pcs
                     </dd>
                   </div>
-                  <div className="rounded-xl bg-white/10 p-3">
-                    <dt className="text-xs text-white/80">Harga satuan</dt>
+                  <div className="flex flex-col justify-center rounded-xl bg-white/10 p-4">
+                    <dt className="text-xs text-white/80">Revenue</dt>
                     <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-white">
-                      {formatIDR(topProduct.unitPrice)}
+                      {formatIDR(topProduct.totalRevenue)}
                     </dd>
                   </div>
                 </dl>
@@ -849,17 +831,6 @@ export function DashboardOverview() {
 
           {!hideData && topProduct && (
             <div className="mt-4 space-y-3 border-t border-white/20 pt-4">
-              <div className="flex items-end justify-between gap-2">
-                <div>
-                  <p className="text-xs text-white/80">Total penjualan produk</p>
-                  <p className="mt-0.5 font-mono text-xl font-semibold tabular-nums text-white">
-                    {formatIDR(topProduct.totalRevenue)}
-                  </p>
-                </div>
-                <span className="text-xs text-white/80">
-                  {topProduct.orderCount} transaksi
-                </span>
-              </div>
 
               {topProducts.length > 1 && (
                 <button
@@ -867,8 +838,7 @@ export function DashboardOverview() {
                   onClick={() => setIsTopProductsOpen(true)}
                   className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/12 px-4 text-xs font-semibold text-white transition-colors hover:bg-white/20"
                 >
-                  <span>Lainnya ({topProducts.length} produk)</span>
-                  <span aria-hidden="true">→</span>
+                  <span>Produk Lainnya</span>
                 </button>
               )}
             </div>
@@ -894,8 +864,7 @@ export function DashboardOverview() {
                   Peringkat Top Produk Terjual
                 </h2>
                 <p className="mt-0.5 text-xs text-descriptive">
-                  Diurutkan dari jumlah unit terjual terbanyak (#1 hingga #
-                  {topProducts.length}).
+                  Diurutkan dari banyaknya jumlah produk yang terjual.
                 </p>
               </div>
               <button
@@ -924,7 +893,7 @@ export function DashboardOverview() {
                         Terjual
                       </th>
                       <th scope="col" className="pb-3 pl-3 text-right">
-                        Total Penjualan
+                        Revenue
                       </th>
                     </tr>
                   </thead>
@@ -972,9 +941,6 @@ export function DashboardOverview() {
                         <td className="whitespace-nowrap px-3 py-3.5 text-right font-mono tabular-nums">
                           <p className="font-semibold text-charcoal">
                             {product.quantitySold} pcs
-                          </p>
-                          <p className="text-xs text-descriptive">
-                            {product.orderCount} trx
                           </p>
                         </td>
                         <td className="whitespace-nowrap py-3.5 pl-3 text-right font-mono font-semibold tabular-nums text-royal-navy">

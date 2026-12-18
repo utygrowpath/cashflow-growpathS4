@@ -21,54 +21,6 @@ export function SummarySection({
 
   return (
     <section aria-labelledby="ringkasan-heading" className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h2
-            id="ringkasan-heading"
-            className="text-base font-semibold text-royal-navy"
-          >
-            Ringkasan kas operasional
-          </h2>
-          <p className="text-xs text-descriptive sm:text-sm">
-            {lastUpdatedAt ? (
-              <>
-                Diperbarui{" "}
-                <span className="font-mono tabular-nums text-charcoal">
-                  {formatDateTimeWIB(lastUpdatedAt)}
-                </span>
-              </>
-            ) : (
-              "Belum ada pembaruan data"
-            )}
-            {" · "}
-            <span>
-              {summary.recordedCount} transaksi tercatat
-              {summary.cancelledCount > 0
-                ? `, ${summary.cancelledCount} dibatalkan`
-                : ""}
-            </span>
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={onOpenNewTransaction}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-royal-navy px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-royal-navy-hover"
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            className="h-4 w-4 shrink-0"
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          <span>Catat transaksi</span>
-        </button>
-      </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {/* Saldo Saat Ini */}
