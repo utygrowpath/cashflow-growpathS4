@@ -139,26 +139,51 @@ export default function TenantsPage() {
         </div>
       )}
 
-      {/* Summary strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-warm-border bg-soft-ivory p-4">
-          <p className="text-xs font-medium text-descriptive">Total Terdaftar</p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-charcoal">
+      {/* Summary strip (aligned with Tenant toned metric cards) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <article className="rounded-2xl border border-warm-border bg-soft-ivory p-4 text-charcoal">
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-warm-cream text-royal-navy">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                <path d="M3 21h18M5 21V7l7-4 7 4v14" />
+              </svg>
+            </span>
+            <h2 className="text-xs font-medium text-descriptive">Total terdaftar</h2>
+          </div>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-charcoal">
             {visibleTenants.length}
           </p>
-        </div>
-        <div className="rounded-2xl border border-warm-border bg-soft-ivory p-4">
-          <p className="text-xs font-medium text-descriptive">Tenant Aktif</p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-royal-navy">
+        </article>
+
+        <article className="rounded-2xl border border-royal-navy bg-royal-navy p-4 text-white">
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+              </svg>
+            </span>
+            <h2 className="text-xs font-medium text-white/90">Tenant aktif</h2>
+          </div>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-white">
             {activeCount}
           </p>
-        </div>
-        <div className="rounded-2xl border border-warm-border bg-soft-ivory p-4">
-          <p className="text-xs font-medium text-descriptive">Belum Lunas</p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-terracotta">
+        </article>
+
+        <article className="rounded-2xl border border-terracotta bg-terracotta p-4 text-white">
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 8v4m0 4h.01" />
+              </svg>
+            </span>
+            <h2 className="text-xs font-medium text-white/90">Belum lunas</h2>
+          </div>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-white">
             {unpaidCount}
           </p>
-        </div>
+        </article>
       </div>
 
       {/* Add tenant inline panel */}
