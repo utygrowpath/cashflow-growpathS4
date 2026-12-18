@@ -142,25 +142,6 @@ const NAV_ITEMS: NavItem[] = [
       </svg>
     ),
   },
-  {
-    href: "/settings",
-    label: "Settings",
-    icon: (
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="h-5 w-5 shrink-0"
-      >
-        <circle cx="12" cy="12" r="3" />
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-      </svg>
-    ),
-  },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -248,12 +229,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="border-t border-warm-border py-4 space-y-3">
-          <div className="px-2 text-xs text-descriptive">
-            <p className="truncate font-semibold text-charcoal">
-              {settings.eventName}
-            </p>
-            <p className="mt-0.5">Zona Waktu: {settings.timezoneLabel}</p>
-          </div>
           <Link
             href="/login"
             className="flex min-h-11 items-center gap-2.5 rounded-xl border border-warm-border bg-warm-cream px-3 text-xs font-semibold text-terracotta transition-colors hover:border-terracotta"
@@ -333,94 +308,39 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-warm-border bg-warm-cream px-3 text-xs font-semibold text-terracotta"
               >
-                Ganti Area Masuk
+                Keluar
               </Link>
             </div>
           </div>
         </div>
       )}
 
-      {/* Top Header Bar (aligned with TenantDashboard header) */}
-      <header className="border-b border-warm-border bg-soft-ivory">
-        <div className="mx-auto flex min-h-[68px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-5 lg:justify-end lg:px-8">
-          <Link
-            href="/dashboard"
-            aria-label="Growpath, beranda admin"
-            className="flex min-h-11 items-center gap-3 rounded-lg lg:hidden"
-          >
-            <Image
-              src="/logo/gowpaths4.png"
-              alt="Logo UTY Growpath"
-              width={40}
-              height={40}
-              priority
-              className="h-10 w-10 object-contain"
-            />
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold leading-5 text-royal-navy">
-                Growpath
-              </span>
-              <span className="block text-xs leading-4 text-descriptive">
-                Cashflow Admin
-              </span>
-            </span>
-          </Link>
-
-          <div className="flex items-center gap-2.5">
-            {!settings.supabaseConnected ? (
-              <Link
-                href="/settings"
-                title="Mode pratinjau lokal — klik untuk pengaturan koneksi"
-                className="inline-flex min-h-10 items-center gap-2 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 text-xs font-semibold text-terracotta"
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rounded-full bg-terracotta"
-                />
-                <span>
-                  {settings.previewHideData ? "Mode pratinjau" : "Data simulasi"}
-                </span>
-              </Link>
-            ) : (
-              <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-royal-navy/30 bg-royal-navy/10 px-3 text-xs font-semibold text-royal-navy">
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rounded-full bg-royal-navy"
-                />
-                <span>Supabase aktif</span>
-              </span>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Buka menu navigasi"
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-warm-border bg-warm-cream px-3 text-xs font-semibold text-royal-navy lg:hidden"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                className="h-4 w-4"
-              >
-                <line x1="3" y1="6" x2="21" y2="6" />
-                <line x1="3" y1="12" x2="21" y2="12" />
-                <line x1="3" y1="18" x2="21" y2="18" />
-              </svg>
-              <span>Menu</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
       {/* Main Workspace */}
       <main
         id="konten-utama"
         className="mx-auto w-full max-w-7xl px-4 pb-8 pt-4 sm:px-5 sm:pt-6 md:px-6 lg:px-8"
       >
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          aria-label="Buka menu navigasi"
+          className="mb-4 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-warm-border bg-soft-ivory px-3 text-xs font-semibold text-royal-navy lg:hidden"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            className="h-4 w-4"
+          >
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+          <span>Menu</span>
+        </button>
         {children}
       </main>
     </div>
