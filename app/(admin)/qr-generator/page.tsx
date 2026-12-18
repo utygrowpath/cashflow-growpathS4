@@ -49,9 +49,10 @@ export default function QrGeneratorPage() {
   const [downloadStatus, setDownloadStatus] = useState<string | null>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    const id = window.requestAnimationFrame(() => {
       setOrigin(window.location.origin);
-    }
+    });
+    return () => window.cancelAnimationFrame(id);
   }, []);
 
   const selectedTenant = useMemo(() => {

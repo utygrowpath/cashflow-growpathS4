@@ -50,11 +50,6 @@ export default function AnalyticsPage() {
     [activeTransactions]
   );
 
-  const expenseTransactions = useMemo(
-    () => activeTransactions.filter((tx) => tx.type === "pengeluaran"),
-    [activeTransactions]
-  );
-
   const activeTenantCount = useMemo(
     () => (hideData ? 0 : tenants.filter((t) => t.status === "aktif").length),
     [hideData, tenants]
