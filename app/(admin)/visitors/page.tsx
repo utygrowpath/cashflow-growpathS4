@@ -102,26 +102,52 @@ export default function VisitorsPage() {
         </div>
       )}
 
-      {/* Summary */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-warm-border bg-soft-ivory p-4">
-          <p className="text-xs font-medium text-descriptive">Total Pengunjung</p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-charcoal">
+      {/* Summary (aligned with Tenant toned metric cards) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <article className="rounded-2xl border border-charcoal bg-charcoal p-4 text-white">
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+              </svg>
+            </span>
+            <h2 className="text-xs font-medium text-white/90">Total pengunjung</h2>
+          </div>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-white">
             {visibleVisitors.length}
           </p>
-        </div>
-        <div className="rounded-2xl border border-warm-border bg-soft-ivory p-4">
-          <p className="text-xs font-medium text-descriptive">Via QR Check-in</p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-royal-navy">
+        </article>
+
+        <article className="rounded-2xl border border-royal-navy bg-royal-navy p-4 text-white">
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                <rect x="3" y="3" width="6" height="6" rx="1" />
+                <rect x="15" y="3" width="6" height="6" rx="1" />
+                <rect x="3" y="15" width="6" height="6" rx="1" />
+                <path d="M15 15h6v6h-6z" />
+              </svg>
+            </span>
+            <h2 className="text-xs font-medium text-white/90">Via QR check-in</h2>
+          </div>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-white">
             {qrCount}
           </p>
-        </div>
-        <div className="rounded-2xl border border-warm-border bg-soft-ivory p-4">
-          <p className="text-xs font-medium text-descriptive">Via Input Manual</p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-charcoal">
+        </article>
+
+        <article className="rounded-2xl border border-warm-border bg-soft-ivory p-4 text-charcoal">
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-warm-cream text-royal-navy">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </span>
+            <h2 className="text-xs font-medium text-descriptive">Via input manual</h2>
+          </div>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-charcoal">
             {manualCount}
           </p>
-        </div>
+        </article>
       </div>
 
       {/* Quick Manual Check-in Form */}
