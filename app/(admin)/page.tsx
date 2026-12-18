@@ -1,5 +1,5 @@
-import { DashboardOverview } from "@/app/(admin)/components/DashboardOverview";
+import { redirect } from "next/navigation";
 
 export default function Home() {
-  return <DashboardOverview />;
+  redirect("/login");
 }
