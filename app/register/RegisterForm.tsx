@@ -20,6 +20,32 @@ export function RegisterForm() {
   const [confirmation, setConfirmation] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [tenantType, setTenantType] = useState<"kwu" | "umum" | "">("");
+  const [tenantTypeOpen, setTenantTypeOpen] = useState(false);
+  const [activeTenantTypeIndex, setActiveTenantTypeIndex] = useState(0);
+  const tenantTypeRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        tenantTypeRef.current &&
+        !tenantTypeRef.current.contains(event.target as Node)
+      ) {
+        setTenantTypeOpen(false);
+      }
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setTenantTypeOpen(false);
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+  const [npm, setNpm] = useState("");
+  const [prodi, setProdi] = useState("");
   const [category, setCategory] = useState("");
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [activeCategoryIndex, setActiveCategoryIndex] = useState(0);
@@ -81,6 +107,16 @@ export function RegisterForm() {
 
     const formData = new FormData(event.currentTarget);
 
+    if (!tenantType) {
+      setError("Pilih jenis tenant terlebih dahulu.");
+      return;
+    }
+
+    if (tenantType === "kwu" && (!npm.trim() || !prodi.trim())) {
+      setError("NPM dan program studi wajib diisi untuk tenant KWU.");
+      return;
+    }
+
     if (!category) {
       setError("Pilih kategori usaha terlebih dahulu.");
       categoryButtonRef.current?.focus();
@@ -93,10 +129,12 @@ export function RegisterForm() {
     }
 
     const result = saveDemoTenantAccount({
+      tenantType,
+      ...(tenantType === "kwu" ? { npm: npm.trim(), prodi: prodi.trim() } : {}),
       name: String(formData.get("name") ?? "").trim(),
       businessName: String(formData.get("businessName") ?? "").trim(),
       phone: String(formData.get("phone") ?? "").trim(),
-      category,
+      category: BUSINESS_CATEGORIES.find((option) => option.value === category)?.label ?? category,
       email: String(formData.get("email") ?? "").trim(),
       username: String(formData.get("username") ?? "").trim(),
       password,
@@ -149,6 +187,104 @@ export function RegisterForm() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5 sm:px-7 sm:py-6">
+            <div ref={tenantTypeRef} className="relative">
+              <label htmlFor="register-tenant-type" className="mb-1.5 block text-sm font-medium">Jenis tenant</label>
+              <button
+                id="register-tenant-type"
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={tenantTypeOpen}
+                onClick={() => {
+                  setActiveTenantTypeIndex(tenantType === "umum" ? 1 : 0);
+                  setTenantTypeOpen((prev) => !prev);
+                }}
+                className="flex min-h-12 w-full items-center justify-between rounded-xl border border-warm-border bg-soft-ivory pl-4 pr-0 text-left text-base transition-colors hover:border-royal-navy cursor-pointer"
+              >
+                <span className={tenantType ? "text-charcoal" : "text-descriptive"}>
+                  {tenantType === "kwu"
+                    ? "Tenant KWU (Mahasiswa UTY)"
+                    : tenantType === "umum"
+                      ? "Tenant Umum (Eksternal)"
+                      : "Pilih jenis tenant"}
+                </span>
+                <span aria-hidden="true" className="flex h-12 w-11 shrink-0 items-center justify-center rounded-r-[11px] border-l border-warm-border bg-warm-cream text-royal-navy">
+                  <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={tenantTypeOpen ? "m5 12.5 5-5 5 5" : "m5 7.5 5 5 5-5"} />
+                  </svg>
+                </span>
+              </button>
+
+              {tenantTypeOpen && (
+                <div
+                  role="listbox"
+                  aria-labelledby="register-tenant-type"
+                  className="absolute inset-x-0 top-full z-20 mt-2 max-h-60 space-y-1 overflow-y-auto rounded-xl border border-warm-border bg-soft-ivory p-1.5 shadow-lg outline-none"
+                >
+                  {[
+                    { value: "kwu" as const, label: "Tenant KWU (Mahasiswa UTY)" },
+                    { value: "umum" as const, label: "Tenant Umum (Eksternal)" },
+                  ].map((option, index) => {
+                    const selected = tenantType === option.value;
+                    const isActive = activeTenantTypeIndex === index;
+                    return (
+                      <div
+                        key={option.value}
+                        role="option"
+                        aria-selected={selected}
+                        onMouseEnter={() => setActiveTenantTypeIndex(index)}
+                        onClick={() => {
+                          setTenantType(option.value);
+                          if (option.value !== "kwu") {
+                            setNpm("");
+                            setProdi("");
+                          }
+                          setTenantTypeOpen(false);
+                        }}
+                        className={`flex min-h-11 cursor-pointer items-center justify-between rounded-lg px-3 text-sm transition-colors ${
+                          isActive
+                            ? "bg-royal-navy text-white"
+                            : "text-charcoal hover:bg-warm-cream"
+                        }`}
+                      >
+                        <span>{option.label}</span>
+                        {selected && <span aria-hidden="true" className="font-semibold">✓</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            {tenantType === "kwu" && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="register-npm" className="mb-1.5 block text-sm font-medium">NPM</label>
+                  <input
+                    id="register-npm"
+                    name="npm"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    required
+                    value={npm}
+                    onChange={(event) => setNpm(event.target.value)}
+                    className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="register-prodi" className="mb-1.5 block text-sm font-medium">Program studi</label>
+                  <input
+                    id="register-prodi"
+                    name="prodi"
+                    type="text"
+                    autoComplete="organization-title"
+                    required
+                    value={prodi}
+                    onChange={(event) => setProdi(event.target.value)}
+                    className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy"
+                  />
+                </div>
+              </div>
+            )}
             <div>
               <label htmlFor="register-name" className="mb-1.5 block text-sm font-medium">Nama pemilik</label>
               <input id="register-name" name="name" type="text" autoComplete="name" required className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy" />
