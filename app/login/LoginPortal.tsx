@@ -9,7 +9,7 @@ type LoginRole = "tenant" | "admin";
 
 const DESTINATIONS: Record<LoginRole, string> = {
   tenant: "/tenant",
-  admin: "/",
+  admin: "/dashboard",
 };
 
 function StoreIcon() {

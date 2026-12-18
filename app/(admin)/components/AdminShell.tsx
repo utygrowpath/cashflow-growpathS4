@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -13,7 +14,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   {
-    href: "/",
+    href: "/dashboard",
     label: "Dashboard",
     icon: (
       <svg
@@ -180,11 +181,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   function renderNavLinks(onNavigate?: () => void) {
     return (
-      <nav aria-label="Navigasi utama admin" className="space-y-1.5">
+      <nav aria-label="Navigasi utama admin" className="space-y-1">
         {NAV_ITEMS.map((item) => {
           const isActive =
-            item.href === "/"
-              ? pathname === "/"
+            item.href === "/dashboard"
+              ? pathname === "/" || pathname === "/dashboard"
               : pathname.startsWith(item.href);
 
           return (
@@ -193,10 +194,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               href={item.href}
               onClick={onNavigate}
               aria-current={isActive ? "page" : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+              className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
                 isActive
-                  ? "bg-royal-navy text-white"
-                  : "text-charcoal hover:bg-warm-cream hover:text-royal-navy"
+                  ? "bg-royal-navy font-semibold text-white"
+                  : "text-descriptive hover:bg-warm-cream hover:text-royal-navy active:bg-warm-cream"
               }`}
             >
               {item.icon}
@@ -209,41 +210,70 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen bg-warm-cream text-charcoal">
+    <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
       {/* Skip link */}
       <a
         href="#konten-utama"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-royal-navy focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-royal-navy focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-white"
       >
         Langsung ke konten utama
       </a>
 
-      {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-warm-border lg:bg-soft-ivory">
-        <div className="flex items-center gap-3 px-5 py-6">
-          <div
-            aria-hidden="true"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-royal-navy font-mono text-sm font-semibold text-white"
-          >
-            GP
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-base font-semibold tracking-tight text-royal-navy">
+      {/* Desktop Fixed Left Sidebar (aligned with TenantNavigation) */}
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-warm-border bg-soft-ivory px-4 lg:flex">
+        <Link
+          href="/dashboard"
+          className="flex min-h-[68px] items-center gap-3 border-b border-warm-border px-2"
+        >
+          <Image
+            src="/logo/gowpaths4.png"
+            alt="Logo UTY Growpath"
+            width={40}
+            height={40}
+            priority
+            className="h-10 w-10 object-contain"
+          />
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold leading-5 text-royal-navy">
               Growpath
-            </p>
-            <p className="truncate text-xs text-descriptive">
-              Admin Cashflow Expo
-            </p>
-          </div>
-        </div>
+            </span>
+            <span className="block truncate text-xs leading-4 text-descriptive">
+              Cashflow Admin
+            </span>
+          </span>
+        </Link>
 
-        <div className="flex-1 overflow-y-auto px-3 pb-6">
+        <div className="mt-5 flex-1 overflow-y-auto pb-4">
           {renderNavLinks()}
         </div>
 
-        <div className="border-t border-warm-border px-4 py-4 text-xs text-descriptive">
-          <p className="font-medium text-charcoal">{settings.eventName}</p>
-          <p className="mt-0.5">Zona Waktu: {settings.timezoneLabel}</p>
+        <div className="border-t border-warm-border py-4 space-y-3">
+          <div className="px-2 text-xs text-descriptive">
+            <p className="truncate font-semibold text-charcoal">
+              {settings.eventName}
+            </p>
+            <p className="mt-0.5">Zona Waktu: {settings.timezoneLabel}</p>
+          </div>
+          <Link
+            href="/login"
+            className="flex min-h-11 items-center gap-2.5 rounded-xl border border-warm-border bg-warm-cream px-3 text-xs font-semibold text-terracotta transition-colors hover:border-terracotta"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-4 w-4 shrink-0"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>Ganti Area Masuk</span>
+          </Link>
         </div>
       </aside>
 
@@ -260,86 +290,139 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileMenuOpen(false)}
             className="fixed inset-0 bg-charcoal/45"
           />
-          <div className="relative flex w-72 max-w-[85vw] flex-col border-r border-warm-border bg-soft-ivory shadow-lg">
-            <div className="flex items-center justify-between border-b border-warm-border px-4 py-4">
-              <div className="flex items-center gap-2.5">
-                <div
-                  aria-hidden="true"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-royal-navy font-mono text-xs font-semibold text-white"
-                >
-                  GP
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-royal-navy">
+          <div className="relative flex w-72 max-w-[85vw] flex-col border-r border-warm-border bg-soft-ivory px-4 shadow-xl">
+            <div className="flex min-h-[68px] items-center justify-between border-b border-warm-border">
+              <Link
+                href="/dashboard"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-3"
+              >
+                <Image
+                  src="/logo/gowpaths4.png"
+                  alt="Logo UTY Growpath"
+                  width={36}
+                  height={36}
+                  className="h-9 w-9 object-contain"
+                />
+                <span>
+                  <span className="block text-sm font-semibold leading-5 text-royal-navy">
                     Growpath
-                  </p>
-                  <p className="text-xs text-descriptive">Admin Expo</p>
-                </div>
-              </div>
+                  </span>
+                  <span className="block text-xs leading-4 text-descriptive">
+                    Cashflow Admin
+                  </span>
+                </span>
+              </Link>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Tutup menu navigasi"
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-warm-border bg-warm-cream px-3 text-xs font-medium text-charcoal cursor-pointer"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-warm-border bg-warm-cream text-lg font-medium text-charcoal"
               >
-                Tutup
+                <span aria-hidden="true">×</span>
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-3">
+
+            <div className="mt-4 flex-1 overflow-y-auto pb-4">
               {renderNavLinks(() => setMobileMenuOpen(false))}
+            </div>
+
+            <div className="border-t border-warm-border py-4">
+              <Link
+                href="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-warm-border bg-warm-cream px-3 text-xs font-semibold text-terracotta"
+              >
+                Ganti Area Masuk
+              </Link>
             </div>
           </div>
         </div>
       )}
 
-      {/* Right Column: Mobile Topbar + Status Banner + Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile Header */}
-        <header className="flex items-center justify-between border-b border-warm-border bg-soft-ivory px-4 py-3 lg:hidden">
-          <div className="flex items-center gap-2.5">
-            <div
-              aria-hidden="true"
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-royal-navy font-mono text-xs font-semibold text-white"
-            >
-              GP
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-royal-navy">Growpath</p>
-              <p className="text-xs text-descriptive">Admin Cashflow Expo</p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label="Buka menu navigasi"
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-warm-border bg-warm-cream px-3.5 py-2 text-xs font-medium text-charcoal cursor-pointer"
+      {/* Top Header Bar (aligned with TenantDashboard header) */}
+      <header className="border-b border-warm-border bg-soft-ivory">
+        <div className="mx-auto flex min-h-[68px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-5 lg:justify-end lg:px-8">
+          <Link
+            href="/dashboard"
+            aria-label="Growpath, beranda admin"
+            className="flex min-h-11 items-center gap-3 rounded-lg lg:hidden"
           >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              className="h-4 w-4"
-            >
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
-            <span>Menu</span>
-          </button>
-        </header>
+            <Image
+              src="/logo/gowpaths4.png"
+              alt="Logo UTY Growpath"
+              width={40}
+              height={40}
+              priority
+              className="h-10 w-10 object-contain"
+            />
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold leading-5 text-royal-navy">
+                Growpath
+              </span>
+              <span className="block text-xs leading-4 text-descriptive">
+                Cashflow Admin
+              </span>
+            </span>
+          </Link>
 
-        {/* Main Workspace */}
-        <main
-          id="konten-utama"
-          className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7"
-        >
-          {children}
-        </main>
-      </div>
+          <div className="flex items-center gap-2.5">
+            {/* Backend selalu terhubung (API + DB); "supabaseConnected" sudah
+                dihapus dari tipe — sisa kondisinya tinggal mode pratinjau. */}
+            {settings.previewHideData ? (
+              <Link
+                href="/settings"
+                title="Mode pratinjau aktif — klik untuk pengaturan"
+                className="inline-flex min-h-10 items-center gap-2 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 text-xs font-semibold text-terracotta"
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full bg-terracotta"
+                />
+                <span>Mode pratinjau</span>
+              </Link>
+            ) : (
+              <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-royal-navy/30 bg-royal-navy/10 px-3 text-xs font-semibold text-royal-navy">
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full bg-royal-navy"
+                />
+                <span>Supabase aktif</span>
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Buka menu navigasi"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-warm-border bg-warm-cream px-3 text-xs font-semibold text-royal-navy lg:hidden"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                className="h-4 w-4"
+              >
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+              <span>Menu</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Workspace */}
+      <main
+        id="konten-utama"
+        className="mx-auto w-full max-w-7xl px-4 pb-8 pt-4 sm:px-5 sm:pt-6 md:px-6 lg:px-8"
+      >
+        {children}
+      </main>
     </div>
   );
 }

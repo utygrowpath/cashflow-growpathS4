@@ -1,0 +1,1 @@
+ALTER TABLE "settings" ALTER COLUMN "event_date_label" SET DEFAULT 'Jumat, 18 Desember 2026';

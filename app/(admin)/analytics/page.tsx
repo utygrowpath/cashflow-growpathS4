@@ -108,51 +108,72 @@ export default function AnalyticsPage() {
         </p>
       </div>
 
-      {/* Key Operational Ratios */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-warm-border bg-soft-ivory p-5">
-          <p className="text-xs font-medium text-descriptive">
-            Rasio Pengeluaran terhadap Pemasukan
-          </p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-charcoal">
+      {/* Key Operational Ratios (aligned with Tenant toned metric cards) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <article className="rounded-2xl border border-amber-focus bg-amber-focus p-4 text-white sm:p-5">
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                <path d="M4 19V5M4 19h16M7 15l4-4 3 2 6-7" />
+              </svg>
+            </span>
+            <h2 className="text-xs font-medium text-white/90">
+              Rasio pengeluaran
+            </h2>
+          </div>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-white">
             {expenseRatio}%
           </p>
-          <p className="mt-1 text-xs text-descriptive">
+          <p className="mt-1 text-xs text-white/80">
             {formatIDR(metrics.totalExpense)} dari {formatIDR(metrics.totalIncome)}
           </p>
-        </div>
+        </article>
 
-        <div className="rounded-2xl border border-warm-border bg-soft-ivory p-5">
-          <p className="text-xs font-medium text-descriptive">
-            Rata-rata Pemasukan per Transaksi
-          </p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-royal-navy">
+        <article className="rounded-2xl border border-royal-navy bg-royal-navy p-4 text-white sm:p-5">
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                <path d="M7 17 17 7M7 7h10v10" />
+              </svg>
+            </span>
+            <h2 className="text-xs font-medium text-white/90">
+              Rata-rata pemasukan
+            </h2>
+          </div>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-white">
             {formatIDR(
               metrics.incomeCount > 0
                 ? Math.round(metrics.totalIncome / metrics.incomeCount)
                 : 0
             )}
           </p>
-          <p className="mt-1 text-xs text-descriptive">
+          <p className="mt-1 text-xs text-white/80">
             Dari {metrics.incomeCount} transaksi pemasukan
           </p>
-        </div>
+        </article>
 
-        <div className="rounded-2xl border border-warm-border bg-soft-ivory p-5">
-          <p className="text-xs font-medium text-descriptive">
-            Rata-rata Pengeluaran per Transaksi
-          </p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-terracotta">
+        <article className="rounded-2xl border border-terracotta bg-terracotta p-4 text-white sm:p-5">
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+                <path d="m7 7 10 10M17 7v10H7" />
+              </svg>
+            </span>
+            <h2 className="text-xs font-medium text-white/90">
+              Rata-rata pengeluaran
+            </h2>
+          </div>
+          <p className="mt-3 text-2xl font-semibold tabular-nums text-white">
             {formatIDR(
               metrics.expenseCount > 0
                 ? Math.round(metrics.totalExpense / metrics.expenseCount)
                 : 0
             )}
           </p>
-          <p className="mt-1 text-xs text-descriptive">
+          <p className="mt-1 text-xs text-white/80">
             Dari {metrics.expenseCount} transaksi pengeluaran
           </p>
-        </div>
+        </article>
       </div>
 
       {/* Breakdown by Category */}

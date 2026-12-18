@@ -29,6 +29,42 @@ export interface VisitorLog {
   method: "QR Check-in" | "Manual";
 }
 
+/** Rekap penjualan per produk (dipakai dashboard "Produk Terlaris"). */
+export interface ProductSaleRecord {
+  id: string;
+  productName: string;
+  tenantId: string;
+  tenantName: string;
+  boothCode: string;
+  category: string;
+  unitPrice: number;
+  quantitySold: number;
+  orderCount: number;
+  costAmount: number;
+}
+
+export interface TopTenantRow {
+  tenantId: string;
+  boothCode: string;
+  tenantName: string;
+  category: string;
+  transactionCount: number;
+  grossRevenue: number;
+  netRevenue: number;
+}
+
+export interface TopProductSummary {
+  id: string;
+  productName: string;
+  tenantName: string;
+  boothCode: string;
+  category: string;
+  unitPrice: number;
+  quantitySold: number;
+  orderCount: number;
+  totalRevenue: number;
+}
+
 export interface AdminSettings {
   eventName: string;
   eventDateLabel: string;
@@ -41,13 +77,16 @@ export interface AdminStoreState {
   transactions: Transaction[];
   tenants: Tenant[];
   visitors: VisitorLog[];
+  // shortcut: masih kosong — belum ada endpoint ringkasan penjualan produk;
+  // isi kalau dashboard "Produk Terlaris" butuh angka nyata.
+  productSales: ProductSaleRecord[];
   settings: AdminSettings;
   lastUpdatedAt: string | null;
 }
 
 export const INITIAL_SETTINGS: AdminSettings = {
   eventName: "UTY Growpath Expo 2026",
-  eventDateLabel: "7 Desember 2026",
+  eventDateLabel: "Jumat, 18 Desember 2026",
   timezoneLabel: "WIB (UTC+7)",
   previewHideData: false,
 };
@@ -57,6 +96,7 @@ const EMPTY_STATE: AdminStoreState = {
   transactions: [],
   tenants: [],
   visitors: [],
+  productSales: [],
   settings: INITIAL_SETTINGS,
   lastUpdatedAt: null,
 };
@@ -94,6 +134,7 @@ async function load(): Promise<void> {
       transactions: data.transactions ?? [],
       tenants: data.tenants ?? [],
       visitors: data.visitors ?? [],
+      productSales: data.productSales ?? [],
       settings: { ...INITIAL_SETTINGS, ...data.settings },
       lastUpdatedAt: new Date().toISOString(),
     });
@@ -228,4 +269,78 @@ export function getAdminMetrics(state: AdminStoreState) {
     totalTenantCount: state.tenants.length,
     totalVisitorCount,
   };
+}
+
+/** Peringkat tenant: jumlah transaksi tertinggi, lalu net revenue tertinggi. */
+export function getTopTenants(state: AdminStoreState): TopTenantRow[] {
+  const byTenant = new Map<string, TopTenantRow>();
+
+  for (const tenant of state.tenants) {
+    byTenant.set(tenant.id, {
+      tenantId: tenant.id,
+      boothCode: tenant.boothCode,
+      tenantName: tenant.name,
+      category: tenant.cluster,
+      transactionCount: 0,
+      grossRevenue: 0,
+      netRevenue: 0,
+    });
+  }
+
+  for (const sale of state.productSales) {
+    const gross = sale.unitPrice * sale.quantitySold;
+    const net = gross - sale.costAmount;
+    const existing = byTenant.get(sale.tenantId);
+
+    if (existing) {
+      existing.transactionCount += sale.orderCount;
+      existing.grossRevenue += gross;
+      existing.netRevenue += net;
+    } else {
+      byTenant.set(sale.tenantId, {
+        tenantId: sale.tenantId,
+        boothCode: sale.boothCode,
+        tenantName: sale.tenantName,
+        category: sale.category,
+        transactionCount: sale.orderCount,
+        grossRevenue: gross,
+        netRevenue: net,
+      });
+    }
+  }
+
+  return Array.from(byTenant.values()).sort(
+    (a, b) =>
+      b.transactionCount - a.transactionCount ||
+      b.netRevenue - a.netRevenue ||
+      a.tenantName.localeCompare(b.tenantName)
+  );
+}
+
+/** Produk terlaris: kuantitas terjual tertinggi, lalu revenue tertinggi. */
+export function getTopProducts(state: AdminStoreState): TopProductSummary[] {
+  return [...state.productSales]
+    .sort((a, b) => {
+      const revA = a.unitPrice * a.quantitySold;
+      const revB = b.unitPrice * b.quantitySold;
+      return b.quantitySold - a.quantitySold || revB - revA;
+    })
+    .map((item) => ({
+      id: item.id,
+      productName: item.productName,
+      tenantName: item.tenantName,
+      boothCode: item.boothCode,
+      category: item.category,
+      unitPrice: item.unitPrice,
+      quantitySold: item.quantitySold,
+      orderCount: item.orderCount,
+      totalRevenue: item.unitPrice * item.quantitySold,
+    }));
+}
+
+/** Produk #1 terlaris lintas tenant. */
+export function getTopProduct(
+  state: AdminStoreState
+): TopProductSummary | null {
+  return getTopProducts(state)[0] ?? null;
 }
