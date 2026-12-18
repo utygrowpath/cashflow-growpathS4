@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { errorMessage } from "@/lib/api";
 import {
   resetAdminDemoData,
   updateAdminSettings,
@@ -15,6 +16,16 @@ export default function SettingsPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
+  // Form diisi dari store yang dimuat belakangan; isi satu kali saja supaya
+  // suntingan pengguna tidak tertimpa saat toggle lain berubah.
+  const hydrated = useRef(false);
+  useEffect(() => {
+    if (!isLoaded || hydrated.current) return;
+    hydrated.current = true;
+    setEventName(settings.eventName);
+    setEventDateLabel(settings.eventDateLabel);
+  }, [isLoaded, settings]);
+
   if (!isLoaded) {
     return (
       <section className="rounded-2xl border border-warm-border bg-soft-ivory p-8 text-center">
@@ -23,13 +34,40 @@ export default function SettingsPage() {
     );
   }
 
-  function handleSaveGeneral(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSaveGeneral(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    updateAdminSettings({
-      eventName: eventName.trim() || "UTY Growpath Expo 2026",
-      eventDateLabel: eventDateLabel.trim() || "7 Desember 2026",
-    });
-    setFeedback("Pengaturan informasi acara berhasil disimpan.");
+    try {
+      await updateAdminSettings({
+        eventName: eventName.trim() || "UTY Growpath Expo 2026",
+        eventDateLabel: eventDateLabel.trim() || "7 Desember 2026",
+      });
+      setFeedback("Pengaturan informasi acara berhasil disimpan.");
+    } catch (error) {
+      setFeedback(errorMessage(error));
+    }
+  }
+
+  async function handleToggleHideData(checked: boolean) {
+    try {
+      await updateAdminSettings({ previewHideData: checked });
+      setFeedback(
+        checked
+          ? "Mode sembunyikan data pratinjau diaktifkan (angka tampil Rp 0)."
+          : "Data kembali ditampilkan."
+      );
+    } catch (error) {
+      setFeedback(errorMessage(error));
+    }
+  }
+
+  async function handleReset() {
+    try {
+      await resetAdminDemoData();
+      setConfirmReset(false);
+      setFeedback("Data berhasil dikembalikan ke kondisi awal.");
+    } catch (error) {
+      setFeedback(errorMessage(error));
+    }
   }
 
   return (
@@ -39,8 +77,8 @@ export default function SettingsPage() {
           Settings
         </h1>
         <p className="mt-1 text-sm text-descriptive">
-          Pengaturan operasional expo, mode pratinjau tanpa backend, dan status
-          koneksi Supabase.
+          Pengaturan operasional expo, mode pratinjau, dan status koneksi
+          backend.
         </p>
       </div>
 
@@ -113,15 +151,15 @@ export default function SettingsPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-royal-navy">
-              Status Koneksi Backend (Supabase)
+              Status Koneksi Backend
             </h2>
             <p className="mt-0.5 text-xs text-descriptive">
-              Aplikasi saat ini berjalan dalam mode pratinjau lokal hingga
-              variabel lingkungan Supabase dikonfigurasi.
+              Data disimpan di database Supabase dan terbaca sama dari semua
+              perangkat.
             </p>
           </div>
-          <span className="inline-flex rounded-full bg-terracotta/12 px-3 py-1 text-xs font-medium text-terracotta">
-            Belum Terhubung
+          <span className="inline-flex rounded-full bg-royal-navy/10 px-3 py-1 text-xs font-medium text-royal-navy">
+            Terhubung
           </span>
         </div>
 
@@ -130,19 +168,12 @@ export default function SettingsPage() {
             <input
               type="checkbox"
               checked={settings.previewHideData}
-              onChange={(e) => {
-                updateAdminSettings({ previewHideData: e.target.checked });
-                setFeedback(
-                  e.target.checked
-                    ? "Mode sembunyikan data pratinjau diaktifkan (angka tampil Rp 0 saat Supabase belum terhubung)."
-                    : "Data lokal sementara kembali ditampilkan."
-                );
-              }}
+              onChange={(e) => void handleToggleHideData(e.target.checked)}
               className="mt-1 h-4 w-4 accent-royal-navy"
             />
             <span className="text-sm text-charcoal">
               <span className="font-medium">
-                Sembunyikan data lokal saat Supabase tidak terhubung
+                Sembunyikan data pada tampilan pratinjau
               </span>
               <span className="mt-0.5 block text-xs text-descriptive">
                 Jika dicentang, Dashboard menampilkan Rp 0 dan aktivitas
@@ -153,15 +184,15 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Reset Local Data */}
+      {/* Reset Data */}
       <section className="space-y-3 rounded-2xl border border-terracotta/35 bg-soft-ivory p-5">
         <h2 className="text-base font-semibold text-terracotta">
-          Atur Ulang Data Lokal
+          Atur Ulang Data
         </h2>
         <p className="text-sm text-descriptive">
-          Mengembalikan catatan transaksi, tenant, dan pengunjung di peramban
-          ini ke data awal contoh. Tindakan ini akan menimpa perubahan lokal
-          yang belum diekspor.
+          Mengembalikan catatan transaksi, tenant, dan pengunjung ke data awal
+          contoh. Semua data di server akan ditimpa dan tidak bisa
+          dikembalikan.
         </p>
 
         {!confirmReset ? (
@@ -183,11 +214,7 @@ export default function SettingsPage() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                resetAdminDemoData();
-                setConfirmReset(false);
-                setFeedback("Data lokal berhasil dikembalikan ke kondisi awal.");
-              }}
+              onClick={() => void handleReset()}
               className="min-h-11 rounded-xl bg-terracotta px-4 py-2 text-sm font-medium text-white hover:bg-terracotta-hover cursor-pointer"
             >
               Ya, Atur Ulang Sekarang

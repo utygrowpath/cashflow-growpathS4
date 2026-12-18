@@ -337,30 +337,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           id="konten-utama"
           className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7"
         >
-          {/* Connection Status Banner (mirrors previous admin banner cleanly per DESIGN.md) */}
-          {!settings.supabaseConnected && (
-            <div
-              role="status"
-              className="flex flex-col gap-2 rounded-xl border border-amber/60 bg-soft-ivory px-4 py-3 text-sm text-charcoal sm:flex-row sm:items-center sm:justify-between"
-            >
-              <p>
-                <span className="font-semibold text-charcoal">
-                  Mode pratinjau lokal:
-                </span>{" "}
-                Supabase belum terhubung.{" "}
-                {settings.previewHideData
-                  ? "Data disembunyikan hingga backend tersambung."
-                  : "Data operasional sementara disimpan di peramban ini."}
-              </p>
-              <Link
-                href="/settings"
-                className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-warm-border bg-warm-cream px-3.5 py-1.5 text-xs font-medium text-royal-navy transition-colors hover:border-royal-navy"
-              >
-                Atur Koneksi
-              </Link>
-            </div>
-          )}
-
           {children}
         </main>
       </div>

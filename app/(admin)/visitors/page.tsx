@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { errorMessage } from "@/lib/api";
 import { addAdminVisitor, useAdminStore } from "@/app/(admin)/lib/admin-store";
 import { formatDateTimeWIB } from "@/lib/cashflow";
 
@@ -12,7 +13,7 @@ const SESSIONS = [
 
 export default function VisitorsPage() {
   const { isLoaded, visitors, settings } = useAdminStore();
-  const hideData = settings.previewHideData && !settings.supabaseConnected;
+  const hideData = settings.previewHideData;
   const visibleVisitors = useMemo(
     () => (hideData ? [] : visitors),
     [hideData, visitors]
@@ -45,22 +46,27 @@ export default function VisitorsPage() {
   ).length;
   const manualCount = visibleVisitors.length - qrCount;
 
-  function handleAddVisitor(event: React.FormEvent<HTMLFormElement>) {
+  async function handleAddVisitor(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (name.trim().length < 2) {
       setError("Masukkan nama pengunjung minimal 2 karakter.");
       return;
     }
-    const { visitor } = addAdminVisitor({
-      name: name.trim(),
-      affiliation: affiliation.trim() || "Umum",
-      session,
-      method: "Manual",
-    });
+    try {
+      const visitor = await addAdminVisitor({
+        name: name.trim(),
+        affiliation: affiliation.trim() || "Umum",
+        session,
+        method: "Manual",
+      });
+      setFeedback(`Check-in pengunjung ${visitor.name} (${visitor.id}) berhasil dicatat.`);
+    } catch (err) {
+      setError(errorMessage(err));
+      return;
+    }
     setName("");
     setAffiliation("");
     setError(null);
-    setFeedback(`Check-in pengunjung ${visitor.name} (${visitor.id}) berhasil dicatat.`);
   }
 
   if (!isLoaded) {
@@ -273,7 +279,6 @@ export default function VisitorsPage() {
                       </td>
                       <td className="px-4 py-3.5">
                         <p className="font-medium text-charcoal">{v.name}</p>
-                        <p className="font-mono text-xs text-descriptive">{v.id}</p>
                       </td>
                       <td className="px-4 py-3.5 text-charcoal">{v.affiliation}</td>
                       <td className="px-4 py-3.5 text-xs text-descriptive">

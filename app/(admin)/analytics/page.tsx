@@ -13,8 +13,7 @@ interface CategoryBreakdown {
 
 export default function AnalyticsPage() {
   const store = useAdminStore();
-  const hideData =
-    store.settings.previewHideData && !store.settings.supabaseConnected;
+  const hideData = store.settings.previewHideData;
 
   const activeTransactions = useMemo(() => {
     if (hideData) return [];

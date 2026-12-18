@@ -1,20 +1,14 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import {
-  INITIAL_TRANSACTIONS,
-  Transaction,
-  TransactionFormValues,
-  calculateSummary,
-  fromWibDateTimeLocalValue,
-  generateTransactionId,
-  parseAmountInput,
-} from "@/lib/cashflow";
+import type { Transaction, TransactionFormValues } from "@/lib/cashflow";
+import { calculateSummary } from "@/lib/cashflow";
 
 export type TenantStatus = "aktif" | "menunggu" | "nonaktif";
 
 export interface Tenant {
   id: string;
+  slug: string;
   boothCode: string;
   name: string;
   cluster: string;
@@ -39,7 +33,6 @@ export interface AdminSettings {
   eventName: string;
   eventDateLabel: string;
   timezoneLabel: string;
-  supabaseConnected: boolean;
   previewHideData: boolean;
 }
 
@@ -52,115 +45,14 @@ export interface AdminStoreState {
   lastUpdatedAt: string | null;
 }
 
-const STORAGE_KEY = "uty_growpath_expo_admin_v1";
-
-export const INITIAL_TENANTS: Tenant[] = [
-  {
-    id: "TNT-001",
-    boothCode: "B-04",
-    name: "Kopi Nalar Yogyakarta",
-    cluster: "Kuliner",
-    picName: "Arif Budiman",
-    contact: "0812-3400-1104",
-    feeAmount: 500000,
-    paid: true,
-    status: "aktif",
-    createdAt: "2026-12-07T01:15:00.000Z",
-  },
-  {
-    id: "TNT-002",
-    boothCode: "B-05",
-    name: "Dapur Sekar",
-    cluster: "Kuliner",
-    picName: "Siti Rahma",
-    contact: "0813-2200-1105",
-    feeAmount: 500000,
-    paid: true,
-    status: "aktif",
-    createdAt: "2026-12-07T01:20:00.000Z",
-  },
-  {
-    id: "TNT-003",
-    boothCode: "B-06",
-    name: "Nusa Craft Studio",
-    cluster: "Kriya & Kreatif",
-    picName: "Rendra Mahendra",
-    contact: "0857-8800-1106",
-    feeAmount: 500000,
-    paid: true,
-    status: "aktif",
-    createdAt: "2026-12-07T01:25:00.000Z",
-  },
-  {
-    id: "TNT-004",
-    boothCode: "A-02",
-    name: "UTY Career & Tech Hub",
-    cluster: "Teknologi & Karier",
-    picName: "Dina Kartika",
-    contact: "0821-7700-1102",
-    feeAmount: 0,
-    paid: true,
-    status: "aktif",
-    createdAt: "2026-12-07T01:30:00.000Z",
-  },
-  {
-    id: "TNT-005",
-    boothCode: "C-01",
-    name: "Sari Herbal Nusantara",
-    cluster: "UMKM Binaan",
-    picName: "Hendra Wijaya",
-    contact: "0819-5500-1109",
-    feeAmount: 350000,
-    paid: false,
-    status: "menunggu",
-    createdAt: "2026-12-07T02:00:00.000Z",
-  },
-];
-
-export const INITIAL_VISITORS: VisitorLog[] = [
-  {
-    id: "VIS-0001",
-    name: "Aulia Rahmawati",
-    affiliation: "Mahasiswa Informatika UTY",
-    session: "Sesi Pagi (08:00–12:00)",
-    checkedInAt: "2026-12-07T01:35:00.000Z",
-    method: "QR Check-in",
-  },
-  {
-    id: "VIS-0002",
-    name: "Fajar Nugroho",
-    affiliation: "Alumni UTY",
-    session: "Sesi Pagi (08:00–12:00)",
-    checkedInAt: "2026-12-07T01:52:00.000Z",
-    method: "QR Check-in",
-  },
-  {
-    id: "VIS-0003",
-    name: "Maya Kusuma",
-    affiliation: "Umum / Mitra Industri",
-    session: "Sesi Pagi (08:00–12:00)",
-    checkedInAt: "2026-12-07T02:18:00.000Z",
-    method: "Manual",
-  },
-  {
-    id: "VIS-0004",
-    name: "Rizky Ramadhan",
-    affiliation: "Mahasiswa Sistem Informasi UTY",
-    session: "Sesi Pagi (08:00–12:00)",
-    checkedInAt: "2026-12-07T03:05:00.000Z",
-    method: "QR Check-in",
-  },
-];
-
 export const INITIAL_SETTINGS: AdminSettings = {
   eventName: "UTY Growpath Expo 2026",
   eventDateLabel: "7 Desember 2026",
   timezoneLabel: "WIB (UTC+7)",
-  supabaseConnected: false,
   previewHideData: false,
 };
 
-const SERVER_SNAPSHOT: AdminStoreState = {
+const EMPTY_STATE: AdminStoreState = {
   isLoaded: false,
   transactions: [],
   tenants: [],
@@ -169,7 +61,8 @@ const SERVER_SNAPSHOT: AdminStoreState = {
   lastUpdatedAt: null,
 };
 
-let clientSnapshot: AdminStoreState | null = null;
+let snapshot: AdminStoreState = EMPTY_STATE;
+let loadStarted = false;
 const listeners = new Set<() => void>();
 
 function emitChange() {
@@ -178,232 +71,148 @@ function emitChange() {
   }
 }
 
-function readClientSnapshot(): AdminStoreState {
-  if (clientSnapshot !== null) {
-    return clientSnapshot;
-  }
+function publish(next: AdminStoreState) {
+  snapshot = next;
+  emitChange();
+}
 
+async function load(): Promise<void> {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<AdminStoreState>;
-      if (Array.isArray(parsed.transactions)) {
-        clientSnapshot = {
-          isLoaded: true,
-          transactions: parsed.transactions,
-          tenants: Array.isArray(parsed.tenants)
-            ? parsed.tenants
-            : INITIAL_TENANTS,
-          visitors: Array.isArray(parsed.visitors)
-            ? parsed.visitors
-            : INITIAL_VISITORS,
-          settings: {
-            ...INITIAL_SETTINGS,
-            ...(parsed.settings ?? {}),
-          },
-          lastUpdatedAt: parsed.lastUpdatedAt ?? new Date().toISOString(),
-        };
-        return clientSnapshot;
-      }
+    const response = await fetch("/api/admin/bootstrap", { cache: "no-store" });
+    // Sesi habis: route menjawab 401, bukan data. Muat ulang penuh supaya
+    // cache router dan data store ikut dibuang, bukan hanya URL-nya.
+    if (response.status === 401) {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- sengaja hard reload
+      window.location.assign("/login");
+      return;
     }
-  } catch {
-    // Fallback to initial operational state
-  }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-  clientSnapshot = {
-    isLoaded: true,
-    transactions: INITIAL_TRANSACTIONS,
-    tenants: INITIAL_TENANTS,
-    visitors: INITIAL_VISITORS,
-    settings: INITIAL_SETTINGS,
-    lastUpdatedAt: new Date().toISOString(),
-  };
-  return clientSnapshot;
+    const data = (await response.json()) as Partial<AdminStoreState>;
+    publish({
+      isLoaded: true,
+      transactions: data.transactions ?? [],
+      tenants: data.tenants ?? [],
+      visitors: data.visitors ?? [],
+      settings: { ...INITIAL_SETTINGS, ...data.settings },
+      lastUpdatedAt: new Date().toISOString(),
+    });
+  } catch {
+    // Server kebetulan sedang restart — coba lagi, jangan biarkan layar kosong
+    // diam-diam. shortcut: kalau server mati total layar berputar tanpa pesan,
+    // tambahkan `error` ke state kalau itu pernah jadi masalah.
+    window.setTimeout(load, 3000);
+  }
 }
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  function handleStorage(event: StorageEvent) {
-    if (event.key === STORAGE_KEY) {
-      clientSnapshot = null;
-      emitChange();
-    }
+  if (!loadStarted) {
+    loadStarted = true;
+    void load();
   }
-  window.addEventListener("storage", handleStorage);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", handleStorage);
   };
 }
 
-function commitState(next: Omit<AdminStoreState, "isLoaded" | "lastUpdatedAt">): boolean {
-  const updatedIso = new Date().toISOString();
-  clientSnapshot = {
-    ...next,
-    isLoaded: true,
-    lastUpdatedAt: updatedIso,
-  };
-  emitChange();
+function commit(partial: Partial<AdminStoreState>) {
+  publish({ ...snapshot, ...partial, lastUpdatedAt: new Date().toISOString() });
+}
 
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(clientSnapshot));
-    return true;
-  } catch {
-    return false;
+/** Panggilan mutation: lempar Error berisi pesan server supaya bisa ditampilkan. */
+async function mutate<T>(path: string, init: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init.headers },
+  });
+  const body = (await response.json().catch(() => null)) as { error?: string } | null;
+  if (!response.ok) {
+    throw new Error(body?.error ?? "Perubahan gagal disimpan. Coba lagi.");
   }
+  return body as T;
 }
 
 export function useAdminStore(): AdminStoreState {
-  return useSyncExternalStore(
-    subscribe,
-    readClientSnapshot,
-    () => SERVER_SNAPSHOT
-  );
+  return useSyncExternalStore(subscribe, () => snapshot, () => EMPTY_STATE);
 }
 
-export function addAdminTransaction(values: TransactionFormValues): {
-  transaction: Transaction;
-  savedToStorage: boolean;
-} {
-  const current = readClientSnapshot();
-  const parsedAmount = parseAmountInput(values.amountRaw);
-  if (parsedAmount === null) {
-    throw new Error("Nominal tidak valid. Periksa kembali angka yang dimasukkan.");
-  }
-
-  const transaction: Transaction = {
-    id: generateTransactionId(current.transactions.length),
-    occurredAt: fromWibDateTimeLocalValue(values.occurredAtLocal),
-    description: values.description.trim(),
-    category: values.category,
-    type: values.type,
-    amount: parsedAmount,
-    status: "tercatat",
-    officer: values.officer.trim(),
-    note: values.note.trim() ? values.note.trim() : undefined,
-  };
-
-  const savedToStorage = commitState({
-    transactions: [transaction, ...current.transactions],
-    tenants: current.tenants,
-    visitors: current.visitors,
-    settings: current.settings,
+export async function addAdminTransaction(
+  values: TransactionFormValues
+): Promise<Transaction> {
+  const transaction = await mutate<Transaction>("/api/admin/transactions", {
+    method: "POST",
+    body: JSON.stringify(values),
   });
-
-  return { transaction, savedToStorage };
+  commit({ transactions: [transaction, ...snapshot.transactions] });
+  return transaction;
 }
 
-export function cancelAdminTransaction(
+export async function cancelAdminTransaction(
   id: string,
   reason: string
-): { target: Transaction | null; savedToStorage: boolean } {
-  const current = readClientSnapshot();
-  const target = current.transactions.find((tx) => tx.id === id) ?? null;
-  if (!target || target.status === "dibatalkan") {
-    return { target: null, savedToStorage: true };
-  }
+): Promise<Transaction | null> {
+  const target = snapshot.transactions.find((tx) => tx.id === id) ?? null;
+  if (!target || target.status === "dibatalkan") return null;
 
-  const cancelledAt = new Date().toISOString();
-  const nextTransactions = current.transactions.map((tx) =>
-    tx.id === id
-      ? {
-          ...tx,
-          status: "dibatalkan" as const,
-          cancelledAt,
-          cancelReason: reason,
-        }
-      : tx
+  const updated = await mutate<Transaction>(
+    `/api/admin/transactions/${encodeURIComponent(id)}/cancel`,
+    { method: "POST", body: JSON.stringify({ reason }) }
   );
-
-  const savedToStorage = commitState({
-    transactions: nextTransactions,
-    tenants: current.tenants,
-    visitors: current.visitors,
-    settings: current.settings,
+  commit({
+    transactions: snapshot.transactions.map((tx) => (tx.id === id ? updated : tx)),
   });
-
-  return { target, savedToStorage };
+  return updated;
 }
 
-export function addAdminTenant(
-  input: Omit<Tenant, "id" | "createdAt">
-): { tenant: Tenant; savedToStorage: boolean } {
-  const current = readClientSnapshot();
-  const seq = String(current.tenants.length + 1).padStart(3, "0");
-  const tenant: Tenant = {
-    ...input,
-    id: `TNT-${seq}`,
-    createdAt: new Date().toISOString(),
-  };
-
-  const savedToStorage = commitState({
-    transactions: current.transactions,
-    tenants: [tenant, ...current.tenants],
-    visitors: current.visitors,
-    settings: current.settings,
+export async function addAdminTenant(
+  input: Omit<Tenant, "id" | "createdAt" | "slug">
+): Promise<Tenant> {
+  const tenant = await mutate<Tenant>("/api/admin/tenants", {
+    method: "POST",
+    body: JSON.stringify(input),
   });
-
-  return { tenant, savedToStorage };
+  commit({ tenants: [tenant, ...snapshot.tenants] });
+  return tenant;
 }
 
-export function updateTenantStatus(
+export async function updateTenantStatus(
   id: string,
   status: TenantStatus,
   paid?: boolean
-): boolean {
-  const current = readClientSnapshot();
-  const nextTenants = current.tenants.map((t) =>
-    t.id === id ? { ...t, status, paid: paid ?? t.paid } : t
+): Promise<void> {
+  const updated = await mutate<Tenant>(
+    `/api/admin/tenants/${encodeURIComponent(id)}`,
+    { method: "PATCH", body: JSON.stringify({ status, paid }) }
   );
-  return commitState({
-    transactions: current.transactions,
-    tenants: nextTenants,
-    visitors: current.visitors,
-    settings: current.settings,
-  });
+  commit({ tenants: snapshot.tenants.map((t) => (t.id === id ? updated : t)) });
 }
 
-export function addAdminVisitor(
+export async function addAdminVisitor(
   input: Omit<VisitorLog, "id" | "checkedInAt">
-): { visitor: VisitorLog; savedToStorage: boolean } {
-  const current = readClientSnapshot();
-  const seq = String(current.visitors.length + 1).padStart(4, "0");
-  const visitor: VisitorLog = {
-    ...input,
-    id: `VIS-${seq}`,
-    checkedInAt: new Date().toISOString(),
-  };
-
-  const savedToStorage = commitState({
-    transactions: current.transactions,
-    tenants: current.tenants,
-    visitors: [visitor, ...current.visitors],
-    settings: current.settings,
+): Promise<VisitorLog> {
+  const visitor = await mutate<VisitorLog>("/api/admin/visitors", {
+    method: "POST",
+    body: JSON.stringify(input),
   });
-
-  return { visitor, savedToStorage };
+  commit({ visitors: [visitor, ...snapshot.visitors] });
+  return visitor;
 }
 
-export function updateAdminSettings(partial: Partial<AdminSettings>): boolean {
-  const current = readClientSnapshot();
-  return commitState({
-    transactions: current.transactions,
-    tenants: current.tenants,
-    visitors: current.visitors,
-    settings: {
-      ...current.settings,
-      ...partial,
-    },
+export async function updateAdminSettings(
+  partial: Partial<AdminSettings>
+): Promise<void> {
+  const updated = await mutate<AdminSettings>("/api/admin/settings", {
+    method: "PATCH",
+    body: JSON.stringify(partial),
   });
+  commit({ settings: updated });
 }
 
-export function resetAdminDemoData(): boolean {
-  return commitState({
-    transactions: INITIAL_TRANSACTIONS,
-    tenants: INITIAL_TENANTS,
-    visitors: INITIAL_VISITORS,
-    settings: INITIAL_SETTINGS,
-  });
+export async function resetAdminDemoData(): Promise<void> {
+  await mutate<{ ok: boolean }>("/api/admin/reset", { method: "POST" });
+  // Data berganti banyak, jadi muat ulang seluruh snapshot.
+  await load();
 }
 
 export function getAdminMetrics(state: AdminStoreState) {

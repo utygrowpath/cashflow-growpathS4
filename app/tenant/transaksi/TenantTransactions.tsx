@@ -6,19 +6,14 @@ import type { ChangeEvent, FormEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
 import {
-  createTenantRecordId,
-  saveTenantPreview,
+  addTenantTransaction,
+  STORAGE_ERROR_COPY,
   useTenantPreview,
   type TenantTransaction,
 } from "@/lib/tenant-preview";
 import { TenantFeedbackDialog, type TenantFeedback } from "@/app/tenant/components/TenantFeedbackDialog";
 
 type TransactionFilter = "all" | "pemasukan" | "pengeluaran";
-
-interface ReceiptFile {
-  name: string;
-  dataUrl: string;
-}
 
 const MAX_RECEIPT_BYTES = 1_000_000;
 
@@ -40,15 +35,6 @@ function formatTransactionDate(value?: string) {
   }).format(date)} WIB`;
 }
 
-function readFileAsDataUrl(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Berkas tidak dapat dibaca."));
-    reader.onerror = () => reject(new Error("Berkas tidak dapat dibaca."));
-    reader.readAsDataURL(file);
-  });
-}
-
 export function TenantTransactions() {
   const { data, storageError } = useTenantPreview();
   const [filter, setFilter] = useState<TransactionFilter>("all");
@@ -56,9 +42,8 @@ export function TenantTransactions() {
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const [receipt, setReceipt] = useState<ReceiptFile | null>(null);
+  const [receipt, setReceipt] = useState<File | null>(null);
   const [receiptError, setReceiptError] = useState("");
-  const [readingReceipt, setReadingReceipt] = useState(false);
   const [formError, setFormError] = useState("");
   const [feedback, setFeedback] = useState<TenantFeedback | null>(null);
   const [selectedTransaction, setSelectedTransaction] = useState<TenantTransaction | null>(null);
@@ -114,7 +99,7 @@ export function TenantTransactions() {
     setFormOpen(true);
   }
 
-  async function selectReceipt(event: ChangeEvent<HTMLInputElement>) {
+  function selectReceipt(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
     setReceipt(null);
@@ -125,23 +110,16 @@ export function TenantTransactions() {
       return;
     }
     if (file.size > MAX_RECEIPT_BYTES) {
-      setReceiptError("Ukuran bukti maksimal 1 MB agar dapat disimpan di browser.");
+      setReceiptError("Ukuran bukti maksimal 1 MB.");
       event.target.value = "";
       return;
     }
 
-    setReadingReceipt(true);
-    try {
-      setReceipt({ name: file.name, dataUrl: await readFileAsDataUrl(file) });
-    } catch {
-      setReceiptError("Berkas tidak dapat dibaca. Coba pilih ulang.");
-      event.target.value = "";
-    } finally {
-      setReadingReceipt(false);
-    }
+    // Berkas dikirim apa adanya ke server — tidak dibaca ke memori browser.
+    setReceipt(file);
   }
 
-  function saveExpense(event: FormEvent<HTMLFormElement>) {
+  async function saveExpense(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleanDescription = description.trim();
     const numericAmount = Number(amount.replace(/\D/g, ""));
@@ -154,28 +132,23 @@ export function TenantTransactions() {
       setFormError("Masukkan nominal pengeluaran berupa angka bulat lebih dari Rp 0.");
       return;
     }
-    if (readingReceipt) {
-      setFormError("Tunggu sampai bukti selesai dimuat.");
+
+    const form = new FormData();
+    form.set("description", cleanDescription);
+    form.set("amount", String(numericAmount));
+    if (note.trim()) form.set("note", note.trim());
+    if (receipt) form.set("receipt", receipt);
+
+    try {
+      await addTenantTransaction(form);
+    } catch (saveError) {
+      setFormError(saveError instanceof Error ? saveError.message : "Pengeluaran gagal dicatat.");
       return;
     }
 
-    const transaction: TenantTransaction = {
-      id: createTenantRecordId("transaction"),
-      description: cleanDescription,
-      type: "pengeluaran",
-      amount: numericAmount,
-      source: "pengeluaran",
-      status: "tercatat",
-      ...(note.trim() ? { note: note.trim() } : {}),
-      ...(receipt ? { receiptName: receipt.name, receiptDataUrl: receipt.dataUrl } : {}),
-      createdAt: new Date().toISOString(),
-    };
-    const saved = saveTenantPreview({ ...data, transactions: [transaction, ...data.transactions] });
     setFormOpen(false);
     setFormError("");
-    setFeedback(saved
-      ? { tone: "success", title: "Pengeluaran dicatat", message: "Catatan pengeluaran berhasil disimpan." }
-      : { tone: "error", title: "Perubahan belum tersimpan", message: "Pengeluaran hanya tampil sementara. Browser tidak dapat menyimpan perubahan ini." });
+    setFeedback({ tone: "success", title: "Pengeluaran dicatat", message: "Catatan pengeluaran berhasil disimpan." });
   }
 
   const counts = {
@@ -209,7 +182,7 @@ export function TenantTransactions() {
       </header>
 
       <main id="transactions-main" className="mx-auto w-full max-w-7xl space-y-5 px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-6 md:px-6 lg:px-8 lg:pb-28">
-        {storageError && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta lg:col-span-2">Browser tidak dapat menyimpan perubahan. Perubahan hanya tampil sementara.</p>}
+        {storageError && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta lg:col-span-2">{STORAGE_ERROR_COPY}</p>}
 
         <section aria-labelledby="transactions-title" className="relative isolate flex h-[288px] flex-col justify-between overflow-hidden rounded-2xl bg-royal-navy p-5 text-white sm:p-6">
           <Image src="/motif/motif2.png" alt="" width={180} height={180} className="pointer-events-none absolute -right-8 -top-8 -z-10 h-32 w-32 object-contain opacity-15" />
@@ -354,10 +327,10 @@ export function TenantTransactions() {
                 <p className="mb-1 block text-sm font-medium text-charcoal">Nota atau bukti <span className="font-normal text-descriptive">(opsional)</span></p>
                 <input ref={receiptInputRef} type="file" accept="image/*,application/pdf" onChange={selectReceipt} className="sr-only" tabIndex={-1} aria-label="Pilih file nota atau bukti pengeluaran" />
                 <div className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-warm-border bg-white px-3 py-2 focus-within:border-royal-navy">
-                  <p className="min-w-0 truncate text-sm text-descriptive">{readingReceipt ? "Membaca berkas…" : receipt?.name ?? "Gambar atau PDF, maks. 1 MB"}</p>
+                  <p className="min-w-0 truncate text-sm text-descriptive">{receipt?.name ?? "Gambar atau PDF, maks. 1 MB"}</p>
                   <div className="flex shrink-0 items-center gap-1">
                     {receipt && <button type="button" onClick={() => { setReceipt(null); if (receiptInputRef.current) receiptInputRef.current.value = ""; }} className="min-h-10 rounded-lg px-2 text-xs font-medium text-terracotta hover:bg-terracotta/10">Hapus</button>}
-                    <button type="button" onClick={() => receiptInputRef.current?.click()} disabled={readingReceipt} className="min-h-10 rounded-lg bg-warm-cream px-3 text-xs font-semibold text-royal-navy hover:bg-warm-border disabled:cursor-not-allowed disabled:opacity-60">Pilih file</button>
+                    <button type="button" onClick={() => receiptInputRef.current?.click()} className="min-h-10 rounded-lg bg-warm-cream px-3 text-xs font-semibold text-royal-navy hover:bg-warm-border">Pilih file</button>
                   </div>
                 </div>
                 <p className="mt-1 text-xs leading-4 text-descriptive">Bukti disimpan bersama catatan pengeluaran.</p>
@@ -367,7 +340,7 @@ export function TenantTransactions() {
             </div>
             <div className="flex shrink-0 gap-3 border-t border-warm-border bg-soft-ivory px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-5">
               <button type="button" onClick={() => setFormOpen(false)} className="min-h-12 flex-1 rounded-xl border border-warm-border bg-white px-4 text-sm font-medium text-charcoal hover:bg-warm-cream">Batal</button>
-              <button type="submit" disabled={readingReceipt} className="min-h-12 flex-1 rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover disabled:cursor-not-allowed disabled:opacity-60">Simpan pengeluaran</button>
+              <button type="submit" className="min-h-12 flex-1 rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover">Simpan pengeluaran</button>
             </div>
           </form>
         </section>
@@ -442,13 +415,13 @@ export function TenantTransactions() {
               ) : (
                 <div>
                   <h3 className="text-sm font-semibold text-royal-navy">Nota atau bukti</h3>
-                  {selectedTransaction.receiptDataUrl && selectedTransaction.receiptName ? (
+                  {selectedTransaction.receiptUrl && selectedTransaction.receiptName ? (
                     <div className="mt-2 space-y-2">
                       <p className="break-all text-xs text-descriptive">{selectedTransaction.receiptName}</p>
-                      {selectedTransaction.receiptDataUrl.startsWith("data:application/pdf") ? (
-                        <iframe src={selectedTransaction.receiptDataUrl} title={`Bukti ${selectedTransaction.description}`} className="h-[55dvh] min-h-64 w-full rounded-xl border border-warm-border bg-white" />
+                      {selectedTransaction.receiptMime === "application/pdf" || selectedTransaction.receiptUrl?.split("?")[0].endsWith(".pdf") ? (
+                        <iframe src={selectedTransaction.receiptUrl} title={`Bukti ${selectedTransaction.description}`} className="h-[55dvh] min-h-64 w-full rounded-xl border border-warm-border bg-white" />
                       ) : (
-                        <Image src={selectedTransaction.receiptDataUrl} alt={`Bukti pengeluaran: ${selectedTransaction.receiptName}`} width={1200} height={900} unoptimized className="h-auto max-h-[55dvh] w-full rounded-xl border border-warm-border bg-white object-contain" />
+                        <Image src={selectedTransaction.receiptUrl} alt={`Bukti pengeluaran: ${selectedTransaction.receiptName}`} width={1200} height={900} unoptimized className="h-auto max-h-[55dvh] w-full rounded-xl border border-warm-border bg-white object-contain" />
                       )}
                     </div>
                   ) : (

@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { TENANT_NOTIFIED_ORDERS_KEY, TENANT_ORDER_TO_OPEN_KEY, TENANT_PREVIEW_STORAGE_KEY, useTenantPreview, type TenantOrder } from "@/lib/tenant-preview";
+import { TENANT_NOTIFIED_ORDERS_KEY, TENANT_ORDER_TO_OPEN_KEY, reloadTenantPreview, useTenantPreview, type TenantOrder } from "@/lib/tenant-preview";
 
 const ITEMS = [
   { label: "Beranda", href: "/tenant", path: "/tenant", icon: "home" },
@@ -13,19 +13,6 @@ const ITEMS = [
   { label: "Transaksi", href: "/tenant/transaksi", path: "/tenant/transaksi", icon: "transactions" },
   { label: "Profil", href: "/tenant/profil", path: "/tenant/profil", icon: "profile" },
 ] as const;
-
-function readStoredPendingOrderIds() {
-  try {
-    const stored = JSON.parse(window.localStorage.getItem(TENANT_PREVIEW_STORAGE_KEY) ?? "{}") as {
-      orders?: Array<{ id?: unknown; status?: unknown }>;
-    };
-    return Array.isArray(stored.orders)
-      ? stored.orders.flatMap((order) => typeof order?.id === "string" && order.status === "menunggu" ? [order.id] : [])
-      : [];
-  } catch {
-    return [];
-  }
-}
 
 function NavigationIcon({ name }: { name: (typeof ITEMS)[number]["icon"] }) {
   if (name === "home") {
@@ -49,7 +36,12 @@ function NavigationIcon({ name }: { name: (typeof ITEMS)[number]["icon"] }) {
 
 export function TenantNavigation() {
   const pathname = usePathname();
-  const { data } = useTenantPreview();
+  const { data, storageError } = useTenantPreview();
+  // Ref supaya efek polling (deps kosong) selalu melihat nilai terbaru.
+  const storageErrorRef = useRef(storageError);
+  useEffect(() => {
+    storageErrorRef.current = storageError;
+  }, [storageError]);
   const pendingOrders = data.orders.filter((order) => order.status === "menunggu").length;
   const [newOrderNotice, setNewOrderNotice] = useState<TenantOrder | null>(null);
   const knownPendingOrders = useRef(new Set<string>());
@@ -68,10 +60,7 @@ export function TenantNavigation() {
     }
 
     if (!hasInitializedOrders.current) {
-      knownPendingOrders.current = new Set([
-        ...pending.map((order) => order.id),
-        ...readStoredPendingOrderIds(),
-      ]);
+      knownPendingOrders.current = new Set(pending.map((order) => order.id));
       hasInitializedOrders.current = true;
       return;
     }
@@ -92,6 +81,39 @@ export function TenantNavigation() {
     }
     knownPendingOrders.current = new Set(pending.map((order) => order.id));
   }, [data.orders]);
+
+  // shortcut: polling tiap 5 detik saat tab terlihat, ganti SSE/WebSocket kalau
+  // perlu notifikasi instan tanpa jeda.
+  useEffect(() => {
+    async function pollPendingOrders() {
+      if (document.visibilityState !== "visible" || !hasInitializedOrders.current) return;
+      // Sedang gagal memuat: biarkan retry bawaan dari store yang bekerja.
+      if (storageErrorRef.current) return;
+      try {
+        const response = await fetch("/api/tenant/orders?status=menunggu", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (response.status === 401) {
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- sengaja hard reload buang cache sesi
+          window.location.assign("/login");
+          return;
+        }
+        if (!response.ok) return;
+        const body = (await response.json()) as { orders?: Array<{ id?: unknown }> };
+        const ids = (Array.isArray(body.orders) ? body.orders : [])
+          .flatMap((order) => (typeof order?.id === "string" ? [order.id] : []));
+        const known = knownPendingOrders.current;
+        const changed = ids.length !== known.size || ids.some((id) => !known.has(id));
+        if (changed) void reloadTenantPreview();
+      } catch {
+        // Jaringan padat saat event: lewati satu putaran, polling berikutnya mencoba lagi.
+      }
+    }
+
+    const timer = setInterval(() => void pollPendingOrders(), 5000);
+    return () => clearInterval(timer);
+  }, []);
 
   return (
     <>

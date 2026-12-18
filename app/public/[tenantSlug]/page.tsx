@@ -1,21 +1,36 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db/client";
+import { tenants } from "@/lib/db/schema";
 import { BuyerMenu } from "@/app/public/[tenantSlug]/BuyerMenu";
 
-export function generateStaticParams() {
-  return [{ tenantSlug: "kedai-padi" }];
+/**
+ * Halaman ini bergantung pada data tenant per slug (DB) — bukan kandidat
+ * prerender, jadi minta Next memperlakukannya sebagai rute blocking.
+ */
+export const instant = false;
+
+async function findTenantName(slug: string): Promise<string | null> {
+  const rows = await db
+    .select({ name: tenants.name })
+    .from(tenants)
+    .where(eq(tenants.slug, slug))
+    .limit(1);
+  return rows[0]?.name ?? null;
 }
 
-export async function generateMetadata({ params }: PageProps<"/public/[tenantSlug]">): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: PageProps<"/public/[tenantSlug]">): Promise<Metadata> {
   const { tenantSlug } = await params;
-  if (tenantSlug !== "kedai-padi") return { title: "Menu tenant tidak ditemukan | UTY Growpath Expo" };
-  return {
-    title: "Menu Kedai Padi | UTY Growpath Expo",
-  };
+  const name = await findTenantName(tenantSlug);
+  if (!name) return { title: "Menu tenant tidak ditemukan | UTY Growpath Expo" };
+  return { title: `Menu ${name} | UTY Growpath Expo` };
 }
 
 export default async function BuyerMenuPage({ params }: PageProps<"/public/[tenantSlug]">) {
   const { tenantSlug } = await params;
-  if (tenantSlug !== "kedai-padi") notFound();
+  if (!(await findTenantName(tenantSlug))) notFound();
   return <BuyerMenu tenantSlug={tenantSlug} />;
 }

@@ -301,7 +301,7 @@ export function TransactionList({
                           {tx.description}
                         </p>
                         <p className="mt-1 text-xs text-descriptive">
-                          <span className="font-mono">{tx.id}</span>
+                          <span className="font-mono">{tx.tenantName}</span>
                           {" · Petugas: "}
                           {tx.officer}
                         </p>
@@ -351,7 +351,7 @@ export function TransactionList({
                         <button
                           type="button"
                           onClick={() => onSelectTransaction(tx)}
-                          aria-label={`Lihat detail transaksi ${tx.id}: ${tx.description}`}
+                          aria-label={`Lihat detail transaksi ${tx.tenantName}: ${tx.description}`}
                           className="inline-flex min-h-11 items-center justify-center rounded-xl border border-warm-border bg-warm-cream px-3.5 py-2 text-xs font-medium text-royal-navy transition-colors hover:border-royal-navy cursor-pointer"
                         >
                           Detail
@@ -417,7 +417,7 @@ export function TransactionList({
                       {tx.description}
                     </p>
                     <p className="text-xs text-descriptive">
-                      {tx.category} · <span className="font-mono">{tx.id}</span> ·{" "}
+                      {tx.category} · <span className="font-mono">{tx.tenantName}</span> ·{" "}
                       {tx.officer}
                     </p>
                   </div>
@@ -438,7 +438,7 @@ export function TransactionList({
                     <button
                       type="button"
                       onClick={() => onSelectTransaction(tx)}
-                      aria-label={`Lihat detail transaksi ${tx.id}: ${tx.description}`}
+                      aria-label={`Lihat detail transaksi ${tx.tenantName}: ${tx.description}`}
                       className="inline-flex min-h-11 items-center justify-center rounded-xl border border-warm-border bg-warm-cream px-4 py-2 text-xs font-medium text-royal-navy transition-colors hover:border-royal-navy cursor-pointer"
                     >
                       Detail

@@ -6,6 +6,13 @@ import { useAdminStore } from "@/app/(admin)/lib/admin-store";
 
 type QrPurpose = "booth-tenant" | "pos-registrasi";
 
+/**
+ * QR booth harus berisi URL absolut agar bisa dipindai perangkat lain.
+ * `NEXT_PUBLIC_*` di-inline saat build — jangan ganti dengan
+ * `window.location.origin` karena nilainya beda saat SSR.
+ */
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "";
+
 interface QrMatrix {
   size: number;
   cells: { r: number; c: number }[];
@@ -28,31 +35,37 @@ function createScannableQrMatrix(payload: string): QrMatrix {
 }
 
 export default function QrGeneratorPage() {
-  const { tenants, settings } = useAdminStore();
+  const { tenants, settings, isLoaded } = useAdminStore();
 
   const [purpose, setPurpose] = useState<QrPurpose>("booth-tenant");
-  const [selectedBooth, setSelectedBooth] = useState("B-04");
+  // Kunci pilihan ke `t.id`: tenant yang baru mendaftar belum punya boothCode,
+  // jadi boothCode ganda akan membuat pilihan select saling menimpa.
+  const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
   const [customLabel, setCustomLabel] = useState("Pos Registrasi Utama — Meja A");
   const [copied, setCopied] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState<string | null>(null);
 
-  const selectedTenant = tenants.find((t) => t.boothCode === selectedBooth);
+  const selectedTenant =
+    tenants.find((t) => t.id === selectedTenantId) ?? tenants[0] ?? null;
 
   const payload = useMemo(() => {
     if (purpose === "booth-tenant") {
-      return `UTY-GROWPATH-EXPO|BOOTH|${selectedBooth}|${selectedTenant?.name ?? "Tenant"}`;
+      // Payload berupa URL menu publik supaya pemindai langsung membuka menu.
+      return selectedTenant ? `${APP_URL}/public/${selectedTenant.slug}` : "-";
     }
     return `UTY-GROWPATH-EXPO|CHECKIN|${customLabel.trim() || "POS-UTAMA"}`;
-  }, [purpose, selectedBooth, selectedTenant, customLabel]);
+  }, [purpose, selectedTenant, customLabel]);
 
   const titleText =
     purpose === "booth-tenant"
-      ? `Booth ${selectedBooth} — ${selectedTenant?.name ?? "Tenant Expo"}`
+      ? `${selectedTenant?.boothCode ? `Booth ${selectedTenant.boothCode} — ` : ""}${
+          selectedTenant?.name ?? "Tenant Expo"
+        }`
       : customLabel.trim() || "Pos Registrasi Utama";
 
   const fileBaseName =
     purpose === "booth-tenant"
-      ? `qr-booth-${selectedBooth.toLowerCase()}`
+      ? `qr-booth-${selectedTenant?.slug ?? "tenant"}`
       : `qr-checkin-${(customLabel.trim() || "pos-utama")
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, "-")
@@ -61,6 +74,14 @@ export default function QrGeneratorPage() {
   const qrMatrix = useMemo(() => createScannableQrMatrix(payload), [payload]);
   const quietZone = 2;
   const viewBoxSize = qrMatrix.size + quietZone * 2;
+
+  if (!isLoaded) {
+    return (
+      <section className="rounded-2xl border border-warm-border bg-soft-ivory p-8 text-center">
+        <p className="text-sm font-medium text-charcoal">Memuat data tenant...</p>
+      </section>
+    );
+  }
 
   function handleCopyPayload() {
     navigator.clipboard?.writeText(payload).then(() => {
@@ -195,13 +216,15 @@ export default function QrGeneratorPage() {
               </label>
               <select
                 id="qr-tenant-select"
-                value={selectedBooth}
-                onChange={(e) => setSelectedBooth(e.target.value)}
+                value={selectedTenant?.id ?? ""}
+                onChange={(e) => setSelectedTenantId(e.target.value)}
                 className="min-h-11 w-full rounded-xl border border-warm-border bg-warm-cream px-3.5 py-2.5 text-sm text-charcoal"
               >
                 {tenants.map((t) => (
-                  <option key={t.id} value={t.boothCode}>
-                    {t.boothCode} — {t.name} ({t.cluster})
+                  <option key={t.id} value={t.id}>
+                    {t.boothCode ? `${t.boothCode} — ` : ""}
+                    {t.name}
+                    {t.cluster ? ` (${t.cluster})` : ""}
                   </option>
                 ))}
               </select>

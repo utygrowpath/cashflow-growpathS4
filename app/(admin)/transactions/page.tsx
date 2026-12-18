@@ -41,7 +41,7 @@ export default function TransactionsPage() {
   >(null);
   const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
 
-  const hideData = settings.previewHideData && !settings.supabaseConnected;
+  const hideData = settings.previewHideData;
   const visibleTransactions = useMemo(
     () => (hideData ? [] : transactions),
     [hideData, transactions]
@@ -71,7 +71,7 @@ export default function TransactionsPage() {
         }
         if (query) {
           const haystack =
-            `${tx.id} ${tx.description} ${tx.category} ${tx.officer} ${tx.note ?? ""}`.toLowerCase();
+            `${tx.tenantName} ${tx.description} ${tx.category} ${tx.officer} ${tx.note ?? ""}`.toLowerCase();
           if (!haystack.includes(query)) return false;
         }
         return true;
@@ -98,44 +98,25 @@ export default function TransactionsPage() {
   }
 
   async function handleAddTransaction(values: TransactionFormValues) {
-    await new Promise((resolve) => setTimeout(resolve, 160));
-    const { transaction, savedToStorage } = addAdminTransaction(values);
+    // Galat diteruskan ke modal supaya pesan server tampil di formulir.
+    const transaction = await addAdminTransaction(values);
     setIsFormOpen(false);
-
-    if (!savedToStorage) {
-      setFeedback({
-        tone: "warning",
-        title: `Transaksi ${transaction.id} tampil di layar, tetapi gagal disimpan ke penyimpanan lokal`,
-        detail:
-          "Periksa ruang penyimpanan peramban agar catatan tidak hilang saat halaman dimuat ulang.",
-      });
-      return;
-    }
 
     setFeedback({
       tone: "info",
-      title: `Transaksi ${transaction.id} berhasil dicatat`,
+      title: `Transaksi ${transaction.tenantName} berhasil dicatat`,
       detail: `${transaction.type === "pemasukan" ? "Pemasukan" : "Pengeluaran"} sebesar ${formatIDR(transaction.amount)} (${transaction.description}) telah dimasukkan ke saldo.`,
     });
   }
 
-  function handleCancelTransaction(id: string, reason: string) {
-    const { target, savedToStorage } = cancelAdminTransaction(id, reason);
+  async function handleCancelTransaction(id: string, reason: string) {
+    const target = await cancelAdminTransaction(id, reason);
     if (!target) return;
     setSelectedTransactionId(null);
 
-    if (!savedToStorage) {
-      setFeedback({
-        tone: "warning",
-        title: `Pembatalan ${target.id} tampil di layar, tetapi gagal disimpan ke penyimpanan lokal`,
-        detail: "Periksa ruang penyimpanan peramban Anda.",
-      });
-      return;
-    }
-
     setFeedback({
       tone: "warning",
-      title: `Transaksi ${target.id} telah dibatalkan`,
+      title: `Transaksi ${target.tenantName} telah dibatalkan`,
       detail: `Nominal ${formatIDR(target.amount)} dikeluarkan dari Saldo Saat Ini. Catatan tetap tersimpan dengan status Dibatalkan.`,
     });
   }
@@ -157,7 +138,7 @@ export default function TransactionsPage() {
       `"${val.replaceAll('"', '""')}"`;
 
     const rows = filteredTransactions.map((tx) => [
-      tx.id,
+      tx.tenantName,
       formatDateTimeWIB(tx.occurredAt),
       tx.type === "pemasukan" ? "Pemasukan" : "Pengeluaran",
       tx.category,

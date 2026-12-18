@@ -2,11 +2,13 @@
 
 import { useMemo, useState } from "react";
 import {
+  Tenant,
   TenantStatus,
   addAdminTenant,
   updateTenantStatus,
   useAdminStore,
 } from "@/app/(admin)/lib/admin-store";
+import { errorMessage } from "@/lib/api";
 import { formatIDR, parseAmountInput } from "@/lib/cashflow";
 
 const CLUSTERS = [
@@ -19,7 +21,7 @@ const CLUSTERS = [
 
 export default function TenantsPage() {
   const { isLoaded, tenants, settings } = useAdminStore();
-  const hideData = settings.previewHideData && !settings.supabaseConnected;
+  const hideData = settings.previewHideData;
   const visibleTenants = useMemo(
     () => (hideData ? [] : tenants),
     [hideData, tenants]
@@ -58,7 +60,7 @@ export default function TenantsPage() {
   const activeCount = visibleTenants.filter((t) => t.status === "aktif").length;
   const unpaidCount = visibleTenants.filter((t) => !t.paid).length;
 
-  function handleAddSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleAddSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (boothCode.trim().length < 2 || name.trim().length < 2 || picName.trim().length < 2) {
       setFormError("Lengkapi Kode Booth, Nama Tenant, dan Nama PIC (minimal 2 karakter).");
@@ -70,16 +72,22 @@ export default function TenantsPage() {
       return;
     }
 
-    const { tenant } = addAdminTenant({
-      boothCode: boothCode.trim().toUpperCase(),
-      name: name.trim(),
-      cluster,
-      picName: picName.trim(),
-      contact: contact.trim() || "-",
-      feeAmount: fee,
-      paid,
-      status: paid ? "aktif" : "menunggu",
-    });
+    try {
+      const tenant = await addAdminTenant({
+        boothCode: boothCode.trim().toUpperCase(),
+        name: name.trim(),
+        cluster,
+        picName: picName.trim(),
+        contact: contact.trim() || "-",
+        feeAmount: fee,
+        paid,
+        status: paid ? "aktif" : "menunggu",
+      });
+      setFeedback(`Tenant ${tenant.name} (Booth ${tenant.boothCode}) berhasil ditambahkan.`);
+    } catch (error) {
+      setFormError(errorMessage(error));
+      return;
+    }
 
     setBoothCode("");
     setName("");
@@ -89,7 +97,24 @@ export default function TenantsPage() {
     setPaid(true);
     setFormError(null);
     setShowAddForm(false);
-    setFeedback(`Tenant ${tenant.name} (Booth ${tenant.boothCode}) berhasil ditambahkan.`);
+  }
+
+  async function handleActivate(t: Tenant) {
+    try {
+      await updateTenantStatus(t.id, "aktif", true);
+      setFeedback(`Tenant ${t.name} ditandai Lunas dan Aktif.`);
+    } catch (error) {
+      setFeedback(errorMessage(error));
+    }
+  }
+
+  async function handleDeactivate(t: Tenant) {
+    try {
+      await updateTenantStatus(t.id, "nonaktif");
+      setFeedback(`Tenant ${t.name} dinonaktifkan.`);
+    } catch (error) {
+      setFeedback(errorMessage(error));
+    }
   }
 
   if (!isLoaded) {
@@ -440,12 +465,7 @@ export default function TenantsPage() {
                         {t.status !== "aktif" ? (
                           <button
                             type="button"
-                            onClick={() => {
-                              updateTenantStatus(t.id, "aktif", true);
-                              setFeedback(
-                                `Tenant ${t.name} ditandai Lunas dan Aktif.`
-                              );
-                            }}
+                            onClick={() => void handleActivate(t)}
                             className="min-h-11 rounded-xl border border-warm-border bg-warm-cream px-3.5 py-2 text-xs font-medium text-royal-navy hover:border-royal-navy cursor-pointer"
                           >
                             Aktifkan &amp; Lunas
@@ -453,10 +473,7 @@ export default function TenantsPage() {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => {
-                              updateTenantStatus(t.id, "nonaktif");
-                              setFeedback(`Tenant ${t.name} dinonaktifkan.`);
-                            }}
+                            onClick={() => void handleDeactivate(t)}
                             className="min-h-11 rounded-xl border border-warm-border bg-warm-cream px-3.5 py-2 text-xs font-medium text-terracotta hover:border-terracotta cursor-pointer"
                           >
                             Nonaktifkan
@@ -522,12 +539,7 @@ export default function TenantsPage() {
                     {t.status !== "aktif" ? (
                       <button
                         type="button"
-                        onClick={() => {
-                          updateTenantStatus(t.id, "aktif", true);
-                          setFeedback(
-                            `Tenant ${t.name} ditandai Lunas dan Aktif.`
-                          );
-                        }}
+                        onClick={() => void handleActivate(t)}
                         className="min-h-11 rounded-xl border border-warm-border bg-warm-cream px-3.5 py-2 text-xs font-medium text-royal-navy hover:border-royal-navy cursor-pointer"
                       >
                         Aktifkan &amp; Lunas
@@ -535,10 +547,7 @@ export default function TenantsPage() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => {
-                          updateTenantStatus(t.id, "nonaktif");
-                          setFeedback(`Tenant ${t.name} dinonaktifkan.`);
-                        }}
+                        onClick={() => void handleDeactivate(t)}
                         className="min-h-11 rounded-xl border border-warm-border bg-warm-cream px-3.5 py-2 text-xs font-medium text-terracotta hover:border-terracotta cursor-pointer"
                       >
                         Nonaktifkan
