@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAdminStore } from "@/app/(admin)/lib/admin-store";
 import { calculateSummary, formatIDR } from "@/lib/cashflow";
+import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
 interface CategoryPerformance {
   category: string;
@@ -126,13 +127,7 @@ export default function AnalyticsPage() {
   const expenseShare = totalFlow > 0 ? 100 - incomeShare : 0;
 
   if (!isLoaded) {
-    return (
-      <section className="rounded-2xl border border-warm-border bg-soft-ivory p-8 text-center">
-        <p className="text-sm font-medium text-charcoal">
-          Memuat data analitik...
-        </p>
-      </section>
-    );
+    return <RoleLoadingSkeleton role="admin" layout="chart" label="Data analitik" />;
   }
 
   return (

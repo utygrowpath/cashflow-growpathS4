@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ChangeEvent, FormEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
+import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 import {
   addTenantTransaction,
   STORAGE_ERROR_COPY,
@@ -36,7 +37,7 @@ function formatTransactionDate(value?: string) {
 }
 
 export function TenantTransactions() {
-  const { data, storageError } = useTenantPreview();
+  const { data, isLoaded, storageError } = useTenantPreview();
   const [filter, setFilter] = useState<TransactionFilter>("all");
   const [formOpen, setFormOpen] = useState(false);
   const [description, setDescription] = useState("");
@@ -159,6 +160,16 @@ export function TenantTransactions() {
   const selectedOrderItems = selectedTransaction?.items ?? [];
   const selectedOrderTotal = selectedOrderItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
 
+  if (!isLoaded) {
+    return (
+      <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
+        <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:px-8 lg:py-6">
+          <RoleLoadingSkeleton role="tenant" layout="table" label="Data transaksi" />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
       <a href="#transactions-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-royal-navy focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-white">
@@ -174,10 +185,6 @@ export function TenantTransactions() {
               <span className="block text-xs leading-4 text-descriptive">Cashflow Penjual</span>
             </span>
           </Link>
-          <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 text-xs font-semibold text-terracotta">
-            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-terracotta" />
-            Terhubung
-          </span>
         </div>
       </header>
 
