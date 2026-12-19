@@ -15,9 +15,16 @@ export async function GET(
 ) {
   const { slug } = await params;
 
-  const tenantRows = await db.select().from(tenants).where(eq(tenants.slug, slug)).limit(1);
+  const tenantRows = await db
+    .select()
+    .from(tenants)
+    .where(eq(tenants.slug, slug))
+    .limit(1);
   const tenant = tenantRows[0];
   if (!tenant) return bad("Menu tenant tidak ditemukan.", 404);
+  if (tenant.status !== "aktif") {
+    return bad("Menu ini belum tersedia untuk pembeli. Silakan coba lagi nanti.", 404);
+  }
 
   const productRows = await db
     .select()
@@ -27,7 +34,7 @@ export async function GET(
 
   return Response.json({
     tenantName: tenant.name,
-    booth: tenant.boothCode ?? "",
+    tenantNumber: tenant.tenantNumber,
     products: productRows.map(toTenantProduct),
   });
 }

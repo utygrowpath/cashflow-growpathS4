@@ -3,11 +3,13 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
+import { formatTenantNumber } from "@/lib/tenant";
 import { placePublicOrder, type TenantProduct } from "@/lib/tenant-preview";
+import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
 interface MenuPayload {
   tenantName: string;
-  booth: string;
+  tenantNumber: number | null;
   products: TenantProduct[];
 }
 
@@ -25,6 +27,7 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
   const [menu, setMenu] = useState<MenuPayload | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [unavailableMessage, setUnavailableMessage] = useState("");
   const [cart, setCart] = useState<Record<string, number>>({});
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -37,8 +40,19 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
   const loadMenu = useCallback(async () => {
     try {
       const response = await fetch(`/api/public/${encodeURIComponent(tenantSlug)}`, { cache: "no-store" });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
+        setMenu(null);
+        setUnavailableMessage(
+          typeof body?.error === "string"
+            ? body.error
+            : "Menu tenant tidak ditemukan.",
+        );
+        setLoadError(false);
+        return;
+      }
       setMenu((await response.json()) as MenuPayload);
+      setUnavailableMessage("");
       setLoadError(false);
     } catch {
       setLoadError(true);
@@ -140,11 +154,11 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-xl items-center px-5 py-12">
         <section className="w-full rounded-2xl border border-warm-border bg-soft-ivory p-6 text-center sm:p-8">
-          <h1 className="text-xl font-semibold text-royal-navy">{loadError ? "Menu gagal dimuat" : "Menu tidak ditemukan"}</h1>
+          <h1 className="text-xl font-semibold text-royal-navy">{loadError ? "Menu gagal dimuat" : "Menu belum tersedia"}</h1>
           <p className="mt-2 text-sm leading-6 text-descriptive">
             {loadError
               ? "Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba lagi."
-              : "QR code ini belum terhubung dengan menu tenant yang tersedia."}
+              : unavailableMessage || "QR code ini belum terhubung dengan menu tenant yang tersedia."}
           </p>
           {loadError && (
             <button type="button" onClick={() => { setIsLoaded(false); void loadMenu(); }} className="mt-5 min-h-12 w-full rounded-xl bg-royal-navy px-4 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover">
@@ -177,15 +191,13 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
         <div className="relative mb-7 overflow-hidden rounded-2xl border border-warm-border bg-soft-ivory px-5 py-6 sm:px-7 sm:py-8">
           <div className="relative z-[1] max-w-xl">
             <h1 className="mt-1 text-3xl font-semibold tracking-tight text-royal-navy sm:text-4xl">{menu?.tenantName ?? ""}</h1>
-            {menu?.booth && <p className="mt-2 text-sm text-descriptive">Booth {menu.booth}</p>}
+            {menu && <p className="mt-2 text-sm text-descriptive">{formatTenantNumber(menu.tenantNumber)}</p>}
           </div>
           <Image src="/motif/motif3.png" alt="" aria-hidden="true" width={150} height={150} className="pointer-events-none absolute -right-2 -top-5 h-32 w-32 object-contain opacity-20 sm:right-5 sm:top-1 sm:h-36 sm:w-36" />
         </div>
 
         {!isLoaded && (
-          <p role="status" className="rounded-2xl border border-warm-border bg-soft-ivory p-6 text-center text-sm text-descriptive">
-            Memuat menu tenant...
-          </p>
+          <RoleLoadingSkeleton role="buyer" layout="menu" label="Menu tenant" />
         )}
 
         {isLoaded && submitError && <p role="alert" className="mb-5 rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">{submitError}</p>}
@@ -206,7 +218,7 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
             <div className="mb-3 flex items-end justify-between gap-3">
               <div>
                 <h2 id="menu-title" className="text-xl font-semibold text-royal-navy">Pilih menu</h2>
-                <p className="mt-1 text-sm text-descriptive">Pilih hidangan, lalu cek pesanan sebelum dikirim.</p>
+                <p className="mt-1 text-sm text-descriptive">Cek pesanan sebelum dikirim.</p>
               </div>
               <span className="hidden rounded-lg bg-terracotta/10 px-3 py-2 text-xs font-semibold text-terracotta sm:inline-block">{products.length} menu tersedia</span>
             </div>
@@ -217,8 +229,7 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
                   <li key={product.id}>
                     <article className="flex min-w-0 flex-col gap-3 rounded-2xl border border-warm-border bg-soft-ivory p-4 transition-colors hover:border-terracotta/50 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                       <div className="min-w-0">
-                        <p className="text-xs font-medium text-descriptive">{product.category}</p>
-                        <h3 className="mt-1 break-words text-base font-semibold text-charcoal">{product.name}</h3>
+                        <h3 className="break-words text-lg font-semibold text-royal-navy">{product.name}</h3>
                         {product.description && <p className="mt-1 text-sm leading-5 text-descriptive">{product.description}</p>}
                         <p className="mt-2 font-semibold tabular-nums text-royal-navy">{formatIDR(product.price)}</p>
                       </div>

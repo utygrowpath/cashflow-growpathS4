@@ -48,6 +48,9 @@ export async function POST(
   const tenantRows = await db.select().from(tenants).where(eq(tenants.slug, slug)).limit(1);
   const tenant = tenantRows[0];
   if (!tenant) return bad("Menu tenant tidak ditemukan.", 404);
+  if (tenant.status !== "aktif") {
+    return bad("Tenant ini belum dapat menerima pesanan.", 404);
+  }
 
   // Nomor pesanan diambil sebelum transaksi: baris `tenants` hanya terkunci
   // sesaat, bukan sampai insert selesai — pesanan untuk produk lain di tenant
