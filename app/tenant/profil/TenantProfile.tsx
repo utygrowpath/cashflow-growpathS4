@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { formatIDR } from "@/lib/cashflow";
+import { formatIDR, formatPhoneDisplay } from "@/lib/cashflow";
+import { formatTenantNumber } from "@/lib/tenant";
 import {
   changeTenantPassword,
   STORAGE_ERROR_COPY,
@@ -12,6 +13,7 @@ import {
   useTenantPreview,
 } from "@/lib/tenant-preview";
 import { TenantFeedbackDialog, type TenantFeedback } from "@/app/tenant/components/TenantFeedbackDialog";
+import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
 function ProfileIcon({ name }: { name: "business" | "income" | "expense" | "products" | "transactions" | "account" | "email" | "phone" | "date" | "key" }) {
   if (name === "business") return <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 9h.01M15 9h.01M9 13h.01M15 13h.01M10 21v-4h4v4" /></>;
@@ -92,7 +94,7 @@ function formatJoinedAt(value: string) {
 }
 
 export function TenantProfile() {
-  const { data, storageError } = useTenantPreview();
+  const { data, isLoaded, storageError } = useTenantPreview();
   const [feedback, setFeedback] = useState<TenantFeedback | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
@@ -199,6 +201,16 @@ export function TenantProfile() {
     window.location.assign("/login");
   }
 
+  if (!isLoaded) {
+    return (
+      <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
+        <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:px-8 lg:py-6">
+          <RoleLoadingSkeleton role="tenant" layout="profile" label="Profil tenant" />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
       <a href="#profile-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-royal-navy focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-white">
@@ -249,7 +261,8 @@ export function TenantProfile() {
           </div>
           <dl className="mt-3 space-y-3">
             <ProfileRow icon="business" label="Nama Usaha" value={data.tenantName || "-"} />
-            <ProfileRow icon="phone" label="Telepon" value={data.phone || "-"} />
+            <ProfileRow icon="business" label="No. Tenant" value={formatTenantNumber(data.tenantNumber)} />
+            <ProfileRow icon="phone" label="Telepon" value={formatPhoneDisplay(data.phone)} />
             <ProfileRow icon="business" label="Kategori Usaha" value={data.businessCategory || "-"} />
             <ProfileRow icon="date" label="Bergabung Sejak" value={joinedLabel} />
           </dl>

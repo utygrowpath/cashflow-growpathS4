@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAdminStore } from "@/app/(admin)/lib/admin-store";
 import { formatDateTimeWIB } from "@/lib/cashflow";
+import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
 const HOURS = [
   "08:00",
@@ -126,13 +127,7 @@ export default function VisitorsPage() {
   ];
 
   if (!isLoaded) {
-    return (
-      <section className="rounded-2xl border border-warm-border bg-soft-ivory p-8 text-center">
-        <p className="text-sm font-medium text-charcoal">
-          Memuat data pengunjung...
-        </p>
-      </section>
-    );
+    return <RoleLoadingSkeleton role="admin" layout="chart" label="Data pengunjung" />;
   }
 
   return (
@@ -213,7 +208,7 @@ export default function VisitorsPage() {
               const heightPct = Math.max(8, Math.round((day.count / maxTwoDay) * 100));
               return (
                 <div
-                  key={day.label}
+                  key={`${day.label}-${idx}`}
                   className="group relative z-10 flex h-full flex-1 flex-col items-center justify-end gap-2"
                 >
                   <span className="rounded-full border border-warm-border bg-soft-ivory px-3 py-1 font-mono text-xs font-semibold text-charcoal shadow-2xs transition-transform group-hover:-translate-y-0.5">

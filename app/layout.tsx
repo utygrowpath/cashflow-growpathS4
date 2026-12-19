@@ -8,9 +8,12 @@ const geistSans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "Admin Cashflow — UTY Growpath Expo",
+  title: "Admin | UTY Growpath Expo",
   description:
     "Panel admin pencatatan dan pemantauan arus kas operasional hari pelaksanaan UTY Growpath Expo.",
+  icons: {
+    icon: "/logo/growpaths4.png?v=2",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

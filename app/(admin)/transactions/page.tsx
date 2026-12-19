@@ -10,6 +10,7 @@ import {
   formatIDR,
 } from "@/lib/cashflow";
 import { TransactionDetailModal } from "@/app/(admin)/components/TransactionDetailModal";
+import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
 const REGISTER_CATEGORIES = [
   "Kuliner",
@@ -128,13 +129,7 @@ export default function TransactionsPage() {
   }
 
   if (!isLoaded) {
-    return (
-      <section className="rounded-2xl border border-warm-border bg-soft-ivory p-8 text-center">
-        <p className="text-sm font-medium text-charcoal">
-          Memuat data transaksi...
-        </p>
-      </section>
-    );
+    return <RoleLoadingSkeleton role="admin" layout="table" label="Data transaksi" />;
   }
 
   return (

@@ -19,6 +19,7 @@ import {
  */
 export const userRoleEnum = pgEnum("user_role", ["admin", "tenant"]);
 export const tenantStatusEnum = pgEnum("tenant_status", ["aktif", "menunggu", "nonaktif"]);
+export const tenantTypeEnum = pgEnum("tenant_type", ["kwu", "umum"]);
 export const businessCategoryEnum = pgEnum("business_category", [
   "kuliner",
   "kerajinan",
@@ -77,10 +78,15 @@ export const tenants = pgTable(
     orderSeq: integer("order_seq").notNull().default(0),
     name: text("name").notNull(),
     ownerName: text("owner_name").notNull(),
+    username: text("username"),
     phone: text("phone"),
     email: text("email"),
     businessCategory: businessCategoryEnum("business_category"),
     cluster: clusterEnum("cluster"),
+    tenantType: tenantTypeEnum("tenant_type"),
+    npm: text("npm"),
+    prodi: text("prodi"),
+    tenantNumber: integer("tenant_number"),
     boothCode: text("booth_code").unique(),
     slug: text("slug").notNull().unique(),
     feeAmount: bigint("fee_amount", { mode: "number" }).notNull().default(0),
@@ -89,7 +95,11 @@ export const tenants = pgTable(
     paymentMethod: text("payment_method").notNull().default("QRIS"),
     createdAt,
   },
-  (t) => [index("idx_tenants_status").on(t.status)],
+  (t) => [
+    index("idx_tenants_status").on(t.status),
+    uniqueIndex("tenants_tenant_number_unique").on(t.tenantNumber),
+    uniqueIndex("tenants_username_unique").on(t.username),
+  ],
 );
 
 export const products = pgTable(

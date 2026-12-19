@@ -2,11 +2,13 @@ import { eq } from "drizzle-orm";
 import { requireRole } from "@/lib/auth/guard";
 import { bad, readJson, textField } from "@/lib/api";
 import { db } from "@/lib/db/client";
+import { pgError } from "@/lib/db/errors";
 import { toTenant } from "@/lib/db/mappers";
-import { clusterEnum, tenants, tenantStatusEnum } from "@/lib/db/schema";
+import { clusterEnum, tenants, tenantStatusEnum, tenantTypeEnum, users } from "@/lib/db/schema";
 
 type Cluster = (typeof clusterEnum.enumValues)[number];
 type Status = (typeof tenantStatusEnum.enumValues)[number];
+type TenantType = (typeof tenantTypeEnum.enumValues)[number];
 
 export async function PATCH(
   request: Request,
@@ -25,6 +27,33 @@ export async function PATCH(
       return bad("Status tenant tidak valid.");
     }
     patch.status = status as Status;
+  }
+  if ("tenantNumber" in body) {
+    const tenantNumber = body.tenantNumber;
+    if (tenantNumber !== null && (typeof tenantNumber !== "number" || !Number.isSafeInteger(tenantNumber) || tenantNumber < 1)) {
+      return bad("Nomor tenant harus berupa bilangan bulat positif.");
+    }
+    patch.tenantNumber = tenantNumber as number | null;
+  }
+  if ("tenantType" in body) {
+    const tenantType = textField(body, "tenantType");
+    if (!(tenantTypeEnum.enumValues as readonly string[]).includes(tenantType)) {
+      return bad("Jenis tenant tidak valid.");
+    }
+    patch.tenantType = tenantType as TenantType;
+
+    if (tenantType === "kwu") {
+      const npm = textField(body, "npm");
+      const prodi = textField(body, "prodi");
+      if (npm.length < 2 || prodi.length < 2) {
+        return bad("Lengkapi NPM dan program studi untuk Tenant KWU.");
+      }
+      patch.npm = npm;
+      patch.prodi = prodi;
+    } else {
+      patch.npm = null;
+      patch.prodi = null;
+    }
   }
   if ("cluster" in body) {
     const cluster = textField(body, "cluster");
@@ -56,14 +85,26 @@ export async function PATCH(
   if (Object.keys(patch).length === 0) return bad("Tidak ada perubahan untuk disimpan.");
 
   const { id } = await params;
-  const rows = await db
-    .update(tenants)
-    .set(patch)
-    .where(eq(tenants.code, id))
-    .returning();
+  let rows;
+  try {
+    rows = await db
+      .update(tenants)
+      .set(patch)
+      .where(eq(tenants.code, id))
+      .returning();
+  } catch (error) {
+    if (pgError(error).constraint === "tenants_tenant_number_unique") {
+      return bad("Nomor tenant sudah dipakai tenant lain.", 409);
+    }
+    throw error;
+  }
 
   if (rows.length === 0) return bad("Tenant tidak ditemukan.", 404);
-  return Response.json(toTenant(rows[0]));
+  const [updated] = rows;
+  const accountRows = updated.userId
+    ? await db.select({ username: users.username }).from(users).where(eq(users.id, updated.userId)).limit(1)
+    : [];
+  return Response.json(toTenant(updated, accountRows[0]?.username));
 }
 
 /**

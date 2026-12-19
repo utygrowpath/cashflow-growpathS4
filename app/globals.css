@@ -48,6 +48,25 @@ body {
   overscroll-behavior-x: none;
 }
 
+.loading-shimmer {
+  background: linear-gradient(100deg, #f0e6d5 20%, #fffdf8 38%, #f0e6d5 56%);
+  background-size: 220% 100%;
+  animation: loading-shimmer 1.35s ease-in-out infinite;
+}
+
+@keyframes loading-shimmer {
+  to {
+    background-position-x: -220%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-shimmer {
+    animation: none;
+    background: #f0e6d5;
+  }
+}
+
 html:has(dialog[open]),
 body:has(dialog[open]) {
   overflow: hidden;

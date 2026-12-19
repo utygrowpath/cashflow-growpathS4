@@ -4,9 +4,10 @@ import { db } from "@/lib/db/client";
 import { pgError } from "@/lib/db/errors";
 import { nextCode, uniqueSlug } from "@/lib/db/ids";
 import { toTenant } from "@/lib/db/mappers";
-import { clusterEnum, tenantStatusEnum, tenants } from "@/lib/db/schema";
+import { clusterEnum, tenantStatusEnum, tenantTypeEnum, tenants } from "@/lib/db/schema";
 
 type Cluster = (typeof clusterEnum.enumValues)[number];
+type TenantType = (typeof tenantTypeEnum.enumValues)[number];
 
 export async function POST(request: Request) {
   const auth = await requireRole("admin");
@@ -15,10 +16,15 @@ export async function POST(request: Request) {
   const body = await readJson(request);
   if (!body) return bad("Permintaan tidak valid.");
 
-  const boothCode = textField(body, "boothCode").toUpperCase();
+  const boothCode = textField(body, "boothCode").toUpperCase() || null;
+  let tenantNumber: number | null = null;
   const name = textField(body, "name");
   const cluster = textField(body, "cluster");
   const ownerName = textField(body, "picName");
+  const username = textField(body, "username").toLowerCase();
+  const tenantType = textField(body, "tenantType");
+  const npm = textField(body, "npm");
+  const prodi = textField(body, "prodi");
   const phone = textField(body, "contact") || "-";
   const email = textField(body, "email") || null;
   const feeAmount = body.feeAmount;
@@ -30,9 +36,21 @@ export async function POST(request: Request) {
       ? "aktif"
       : "menunggu";
 
-  if (boothCode.length < 2) return bad("Lengkapi Kode Booth (minimal 2 karakter).");
+  if (body.tenantNumber !== undefined && body.tenantNumber !== null) {
+    if (typeof body.tenantNumber !== "number" || !Number.isSafeInteger(body.tenantNumber) || body.tenantNumber < 1) {
+      return bad("Nomor tenant harus berupa bilangan bulat positif.");
+    }
+    tenantNumber = body.tenantNumber;
+  }
   if (name.length < 2) return bad("Nama tenant minimal 2 karakter.");
   if (ownerName.length < 2) return bad("Nama PIC minimal 2 karakter.");
+  if (username && username.length < 3) return bad("Username minimal 3 karakter.");
+  if (!(tenantTypeEnum.enumValues as readonly string[]).includes(tenantType)) {
+    return bad("Pilih jenis tenant.");
+  }
+  if (tenantType === "kwu" && (npm.length < 2 || prodi.length < 2)) {
+    return bad("Lengkapi NPM dan program studi untuk Tenant KWU.");
+  }
   if (typeof feeAmount !== "number" || !Number.isInteger(feeAmount) || feeAmount < 0) {
     return bad("Nominal kontribusi harus berupa angka bulat 0 atau lebih.");
   }
@@ -49,6 +67,11 @@ export async function POST(request: Request) {
       .values({
         code,
         boothCode,
+        tenantNumber,
+        tenantType: tenantType as TenantType,
+        npm: tenantType === "kwu" ? npm : null,
+        prodi: tenantType === "kwu" ? prodi : null,
+        username: username || null,
         name,
         cluster: cluster as Cluster,
         ownerName,
@@ -62,8 +85,15 @@ export async function POST(request: Request) {
       .returning();
     return Response.json(toTenant(rows[0]), { status: 201 });
   } catch (error) {
-    if (pgError(error).constraint === "tenants_booth_code_unique") {
+    const constraint = pgError(error).constraint;
+    if (constraint === "tenants_booth_code_unique") {
       return bad("Kode booth sudah dipakai tenant lain.", 409);
+    }
+    if (constraint === "tenants_tenant_number_unique") {
+      return bad("Nomor tenant sudah dipakai tenant lain.", 409);
+    }
+    if (constraint === "tenants_username_unique") {
+      return bad("Username sudah dipakai tenant lain.", 409);
     }
     throw error;
   }
