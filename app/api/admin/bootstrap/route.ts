@@ -1,5 +1,5 @@
-import { asc, desc, eq } from "drizzle-orm";
-import type { VisitorLog } from "@/app/(admin)/lib/admin-store";
+import { asc, desc, eq, sql } from "drizzle-orm";
+import type { ProductSaleRecord, VisitorLog } from "@/app/(admin)/lib/admin-store";
 import { requireRole } from "@/lib/auth/guard";
 import { db } from "@/lib/db/client";
 import { toSettings, toTenant, toTransaction } from "@/lib/db/mappers";
@@ -10,6 +10,50 @@ interface PesertaRow {
   name: string;
   status: string;
   createdAt: string;
+}
+
+interface ProductSaleRow {
+  id: string;
+  name: string;
+  tenant_id: string;
+  tenant_name: string;
+  booth_code: string | null;
+  category: string;
+  unit_price: string | number;
+  quantity_sold: number;
+  order_count: number;
+}
+
+/**
+ * Rekap penjualan per produk dari pesanan yang sudah diterima — sumber angka
+ * "Produk Terlaris" & "Tenant Teratas" di dashboard. Tidak ada data biaya di
+ * DB, jadi `costAmount` 0 (net revenue = gross).
+ */
+async function fetchProductSales(): Promise<ProductSaleRecord[]> {
+  const rows = (await db.execute(sql`
+    SELECT p.id, p.name, p.tenant_id, t.name AS tenant_name, t.booth_code, p.category,
+           p.price AS unit_price,
+           CAST(SUM(oi.quantity) AS integer) AS quantity_sold,
+           CAST(COUNT(DISTINCT o.id) AS integer) AS order_count
+    FROM order_items oi
+    JOIN orders o ON o.id = oi.order_id AND o.status = 'berhasil'
+    JOIN products p ON p.id = oi.product_id
+    JOIN tenants t ON t.id = p.tenant_id
+    GROUP BY p.id, t.id
+  `)) as unknown as ProductSaleRow[];
+
+  return rows.map((row) => ({
+    id: row.id,
+    productName: row.name,
+    tenantId: row.tenant_id,
+    tenantName: row.tenant_name,
+    boothCode: row.booth_code ?? "",
+    category: row.category,
+    unitPrice: Number(row.unit_price),
+    quantitySold: Number(row.quantity_sold),
+    orderCount: Number(row.order_count),
+    costAmount: 0,
+  }));
 }
 
 /**
@@ -53,7 +97,7 @@ export async function GET() {
   const auth = await requireRole("admin");
   if (!auth.ok) return auth.response;
 
-  const [transactionRows, tenantRows, settingRows, visitors] = await Promise.all([
+  const [transactionRows, tenantRows, settingRows, visitors, productSales] = await Promise.all([
     db
       .select({ tx: tenantTransactions, tenantName: tenants.name })
       .from(tenantTransactions)
@@ -62,12 +106,14 @@ export async function GET() {
     db.select().from(tenants).orderBy(asc(tenants.code)),
     db.select().from(settings).limit(1),
     fetchVisitors(),
+    fetchProductSales(),
   ]);
 
   return Response.json({
     transactions: transactionRows.map((row) => toTransaction(row.tx, row.tenantName ?? "-")),
     tenants: tenantRows.map(toTenant),
     visitors,
+    productSales,
     settings: settingRows[0] ? toSettings(settingRows[0]) : undefined,
   });
 }
