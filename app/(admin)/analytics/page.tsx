@@ -4,13 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useAdminStore } from "@/app/(admin)/lib/admin-store";
 import { calculateSummary, formatIDR } from "@/lib/cashflow";
 
-const CATEGORIES = [
-  "Kuliner",
-  "Kerajinan",
-  "Jasa",
-  "Bisnis digital",
-  "Industri",
-] as const;
+interface CategoryPerformance {
+  category: string;
+  total: number;
+  count: number;
+}
 
 function formatShortDate(isoDate: string): string {
   const date = new Date(isoDate);
@@ -26,11 +24,34 @@ export default function AnalyticsPage() {
   const { isLoaded, transactions, tenants, settings } = useAdminStore();
   const hideData = settings.previewHideData;
   const [mounted, setMounted] = useState(false);
+  const [categoryPerformance, setCategoryPerformance] = useState<CategoryPerformance[]>([]);
+  const [categoryLoaded, setCategoryLoaded] = useState(false);
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => setMounted(true));
     return () => window.cancelAnimationFrame(id);
   }, []);
+
+  // Performa kategori usaha dihitung di server (SQL) — di sini hanya menariknya.
+  useEffect(() => {
+    if (hideData) return;
+    let cancelled = false;
+    fetch("/api/admin/analytics/categories", { cache: "no-store", credentials: "same-origin" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { categories?: CategoryPerformance[] } | null) => {
+        if (!cancelled) {
+          if (Array.isArray(data?.categories)) setCategoryPerformance(data.categories);
+          setCategoryLoaded(true);
+        }
+      })
+      .catch(() => {
+        // Biarkan grafik kosong — jangan menampilkan angka karangan.
+        if (!cancelled) setCategoryLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hideData]);
 
   const activeTransactions = useMemo(
     () =>
@@ -77,21 +98,8 @@ export default function AnalyticsPage() {
     const list = Array.from(byDate.values())
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(0, 2);
-
-    if (list.length === 1) {
-      list.push({
-        date: "2026-12-19",
-        revenue: 145000,
-        count: 4,
-      });
-    } else if (list.length === 0 && !hideData) {
-      list.push(
-        { date: "2026-12-18", revenue: 176000, count: 3 },
-        { date: "2026-12-19", revenue: 145000, count: 4 }
-      );
-    }
     return list;
-  }, [hideData, incomeTransactions]);
+  }, [incomeTransactions]);
 
   const maxDailyValue = useMemo(() => {
     let max = 1;
@@ -101,20 +109,11 @@ export default function AnalyticsPage() {
     return max;
   }, [dailyComparison]);
 
-  // Performa per kategori usaha
-  const categoryStats = useMemo(() => {
-    return CATEGORIES.map((cat) => {
-      const items = incomeTransactions.filter(
-        (tx) => tx.category.toLowerCase() === cat.toLowerCase()
-      );
-      const total = items.reduce((sum, tx) => sum + tx.amount, 0);
-      return {
-        category: cat,
-        total,
-        count: items.length,
-      };
-    }).sort((a, b) => b.total - a.total);
-  }, [incomeTransactions]);
+  // Performa per kategori usaha — datang dari /api/admin/analytics/categories.
+  const categoryStats = useMemo(
+    () => (hideData ? [] : [...categoryPerformance].sort((a, b) => b.total - a.total)),
+    [categoryPerformance, hideData]
+  );
 
   const maxCategoryTotal = useMemo(
     () => Math.max(1, ...categoryStats.map((c) => c.total)),
@@ -279,6 +278,15 @@ export default function AnalyticsPage() {
           </p>
 
           <div className="mt-4 space-y-3">
+            {categoryStats.length === 0 && (
+              <p className="text-xs text-descriptive">
+                {hideData
+                  ? "Mode pratinjau aktif — data disembunyikan."
+                  : categoryLoaded
+                    ? "Belum ada pemasukan tercatat."
+                    : "Memuat data kategori..."}
+              </p>
+            )}
             {categoryStats.map((item) => (
               <div key={item.category} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">

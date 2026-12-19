@@ -30,6 +30,8 @@ export interface Tenant {
 export interface VisitorLog {
   id: string;
   name: string;
+  /** Jenis kelamin dari aplikasi pendaftaran (:3001). */
+  gender?: string;
   affiliation: string;
   session: string;
   checkedInAt: string;

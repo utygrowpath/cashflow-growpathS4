@@ -90,7 +90,7 @@ export default function TransactionsPage() {
         if (startDate && txDate < startDate) return false;
         if (endDate && txDate > endDate) return false;
         if (tQuery) {
-          const tenantHay = `${tx.officer} ${tx.description}`.toLowerCase();
+          const tenantHay = `${tx.tenantName} ${tx.officer} ${tx.description}`.toLowerCase();
           if (!tenantHay.includes(tQuery)) return false;
         }
         if (nQuery) {
@@ -482,14 +482,10 @@ export default function TransactionsPage() {
               </tr>
             ) : (
               filteredTransactions.map((tx) => {
-                const matchedTenant = tenants.find(
-                  (t) =>
-                    t.picName.toLowerCase() === (tx.officer ?? "").toLowerCase() ||
-                    t.name.toLowerCase() === (tx.officer ?? "").toLowerCase() ||
-                    tx.description.toLowerCase().includes(t.name.toLowerCase())
-                );
-                const tenantBusiness = matchedTenant?.name || tx.officer || "Tenant";
-                const tenantOwner = matchedTenant?.picName || tx.officer || "-";
+                // Nama tenant & pemilik datang langsung dari API — tidak ada
+                // tebakan dari keterangan transaksi.
+                const tenantBusiness = tx.tenantName || "-";
+                const tenantOwner = tx.tenantOwner || "-";
                 const noteText =
                   tx.type === "pemasukan"
                     ? tx.description || tx.note || "Pesanan masuk"

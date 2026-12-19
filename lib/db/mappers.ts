@@ -29,10 +29,15 @@ type TenantTxRow = typeof tenantTransactions.$inferSelect;
  * `id` tetap uuid untuk kunci baris & aksi batalkan; yang ditampilkan di
  * kolom Kode adalah `tenantName`.
  */
-export function toTransaction(row: TenantTxRow, tenantName: string): Transaction {
+export function toTransaction(
+  row: TenantTxRow,
+  tenantName: string,
+  tenantOwner = "-",
+): Transaction {
   return {
     id: row.id,
     tenantName,
+    tenantOwner,
     occurredAt: row.createdAt.toISOString(),
     description: row.description,
     category: "-",

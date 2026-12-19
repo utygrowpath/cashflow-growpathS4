@@ -6,6 +6,8 @@ export interface Transaction {
   id: string;
   /** Nama tenant pemilik transaksi — ditampilkan di daftar (bukan uuid). */
   tenantName: string;
+  /** Nama pemilik/PIC tenant — baris kedua di kolom tenant. */
+  tenantOwner: string;
   occurredAt: string; // ISO 8601 timestamp
   description: string;
   category: string;

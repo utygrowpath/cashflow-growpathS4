@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   const tenantId = textField(body, "tenantId");
   if (!tenantId) return bad("Sertakan tenantId (kode tenant) yang bersangkutan.");
   const tenantRows = await db
-    .select({ id: tenants.id, name: tenants.name })
+    .select({ id: tenants.id, name: tenants.name, ownerName: tenants.ownerName })
     .from(tenants)
     .where(eq(tenants.code, tenantId))
     .limit(1);
@@ -70,5 +70,5 @@ export async function POST(request: Request) {
     })
     .returning();
 
-  return Response.json(toTransaction(rows[0], tenantRows[0].name), { status: 201 });
+  return Response.json(toTransaction(rows[0], tenantRows[0].name, tenantRows[0].ownerName), { status: 201 });
 }

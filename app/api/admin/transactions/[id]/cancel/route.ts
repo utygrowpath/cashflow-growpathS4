@@ -36,9 +36,11 @@ export async function POST(
     return bad("Transaksi tidak ditemukan atau sudah dibatalkan.", 404);
   }
   const tenantRows = await db
-    .select({ name: tenants.name })
+    .select({ name: tenants.name, ownerName: tenants.ownerName })
     .from(tenants)
     .where(eq(tenants.id, rows[0].tenantId))
     .limit(1);
-  return Response.json(toTransaction(rows[0], tenantRows[0]?.name ?? "-"));
+  return Response.json(
+    toTransaction(rows[0], tenantRows[0]?.name ?? "-", tenantRows[0]?.ownerName ?? "-"),
+  );
 }

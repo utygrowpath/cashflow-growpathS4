@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAdminStore } from "@/app/(admin)/lib/admin-store";
+import { formatDateTimeWIB } from "@/lib/cashflow";
 
 const HOURS = [
   "08:00",
@@ -16,43 +17,9 @@ const HOURS = [
   "17:00",
 ] as const;
 
-const SAMPLE_VISITORS = [
-  {
-    id: "VIS-001",
-    checkedInAt: "18 Des 2026, 09:12 WIB",
-    name: "Nadia Putri",
-    gender: "Perempuan",
-    status: "Mahasiswa",
-  },
-  {
-    id: "VIS-002",
-    checkedInAt: "18 Des 2026, 09:35 WIB",
-    name: "Bagas Pratama",
-    gender: "Laki-laki",
-    status: "Umum",
-  },
-  {
-    id: "VIS-003",
-    checkedInAt: "18 Des 2026, 10:08 WIB",
-    name: "Sinta Maharani",
-    gender: "Perempuan",
-    status: "Mahasiswa",
-  },
-  {
-    id: "VIS-004",
-    checkedInAt: "18 Des 2026, 10:42 WIB",
-    name: "Rizky Ramadhan",
-    gender: "Laki-laki",
-    status: "Mahasiswa",
-  },
-  {
-    id: "VIS-005",
-    checkedInAt: "18 Des 2026, 11:15 WIB",
-    name: "Dewi Lestari",
-    gender: "Perempuan",
-    status: "Umum",
-  },
-] as const;
+function capitalize(value: string): string {
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) : "-";
+}
 
 export default function VisitorsPage() {
   const { isLoaded, visitors, settings } = useAdminStore();
@@ -76,6 +43,17 @@ export default function VisitorsPage() {
     () => (hideData ? [] : visitors),
     [hideData, visitors]
   );
+
+  // Daftar check-in: data asli dari aplikasi pendaftaran (:3001) lewat bootstrap.
+  const tableVisitors = useMemo(() => {
+    const query = visitorSearch.trim().toLowerCase();
+    return [...visibleVisitors]
+      .sort(
+        (a, b) =>
+          new Date(b.checkedInAt).getTime() - new Date(a.checkedInAt).getTime()
+      )
+      .filter((visitor) => visitor.name.toLowerCase().includes(query));
+  }, [visibleVisitors, visitorSearch]);
 
   // Perbandingan 2 hari: hitung dari check-in nyata (UTC+7), bukan angka
   // angkat. Tanggal diambil dari data — hari pertama = hari sebelum hari
@@ -499,37 +477,43 @@ export default function VisitorsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-warm-border/70">
-              {(hideData ? [] : SAMPLE_VISITORS)
-                .filter((v) =>
-                  v.name.toLowerCase().includes(visitorSearch.trim().toLowerCase())
-                )
-                .map((visitor) => (
+              {tableVisitors.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-10 text-center text-sm text-descriptive">
+                    {hideData
+                      ? "Mode pratinjau aktif — data disembunyikan."
+                      : "Belum ada pengunjung yang tercatat."}
+                  </td>
+                </tr>
+              ) : (
+                tableVisitors.map((visitor) => (
                   <tr
                     key={visitor.id}
                     className="transition-colors hover:bg-warm-cream/40"
                   >
                     <td className="px-4 py-3.5 font-mono text-xs text-descriptive">
-                      {visitor.checkedInAt}
+                      {formatDateTimeWIB(visitor.checkedInAt)}
                     </td>
                     <td className="px-4 py-3.5 font-medium text-charcoal">
                       {visitor.name}
                     </td>
                     <td className="px-4 py-3.5 text-charcoal">
-                      {visitor.gender}
+                      {capitalize(visitor.gender ?? "")}
                     </td>
                     <td className="px-4 py-3.5">
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                          visitor.status === "Mahasiswa"
+                          visitor.affiliation.toLowerCase() === "mahasiswa"
                             ? "bg-royal-navy/10 text-royal-navy"
                             : "bg-terracotta/10 text-terracotta"
                         }`}
                       >
-                        {visitor.status}
+                        {capitalize(visitor.affiliation)}
                       </span>
                     </td>
                   </tr>
-                ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>

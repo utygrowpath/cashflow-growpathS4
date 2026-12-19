@@ -8,6 +8,7 @@ import { settings, tenantTransactions, tenants } from "@/lib/db/schema";
 interface PesertaRow {
   id: number;
   name: string;
+  gender?: string;
   status: string;
   createdAt: string;
 }
@@ -76,6 +77,7 @@ async function fetchVisitors(): Promise<VisitorLog[]> {
     return body.data.map((p) => ({
       id: String(p.id),
       name: p.name,
+      gender: p.gender || "-",
       affiliation: p.status || "-",
       session: "-",
       checkedInAt: p.createdAt,
@@ -99,7 +101,7 @@ export async function GET() {
 
   const [transactionRows, tenantRows, settingRows, visitors, productSales] = await Promise.all([
     db
-      .select({ tx: tenantTransactions, tenantName: tenants.name })
+      .select({ tx: tenantTransactions, tenantName: tenants.name, tenantOwner: tenants.ownerName })
       .from(tenantTransactions)
       .leftJoin(tenants, eq(tenants.id, tenantTransactions.tenantId))
       .orderBy(desc(tenantTransactions.createdAt), desc(tenantTransactions.id)),
@@ -110,7 +112,9 @@ export async function GET() {
   ]);
 
   return Response.json({
-    transactions: transactionRows.map((row) => toTransaction(row.tx, row.tenantName ?? "-")),
+    transactions: transactionRows.map((row) =>
+      toTransaction(row.tx, row.tenantName ?? "-", row.tenantOwner ?? "-"),
+    ),
     tenants: tenantRows.map(toTenant),
     visitors,
     productSales,
