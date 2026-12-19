@@ -54,6 +54,7 @@ export function toTenant(row: TenantRow): Tenant {
     // lewat data booth. Tampilkan kosong, jangan "-".
     boothCode: row.boothCode ?? "",
     name: row.name,
+    email: row.email ?? undefined,
     cluster: row.cluster ?? "",
     picName: row.ownerName,
     contact: row.phone ?? "-",

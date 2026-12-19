@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import type { Transaction, TransactionFormValues } from "@/lib/cashflow";
 import { calculateSummary } from "@/lib/cashflow";
+import type { TenantType } from "@/lib/tenant";
 
 export type TenantStatus = "aktif" | "menunggu" | "nonaktif";
 
@@ -10,13 +11,19 @@ export interface Tenant {
   id: string;
   slug: string;
   boothCode: string;
+  tenantType?: TenantType;
+  username?: string;
+  npm?: string;
   name: string;
+  email?: string;
+  prodi?: string;
   cluster: string;
   picName: string;
   contact: string;
   feeAmount: number;
   paid: boolean;
   status: TenantStatus;
+  hasProducts?: boolean;
   createdAt: string;
 }
 
@@ -77,8 +84,7 @@ export interface AdminStoreState {
   transactions: Transaction[];
   tenants: Tenant[];
   visitors: VisitorLog[];
-  // shortcut: masih kosong — belum ada endpoint ringkasan penjualan produk;
-  // isi kalau dashboard "Produk Terlaris" butuh angka nyata.
+  // Rekap penjualan dari /api/admin/bootstrap (aggregate pesanan berhasil).
   productSales: ProductSaleRecord[];
   settings: AdminSettings;
   lastUpdatedAt: string | null;
@@ -227,6 +233,28 @@ export async function updateTenantStatus(
     { method: "PATCH", body: JSON.stringify({ status, paid }) }
   );
   commit({ tenants: snapshot.tenants.map((t) => (t.id === id ? updated : t)) });
+}
+
+/** Edit data tenant (modal "Ubah" di halaman Tenants). Kolom yang tidak ada
+ * di DB (npm/prodi/username) diabaikan oleh API. */
+export async function updateAdminTenant(
+  id: string,
+  partial: Partial<Omit<Tenant, "id" | "createdAt">>
+): Promise<Tenant> {
+  const updated = await mutate<Tenant>(
+    `/api/admin/tenants/${encodeURIComponent(id)}`,
+    { method: "PATCH", body: JSON.stringify(partial) }
+  );
+  commit({ tenants: snapshot.tenants.map((t) => (t.id === id ? updated : t)) });
+  return updated;
+}
+
+export async function deleteAdminTenant(id: string): Promise<void> {
+  await mutate<{ ok: boolean }>(
+    `/api/admin/tenants/${encodeURIComponent(id)}`,
+    { method: "DELETE" }
+  );
+  commit({ tenants: snapshot.tenants.filter((t) => t.id !== id) });
 }
 
 export async function addAdminVisitor(

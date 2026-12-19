@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -29,8 +30,28 @@ export async function generateMetadata({
   return { title: `Menu ${name} | UTY Growpath Expo` };
 }
 
-export default async function BuyerMenuPage({ params }: PageProps<"/public/[tenantSlug]">) {
+async function BuyerMenuContent({
+  params,
+}: {
+  params: Promise<{ tenantSlug: string }>;
+}) {
   const { tenantSlug } = await params;
   if (!(await findTenantName(tenantSlug))) notFound();
   return <BuyerMenu tenantSlug={tenantSlug} />;
+}
+
+export default function BuyerMenuPage({
+  params,
+}: PageProps<"/public/[tenantSlug]">) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-3xl p-6 text-center text-sm text-descriptive">
+          Memuat menu tenant...
+        </div>
+      }
+    >
+      <BuyerMenuContent params={params} />
+    </Suspense>
+  );
 }

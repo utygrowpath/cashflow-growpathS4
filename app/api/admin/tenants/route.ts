@@ -4,7 +4,7 @@ import { db } from "@/lib/db/client";
 import { pgError } from "@/lib/db/errors";
 import { nextCode, uniqueSlug } from "@/lib/db/ids";
 import { toTenant } from "@/lib/db/mappers";
-import { clusterEnum, tenants } from "@/lib/db/schema";
+import { clusterEnum, tenantStatusEnum, tenants } from "@/lib/db/schema";
 
 type Cluster = (typeof clusterEnum.enumValues)[number];
 
@@ -20,8 +20,15 @@ export async function POST(request: Request) {
   const cluster = textField(body, "cluster");
   const ownerName = textField(body, "picName");
   const phone = textField(body, "contact") || "-";
+  const email = textField(body, "email") || null;
   const feeAmount = body.feeAmount;
   const paid = body.paid === true;
+  const requestedStatus = textField(body, "status");
+  const status = (tenantStatusEnum.enumValues as readonly string[]).includes(requestedStatus)
+    ? (requestedStatus as (typeof tenantStatusEnum.enumValues)[number])
+    : paid
+      ? "aktif"
+      : "menunggu";
 
   if (boothCode.length < 2) return bad("Lengkapi Kode Booth (minimal 2 karakter).");
   if (name.length < 2) return bad("Nama tenant minimal 2 karakter.");
@@ -46,9 +53,10 @@ export async function POST(request: Request) {
         cluster: cluster as Cluster,
         ownerName,
         phone,
+        email,
         feeAmount,
         paid,
-        status: paid ? "aktif" : "menunggu",
+        status,
         slug,
       })
       .returning();

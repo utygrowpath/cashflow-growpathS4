@@ -158,12 +158,14 @@ export function TransactionDetailModal({
                 {transaction.officer}
               </dd>
             </div>
-            <div className="flex flex-col gap-1 py-2.5">
-              <dt className="text-descriptive">Catatan / Nomor Nota</dt>
-              <dd className="text-charcoal">
-                {transaction.note ? transaction.note : "Tidak ada catatan tambahan."}
-              </dd>
-            </div>
+            {transaction.type !== "pemasukan" && (
+              <div className="flex flex-col gap-1 py-2.5">
+                <dt className="text-descriptive">Catatan / Nomor Nota</dt>
+                <dd className="text-charcoal">
+                  {transaction.note ? transaction.note : "Tidak ada catatan tambahan."}
+                </dd>
+              </div>
+            )}
           </dl>
 
           {/* Cancellation Info if already cancelled */}
