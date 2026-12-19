@@ -1,8 +1,11 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { requireTenant } from "@/lib/auth/guard";
 import { bad, readJson, textField } from "@/lib/api";
 import { db } from "@/lib/db/client";
-import { orders } from "@/lib/db/schema";
+import { orderItems, orders, products } from "@/lib/db/schema";
+
+/** Pesanan sudah pernah diproses (atau bukan milik tenant ini). */
+class AlreadyHandled extends Error {}
 
 export async function POST(
   request: Request,
@@ -19,20 +22,45 @@ export async function POST(
   if (reason.length > 240) return bad("Alasan penolakan maksimal 240 karakter.");
 
   const { id } = await params;
-  const rows = await db
-    .update(orders)
-    .set({ status: "ditolak", rejectionReason: reason, validatedAt: new Date() })
-    .where(
-      and(
-        eq(orders.id, id),
-        eq(orders.tenantId, auth.tenantId),
-        eq(orders.status, "menunggu"),
-      ),
-    )
-    .returning({ id: orders.id });
 
-  if (rows.length === 0) {
-    return bad("Pesanan sudah diproses. Muat ulang untuk melihat status terbarunya.", 409);
+  try {
+    await db.transaction(async (tx) => {
+      // Syarat `menunggu` di WHERE membuat penolakan ganda gagal di DB,
+      // bukan hanya dicek di klien.
+      const rows = await tx
+        .update(orders)
+        .set({ status: "ditolak", rejectionReason: reason, validatedAt: new Date() })
+        .where(
+          and(
+            eq(orders.id, id),
+            eq(orders.tenantId, auth.tenantId),
+            eq(orders.status, "menunggu"),
+          ),
+        )
+        .returning({ id: orders.id });
+
+      if (rows.length === 0) throw new AlreadyHandled();
+
+      // Stok sudah dipotong saat pesanan dibuat — kembalikan supaya barang
+      // yang tidak jadi terjual tidak hilang dari katalog.
+      const items = await tx
+        .select({ productId: orderItems.productId, quantity: orderItems.quantity })
+        .from(orderItems)
+        .where(eq(orderItems.orderId, rows[0].id));
+      for (const item of items) {
+        if (!item.productId) continue;
+        await tx
+          .update(products)
+          .set({ stock: sql`${products.stock} + ${item.quantity}` })
+          .where(eq(products.id, item.productId));
+      }
+    });
+  } catch (error) {
+    if (error instanceof AlreadyHandled) {
+      return bad("Pesanan sudah diproses. Muat ulang untuk melihat status terbarunya.", 409);
+    }
+    throw error;
   }
+
   return Response.json({ ok: true });
 }
