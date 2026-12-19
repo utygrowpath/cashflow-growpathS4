@@ -51,15 +51,20 @@ export function toTransaction(
   };
 }
 
-export function toTenant(row: TenantRow): Tenant {
+export function toTenant(row: TenantRow, accountUsername?: string | null): Tenant {
   return {
     id: row.code,
     slug: row.slug,
+    tenantNumber: row.tenantNumber,
+    username: accountUsername ?? row.username ?? undefined,
     // Pendaftaran lewat /register belum mengisi booth & cluster; admin mengisinya
     // lewat data booth. Tampilkan kosong, jangan "-".
     boothCode: row.boothCode ?? "",
     name: row.name,
     email: row.email ?? undefined,
+    tenantType: row.tenantType ?? undefined,
+    npm: row.npm ?? undefined,
+    prodi: row.prodi ?? undefined,
     cluster: row.cluster ?? "",
     picName: row.ownerName,
     contact: row.phone ?? "-",

@@ -15,7 +15,9 @@ import {
   formatIDR,
   formatTimeWIB,
 } from "@/lib/cashflow";
+import { formatTenantNumber } from "@/lib/tenant";
 import { TransactionFormModal } from "@/app/(admin)/components/TransactionFormModal";
+import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
 interface HourlyBucket {
   label: string;
@@ -109,6 +111,23 @@ export function DashboardOverview() {
   const [isTopProductsOpen, setIsTopProductsOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [chartMounted, setChartMounted] = useState(false);
+  const [currentDate, setCurrentDate] = useState("");
+
+  useEffect(() => {
+    const updateDate = () => {
+      setCurrentDate(new Intl.DateTimeFormat("id-ID", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Jakarta",
+      }).format(new Date()));
+    };
+
+    updateDate();
+    const intervalId = window.setInterval(updateDate, 60_000);
+    return () => window.clearInterval(intervalId);
+  }, []);
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => setChartMounted(true));
@@ -213,13 +232,7 @@ export function DashboardOverview() {
   }
 
   if (!store.isLoaded) {
-    return (
-      <section className="rounded-2xl border border-warm-border bg-soft-ivory p-8 text-center">
-        <p className="text-sm font-medium text-charcoal">
-          Memuat Dashboard Overview...
-        </p>
-      </section>
-    );
+    return <RoleLoadingSkeleton role="admin" layout="overview" label="Ringkasan dashboard" />;
   }
 
   return (
@@ -237,7 +250,7 @@ export function DashboardOverview() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="inline-flex min-h-11 items-center rounded-xl border border-warm-border bg-soft-ivory px-3.5 text-xs font-medium text-descriptive">
-            {store.settings.eventDateLabel}
+            {currentDate}
           </span>
         </div>
       </div>
@@ -684,8 +697,8 @@ export function DashboardOverview() {
                               <p className="truncate font-semibold text-charcoal">
                                 {tenant.tenantName}
                               </p>
-                              <p className="font-mono text-xs text-descriptive">
-                                Booth {tenant.boothCode}
+                              <p className="text-xs text-descriptive">
+                                {formatTenantNumber(tenant.tenantNumber)}
                               </p>
                             </div>
                           </div>
@@ -736,7 +749,7 @@ export function DashboardOverview() {
                     </div>
                     <div className="flex items-center justify-between gap-2 pl-8 text-xs">
                       <span className="text-descriptive">
-                        Booth {tenant.boothCode} · {tenant.category}
+                        {formatTenantNumber(tenant.tenantNumber)} · {tenant.category}
                       </span>
                       <span
                         className={`font-mono font-semibold tabular-nums ${
@@ -799,7 +812,7 @@ export function DashboardOverview() {
               <div className="mt-5 space-y-4">
                 <div>
                   <p className="text-xs font-medium text-white/80">
-                    {topProduct.category} · Booth {topProduct.boothCode}
+                    {topProduct.category} · {formatTenantNumber(topProduct.tenantNumber)}
                   </p>
                   <p className="mt-1 text-xl font-semibold leading-snug text-white">
                     {topProduct.productName}
@@ -933,7 +946,7 @@ export function DashboardOverview() {
                             {product.tenantName}
                           </p>
                           <p className="font-mono text-xs text-descriptive">
-                            Booth {product.boothCode}
+                            {formatTenantNumber(product.tenantNumber)}
                           </p>
                         </td>
                         <td className="whitespace-nowrap px-3 py-3.5 text-right font-mono tabular-nums">
@@ -979,7 +992,7 @@ export function DashboardOverview() {
                     </div>
                     <div className="flex items-center justify-between gap-2 pl-8 text-xs">
                       <span className="truncate text-descriptive">
-                        {product.tenantName} (Booth {product.boothCode})
+                        {product.tenantName} ({formatTenantNumber(product.tenantNumber)})
                       </span>
                       <span className="shrink-0 font-mono font-semibold tabular-nums text-royal-navy">
                         {formatIDR(product.totalRevenue)}

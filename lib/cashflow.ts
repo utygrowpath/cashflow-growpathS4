@@ -114,6 +114,15 @@ export function formatIDR(amount: number): string {
   return formatted;
 }
 
+export function formatPhoneDisplay(value: string): string {
+  const trimmed = value.trim();
+  const digits = trimmed.replace(/\D/g, "");
+  if (!digits) return trimmed || "-";
+
+  const groups = digits.match(/.{1,4}/g) ?? [];
+  return `${trimmed.startsWith("+") ? "+" : ""}${groups.join("-")}`;
+}
+
 /**
  * Formats signed transaction amount with explicit prefix (+ / -).
  */
