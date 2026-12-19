@@ -72,9 +72,23 @@ export interface TenantSnapshot {
   storageError: boolean;
 }
 
-/** Kunci localStorage lama — tetap diekspor karena dipakai UI notifikasi. */
-export const TENANT_ORDER_TO_OPEN_KEY = "uty_growpath_tenant_order_to_open";
-export const TENANT_NOTIFIED_ORDERS_KEY = "uty_growpath_tenant_notified_orders";
+/**
+ * Pemicu membuka detail pesanan dari notifikasi "Pesanan baru masuk".
+ * Cukup di memori proses: navigasi notifikasi → halaman pesanan terjadi dalam
+ * satu sesi aplikasi, jadi tidak perlu localStorage/sessionStorage.
+ */
+let orderToOpen: string | null = null;
+
+export function setOrderToOpen(orderId: string): void {
+  orderToOpen = orderId;
+}
+
+/** Ambil sekali lalu kosongkan — dipanggil halaman pesanan saat mount. */
+export function takeOrderToOpen(): string | null {
+  const orderId = orderToOpen;
+  orderToOpen = null;
+  return orderId;
+}
 
 const EMPTY: TenantPreviewData = {
   slug: "",

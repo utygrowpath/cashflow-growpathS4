@@ -4,7 +4,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { TENANT_NOTIFIED_ORDERS_KEY, TENANT_ORDER_TO_OPEN_KEY, reloadTenantPreview, useTenantPreview, type TenantOrder } from "@/lib/tenant-preview";
+import {
+  setOrderToOpen,
+  reloadTenantPreview,
+  useTenantPreview,
+  type TenantOrder,
+} from "@/lib/tenant-preview";
 
 const ITEMS = [
   { label: "Beranda", href: "/tenant", path: "/tenant", icon: "home" },
@@ -45,19 +50,13 @@ export function TenantNavigation() {
   const pendingOrders = data.orders.filter((order) => order.status === "menunggu").length;
   const [newOrderNotice, setNewOrderNotice] = useState<TenantOrder | null>(null);
   const knownPendingOrders = useRef(new Set<string>());
-  const notifiedOrderIds = useRef<Set<string> | null>(null);
+  // Id yang sudah pernah diumumkan — cukup di memori; pesanan yang sudah
+  // tercatat saat halaman dimuat memang tidak diumumkan lagi oleh baseline.
+  const notifiedOrderIds = useRef<Set<string>>(new Set());
   const hasInitializedOrders = useRef(false);
 
   useEffect(() => {
     const pending = data.orders.filter((order) => order.status === "menunggu");
-    if (!notifiedOrderIds.current) {
-      try {
-        const storedIds = JSON.parse(window.localStorage.getItem(TENANT_NOTIFIED_ORDERS_KEY) ?? "[]") as unknown;
-        notifiedOrderIds.current = new Set(Array.isArray(storedIds) ? storedIds.filter((id): id is string => typeof id === "string") : []);
-      } catch {
-        notifiedOrderIds.current = new Set();
-      }
-    }
 
     if (!hasInitializedOrders.current) {
       knownPendingOrders.current = new Set(pending.map((order) => order.id));
@@ -66,17 +65,10 @@ export function TenantNavigation() {
     }
 
     const incomingOrder = pending.find((order) => (
-      !knownPendingOrders.current.has(order.id) && !notifiedOrderIds.current?.has(order.id)
+      !knownPendingOrders.current.has(order.id) && !notifiedOrderIds.current.has(order.id)
     ));
     if (incomingOrder) {
-      const notifiedIds = notifiedOrderIds.current ?? new Set<string>();
-      notifiedIds.add(incomingOrder.id);
-      notifiedOrderIds.current = notifiedIds;
-      try {
-        window.localStorage.setItem(TENANT_NOTIFIED_ORDERS_KEY, JSON.stringify([...notifiedIds].slice(-500)));
-      } catch {
-        // Keep the notification marked for this session if browser storage is unavailable.
-      }
+      notifiedOrderIds.current.add(incomingOrder.id);
       setNewOrderNotice(incomingOrder);
     }
     knownPendingOrders.current = new Set(pending.map((order) => order.id));
@@ -163,11 +155,7 @@ export function TenantNavigation() {
                   event.preventDefault();
                   window.dispatchEvent(new CustomEvent("tenant:open-order", { detail: newOrderNotice.id }));
                 } else {
-                  try {
-                    window.sessionStorage.setItem(TENANT_ORDER_TO_OPEN_KEY, newOrderNotice.id);
-                  } catch {
-                    // Navigation still opens the order list when session storage is unavailable.
-                  }
+                  setOrderToOpen(newOrderNotice.id);
                 }
               }}
               className="inline-flex min-h-11 items-center rounded-lg bg-royal-navy px-3 text-xs font-semibold text-white hover:bg-royal-navy-hover"

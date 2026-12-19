@@ -11,7 +11,7 @@ import {
   rejectTenantOrder,
   reloadTenantPreview,
   STORAGE_ERROR_COPY,
-  TENANT_ORDER_TO_OPEN_KEY,
+  takeOrderToOpen,
   useTenantPreview,
   type TenantOrder,
 } from "@/lib/tenant-preview";
@@ -78,14 +78,8 @@ export function TenantOrders() {
     }
 
     function openOrderFromRequest() {
-      let orderId: string | null = null;
-      try {
-        orderId = window.sessionStorage.getItem(TENANT_ORDER_TO_OPEN_KEY);
-      } catch {
-        return;
-      }
+      const orderId = takeOrderToOpen();
       if (!orderId || !data.orders.some((order) => order.id === orderId)) return;
-      window.sessionStorage.removeItem(TENANT_ORDER_TO_OPEN_KEY);
       selectOrder(orderId);
     }
 
@@ -160,7 +154,7 @@ export function TenantOrders() {
   function simulateIncomingOrder() {
     const products = data.products.filter((product) => product.active && product.stock > 0).slice(0, 2);
     if (products.length === 0) {
-      setFeedback({ tone: "error", title: "Belum ada menu tersedia", message: "Aktifkan produk dengan stok agar dapat membuat pesanan simulasi." });
+      setFeedback({ tone: "error", title: "Belum ada menu tersedia", message: "Aktifkan produk dengan stok agar dapat membuat pesanan." });
       return;
     }
     if (!data.slug) {
@@ -176,10 +170,10 @@ export function TenantOrders() {
     )
       .then(() => reloadTenantPreview())
       .then(() => {
-        setFeedback({ tone: "success", title: "Pesanan masuk", message: "Pesanan simulasi tercatat dan menunggu verifikasi." });
+        setFeedback({ tone: "success", title: "Pesanan masuk", message: "Pesanan tercatat dan menunggu verifikasi." });
       })
       .catch((error: unknown) => {
-        setFeedback({ tone: "error", title: "Pesanan simulasi gagal", message: error instanceof Error ? error.message : "Coba lagi." });
+        setFeedback({ tone: "error", title: "Pesanan gagal", message: error instanceof Error ? error.message : "Coba lagi." });
       });
   }
 

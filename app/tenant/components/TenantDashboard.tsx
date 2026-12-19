@@ -102,7 +102,7 @@ export function TenantDashboard() {
           </Link>
           <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 text-xs font-semibold text-terracotta">
             <span aria-hidden="true" className="h-2 w-2 rounded-full bg-terracotta" />
-            Data simulasi
+            Terhubung
           </span>
         </div>
       </header>
