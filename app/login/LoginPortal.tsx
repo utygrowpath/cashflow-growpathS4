@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { findDemoTenantAccount, PENDING_TENANT_LOGIN_KEY } from "@/lib/demo-tenant-accounts";
 
 type LoginRole = "tenant" | "admin";
 
@@ -41,28 +40,8 @@ export function LoginPortal() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const loginDialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    let timeoutId: number | undefined;
-
-    try {
-      const pendingUsername = window.sessionStorage.getItem(PENDING_TENANT_LOGIN_KEY);
-      if (!pendingUsername) return;
-      window.sessionStorage.removeItem(PENDING_TENANT_LOGIN_KEY);
-      timeoutId = window.setTimeout(() => {
-        setRole("tenant");
-        setUsername(pendingUsername);
-        setLoginOpen(!window.matchMedia("(min-width: 1024px)").matches);
-      }, 0);
-    } catch {
-      // Form login tetap tersedia jika sessionStorage tidak bisa diakses.
-    }
-
-    return () => {
-      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
-    };
-  }, []);
 
   useEffect(() => {
     const dialog = loginDialogRef.current;
@@ -87,20 +66,39 @@ export function LoginPortal() {
     setLoginError("");
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!role || !username.trim() || !password) return;
+    if (!role || !username.trim() || !password || submitting) return;
 
     setLoginError("");
-    if (role === "tenant") {
-      const account = findDemoTenantAccount(username);
-      if (account && account.password !== password) {
-        setLoginError("Password tidak sesuai dengan akun ini.");
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: username.trim(), password }),
+      });
+      const result = (await response.json().catch(() => null)) as
+        | { error?: string; role?: "admin" | "tenant" }
+        | null;
+
+      if (!response.ok) {
+        setLoginError(result?.error ?? "Username atau password tidak sesuai.");
         return;
       }
+      // Akun ini bukan area yang dipilih — jangan diam-diam melompat.
+      if (result?.role !== role) {
+        setLoginError(
+          `Akun ini adalah akun ${result?.role === "admin" ? "Admin" : "Tenant"}. Pilih area yang sesuai.`,
+        );
+        return;
+      }
+      router.push(DESTINATIONS[role]);
+    } catch {
+      setLoginError("Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.");
+    } finally {
+      setSubmitting(false);
     }
-
-    router.push(DESTINATIONS[role]);
   }
 
   const credentialsFields = (
@@ -114,8 +112,8 @@ export function LoginPortal() {
         <input id="login-password" name="password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy" />
       </div>
       {loginError && <p role="alert" className="text-sm font-medium text-terracotta">{loginError}</p>}
-      <button type="submit" className="flex min-h-12 w-full items-center justify-center rounded-xl bg-royal-navy px-4 py-3 text-sm font-semibold text-white hover:bg-royal-navy-hover active:bg-royal-navy-hover">
-        Masuk sebagai {role === "tenant" ? "Tenant" : "Admin"}
+      <button type="submit" disabled={submitting} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-royal-navy px-4 py-3 text-sm font-semibold text-white hover:bg-royal-navy-hover active:bg-royal-navy-hover disabled:opacity-60">
+        {submitting ? "Memeriksa…" : `Masuk sebagai ${role === "tenant" ? "Tenant" : "Admin"}`}
       </button>
     </>
   );

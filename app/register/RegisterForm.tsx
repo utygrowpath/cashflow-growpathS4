@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { PENDING_TENANT_LOGIN_KEY, saveDemoTenantAccount } from "@/lib/demo-tenant-accounts";
 
 const BUSINESS_CATEGORIES = [
   { value: "kuliner", label: "Kuliner" },
@@ -51,6 +50,7 @@ export function RegisterForm() {
   const [activeCategoryIndex, setActiveCategoryIndex] = useState(0);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const categoryButtonRef = useRef<HTMLButtonElement>(null);
   const categoryListRef = useRef<HTMLDivElement>(null);
   const categoryWrapperRef = useRef<HTMLDivElement>(null);
@@ -100,7 +100,7 @@ export function RegisterForm() {
     }
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setMessage("");
@@ -128,38 +128,33 @@ export function RegisterForm() {
       return;
     }
 
-    const result = saveDemoTenantAccount({
-      tenantType,
-      ...(tenantType === "kwu" ? { npm: npm.trim(), prodi: prodi.trim() } : {}),
-      name: String(formData.get("name") ?? "").trim(),
-      businessName: String(formData.get("businessName") ?? "").trim(),
-      phone: String(formData.get("phone") ?? "").trim(),
-      category: BUSINESS_CATEGORIES.find((option) => option.value === category)?.label ?? category,
-      email: String(formData.get("email") ?? "").trim(),
-      username: String(formData.get("username") ?? "").trim(),
-      password,
-      createdAt: new Date().toISOString(),
-    });
-
-    if (result === "duplicate-username") {
-      setError("Username sudah digunakan. Silakan pilih username lain.");
-      return;
-    }
-    if (result === "duplicate-email") {
-      setError("Email sudah terdaftar. Gunakan email lain atau masuk ke akun Anda.");
-      return;
-    }
-    if (result === "storage-error") {
-      setError("Akun belum berhasil disimpan di browser. Periksa ruang penyimpanan lalu coba lagi.");
-      return;
-    }
-
+    setSubmitting(true);
     try {
-      window.sessionStorage.setItem(PENDING_TENANT_LOGIN_KEY, String(formData.get("username") ?? "").trim());
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: String(formData.get("name") ?? "").trim(),
+          businessName: String(formData.get("businessName") ?? "").trim(),
+          phone: String(formData.get("phone") ?? "").trim(),
+          category,
+          email: String(formData.get("email") ?? "").trim(),
+          username: String(formData.get("username") ?? "").trim(),
+          password,
+          confirmation,
+        }),
+      });
+      const result = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setError(result?.error ?? "Pendaftaran gagal. Coba lagi.");
+        return;
+      }
+      router.push("/tenant");
     } catch {
-      // Login tetap dapat dilanjutkan tanpa mengisi username secara otomatis.
+      setError("Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.");
+    } finally {
+      setSubmitting(false);
     }
-    router.push("/login");
   }
 
   return (
@@ -392,7 +387,7 @@ export function RegisterForm() {
             {error && <p role="alert" className="text-sm font-medium text-terracotta">{error}</p>}
             {message && <p role="status" className="text-sm font-medium text-royal-navy">{message}</p>}
 
-            <button type="submit" className="flex min-h-12 w-full items-center justify-center rounded-xl bg-royal-navy px-4 py-3 text-sm font-semibold text-white hover:bg-royal-navy-hover active:bg-royal-navy-hover">Daftar</button>
+            <button type="submit" disabled={submitting} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-royal-navy px-4 py-3 text-sm font-semibold text-white hover:bg-royal-navy-hover active:bg-royal-navy-hover disabled:opacity-60">{submitting ? "Mendaftar…" : "Daftar"}</button>
             <p className="text-center text-sm text-descriptive">Sudah punya akun? <Link href="/login" className="font-semibold text-terracotta underline decoration-terracotta/50 underline-offset-4 hover:text-terracotta-hover">Masuk</Link></p>
           </form>
         </section>

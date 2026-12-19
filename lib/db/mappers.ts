@@ -1,0 +1,141 @@
+import type { Transaction } from "@/lib/cashflow";
+import type { AdminSettings, Tenant } from "@/app/(admin)/lib/admin-store";
+import type {
+  TenantOrder,
+  TenantOrderItem,
+  TenantProduct,
+  TenantTransaction,
+} from "@/lib/tenant-preview";
+import {
+  orderItems,
+  orders,
+  products,
+  settings,
+  tenantTransactions,
+  tenants,
+} from "./schema";
+
+type TenantRow = typeof tenants.$inferSelect;
+type SettingsRow = typeof settings.$inferSelect;
+type ProductRow = typeof products.$inferSelect;
+type OrderRow = typeof orders.$inferSelect;
+type OrderItemRow = typeof orderItems.$inferSelect;
+type TenantTxRow = typeof tenantTransactions.$inferSelect;
+
+/**
+ * Baris DB → bentuk yang dikonsumsi halaman admin. Sumbernya transaksi tenant,
+ * jadi kolom yang memang tidak ada di data tenant (Kategori, Petugas) diisi "-"
+ * sesuai kesepakatan: halaman admin hanya memantau, tampilan tidak diubah.
+ * `id` tetap uuid untuk kunci baris & aksi batalkan; yang ditampilkan di
+ * kolom Kode adalah `tenantName`.
+ */
+export function toTransaction(
+  row: TenantTxRow,
+  tenantName: string,
+  tenantOwner = "-",
+): Transaction {
+  return {
+    id: row.id,
+    tenantName,
+    tenantOwner,
+    occurredAt: row.createdAt.toISOString(),
+    description: row.description,
+    category: "-",
+    type: row.type,
+    amount: row.amount,
+    status: row.status,
+    officer: "-",
+    note: row.note ?? undefined,
+    cancelledAt: row.cancelledAt?.toISOString(),
+    cancelReason: row.cancelReason ?? undefined,
+  };
+}
+
+export function toTenant(row: TenantRow): Tenant {
+  return {
+    id: row.code,
+    slug: row.slug,
+    // Pendaftaran lewat /register belum mengisi booth & cluster; admin mengisinya
+    // lewat data booth. Tampilkan kosong, jangan "-".
+    boothCode: row.boothCode ?? "",
+    name: row.name,
+    email: row.email ?? undefined,
+    cluster: row.cluster ?? "",
+    picName: row.ownerName,
+    contact: row.phone ?? "-",
+    feeAmount: row.feeAmount,
+    paid: row.paid,
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export function toSettings(row: SettingsRow): AdminSettings {
+  return {
+    eventName: row.eventName,
+    eventDateLabel: row.eventDateLabel,
+    timezoneLabel: row.timezoneLabel,
+    previewHideData: row.previewHideData,
+  };
+}
+
+export function toTenantProduct(row: ProductRow): TenantProduct {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    price: row.price,
+    stock: row.stock,
+    category: row.category,
+    active: row.active,
+  };
+}
+
+export function toTenantOrder(row: OrderRow, items: TenantOrderItem[]): TenantOrder {
+  return {
+    id: row.id,
+    orderNumber: row.orderNumber,
+    items,
+    total: row.total,
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+    validatedAt: row.validatedAt?.toISOString(),
+    rejectionReason: row.rejectionReason ?? undefined,
+  };
+}
+
+export function toTenantOrderItem(row: OrderItemRow): TenantOrderItem {
+  return {
+    productId: row.productId ?? undefined,
+    name: row.name,
+    quantity: row.quantity,
+    unitPrice: row.unitPrice,
+  };
+}
+
+/**
+ * `receiptUrl` diisi hanya saat membaca (presigned, kedaluwarsa ±1 jam) —
+ * yang disimpan di DB tetap kuncinya.
+ */
+export function toTenantTransaction(
+  row: TenantTxRow,
+  items?: TenantOrderItem[],
+  receiptUrl?: string,
+): TenantTransaction {
+  return {
+    id: row.id,
+    orderId: row.orderId ?? undefined,
+    description: row.description,
+    type: row.type,
+    amount: row.amount,
+    source: row.source,
+    status: row.status,
+    items,
+    note: row.note ?? undefined,
+    receiptName: row.receiptName ?? undefined,
+    receiptMime: row.receiptMime ?? undefined,
+    receiptUrl,
+    createdAt: row.createdAt.toISOString(),
+    cancelledAt: row.cancelledAt?.toISOString(),
+  };
+}

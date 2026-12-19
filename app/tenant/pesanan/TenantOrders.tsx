@@ -6,10 +6,12 @@ import type { FormEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
 import {
-  createTenantRecordId,
-  resolveTenantOrder,
-  saveTenantPreview,
-  TENANT_ORDER_TO_OPEN_KEY,
+  acceptTenantOrder,
+  placePublicOrder,
+  rejectTenantOrder,
+  reloadTenantPreview,
+  STORAGE_ERROR_COPY,
+  takeOrderToOpen,
   useTenantPreview,
   type TenantOrder,
 } from "@/lib/tenant-preview";
@@ -76,14 +78,8 @@ export function TenantOrders() {
     }
 
     function openOrderFromRequest() {
-      let orderId: string | null = null;
-      try {
-        orderId = window.sessionStorage.getItem(TENANT_ORDER_TO_OPEN_KEY);
-      } catch {
-        return;
-      }
+      const orderId = takeOrderToOpen();
       if (!orderId || !data.orders.some((order) => order.id === orderId)) return;
-      window.sessionStorage.removeItem(TENANT_ORDER_TO_OPEN_KEY);
       selectOrder(orderId);
     }
 
@@ -117,16 +113,28 @@ export function TenantOrders() {
     filter === "semua" || order.status === filter
   )), [data.orders, filter]);
 
-  function persistOutcome(order: TenantOrder, outcome: { status: "berhasil" } | { status: "ditolak"; rejectionReason: string }) {
-    const updated = resolveTenantOrder(data, order.id, outcome);
-    if (!updated) {
-      setFeedback({ tone: "warning", title: "Pesanan sudah diproses", message: "Muat ulang data pesanan untuk melihat status terbarunya." });
+  async function runOutcome(
+    order: TenantOrder,
+    outcome: { status: "berhasil" } | { status: "ditolak"; rejectionReason: string },
+  ) {
+    try {
+      if (outcome.status === "berhasil") await acceptTenantOrder(order.id);
+      else await rejectTenantOrder(order.id, outcome.rejectionReason);
+    } catch (saveError) {
+      setFeedback({
+        tone: "error",
+        title: "Perubahan belum tersimpan",
+        message: saveError instanceof Error ? saveError.message : "Coba lagi.",
+      });
       return;
     }
-    const saved = saveTenantPreview(updated);
-    setFeedback(saved
-      ? { tone: "success", title: outcome.status === "berhasil" ? "Pesanan diterima" : "Pesanan ditolak", message: outcome.status === "berhasil" ? "Pesanan diterima dan pemasukan sudah dicatat ke cashflow." : "Pesanan ditolak dan alasannya tersimpan." }
-      : { tone: "error", title: "Perubahan belum tersimpan", message: "Status hanya tampil sementara karena browser tidak dapat menyimpan data." });
+    setFeedback({
+      tone: "success",
+      title: outcome.status === "berhasil" ? "Pesanan diterima" : "Pesanan ditolak",
+      message: outcome.status === "berhasil"
+        ? "Pesanan diterima dan pemasukan sudah dicatat ke cashflow."
+        : "Pesanan ditolak dan alasannya tersimpan.",
+    });
   }
 
   function confirmSuccess(order: TenantOrder) {
@@ -138,7 +146,7 @@ export function TenantOrders() {
       onConfirm: () => {
         setFeedback(null);
         setSelectedOrder(null);
-        persistOutcome(order, { status: "berhasil" });
+        void runOutcome(order, { status: "berhasil" });
       },
     });
   }
@@ -146,32 +154,27 @@ export function TenantOrders() {
   function simulateIncomingOrder() {
     const products = data.products.filter((product) => product.active && product.stock > 0).slice(0, 2);
     if (products.length === 0) {
-      setFeedback({ tone: "error", title: "Belum ada menu tersedia", message: "Aktifkan produk dengan stok agar dapat membuat pesanan simulasi." });
+      setFeedback({ tone: "error", title: "Belum ada menu tersedia", message: "Aktifkan produk dengan stok agar dapat membuat pesanan." });
+      return;
+    }
+    if (!data.slug) {
+      setFeedback({ tone: "error", title: "Slug tenant tidak tersedia", message: "Muat ulang halaman lalu coba lagi." });
       return;
     }
 
-    const nextNumber = data.orders.reduce((largest, order) => {
-      const suffix = Number(order.orderNumber.match(/(\d+)$/)?.[1] ?? 0);
-      return Math.max(largest, suffix);
-    }, 0) + 1;
-    const items = products.map((product) => ({
-      productId: product.id,
-      name: product.name,
-      quantity: 1,
-      unitPrice: product.price,
-    }));
-    const order: TenantOrder = {
-      id: createTenantRecordId("order"),
-      orderNumber: `GP-${String(nextNumber).padStart(3, "0")}`,
-      items,
-      total: items.reduce((total, item) => total + item.quantity * item.unitPrice, 0),
-      status: "menunggu",
-      createdAt: new Date().toISOString(),
-    };
-    const saved = saveTenantPreview({ ...data, orders: [order, ...data.orders] });
-    if (!saved) {
-      setFeedback({ tone: "error", title: "Pesanan simulasi belum tersimpan", message: "Browser hanya dapat menampilkan pesanan ini sementara." });
-    }
+    // Lewat endpoint publik yang sama dengan pembeli, supaya stok benar-benar
+    // terpotong dan nomor pesanan terbit dari penghitung server.
+    void placePublicOrder(
+      data.slug,
+      products.map((product) => ({ productId: product.id, quantity: 1 })),
+    )
+      .then(() => reloadTenantPreview())
+      .then(() => {
+        setFeedback({ tone: "success", title: "Pesanan masuk", message: "Pesanan tercatat dan menunggu verifikasi." });
+      })
+      .catch((error: unknown) => {
+        setFeedback({ tone: "error", title: "Pesanan gagal", message: error instanceof Error ? error.message : "Coba lagi." });
+      });
   }
 
   function openRejectForm(order: TenantOrder) {
@@ -181,7 +184,7 @@ export function TenantOrders() {
     setRejectingOrder(order);
   }
 
-  function rejectOrder(event: FormEvent<HTMLFormElement>) {
+  async function rejectOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const reason = rejectionReason.trim();
     if (reason.length < 3) {
@@ -190,7 +193,7 @@ export function TenantOrders() {
     }
     if (!rejectingOrder) return;
     setSaving(true);
-    persistOutcome(rejectingOrder, { status: "ditolak", rejectionReason: reason });
+    await runOutcome(rejectingOrder, { status: "ditolak", rejectionReason: reason });
     setSaving(false);
     setRejectingOrder(null);
     setRejectionReason("");
@@ -214,7 +217,7 @@ export function TenantOrders() {
       </header>
 
       <main id="orders-main" className="mx-auto w-full max-w-7xl space-y-5 px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-6 md:px-6 lg:px-8 lg:pb-28">
-        {storageError && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">Browser tidak dapat menyimpan perubahan. Perubahan hanya tampil sementara.</p>}
+        {storageError && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">{STORAGE_ERROR_COPY}</p>}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 id="orders-title" className="text-2xl font-semibold tracking-tight text-royal-navy">Pesanan</h1>

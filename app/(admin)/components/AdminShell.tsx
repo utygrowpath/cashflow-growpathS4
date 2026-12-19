@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useAdminStore } from "@/app/(admin)/lib/admin-store";
 
 interface NavItem {
   href: string;

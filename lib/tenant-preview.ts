@@ -1,4 +1,8 @@
 import { useSyncExternalStore } from "react";
+import { PRODUCT_CATEGORIES } from "@/lib/tenant-product";
+
+export { PRODUCT_CATEGORIES };
+export type { ProductInput } from "@/lib/tenant-product";
 
 export type TenantTransactionType = "pemasukan" | "pengeluaran";
 
@@ -28,7 +32,6 @@ export interface TenantOrder {
   createdAt?: string;
   validatedAt?: string;
   rejectionReason?: string;
-  incomeTransactionId?: string;
 }
 
 export interface TenantTransaction {
@@ -42,274 +45,245 @@ export interface TenantTransaction {
   items?: TenantOrderItem[];
   note?: string;
   receiptName?: string;
-  receiptDataUrl?: string;
+  receiptMime?: string;
+  /** Presigned URL dari server — kedaluwarsa, jangan disimpan. */
+  receiptUrl?: string;
   createdAt?: string;
   cancelledAt?: string;
 }
 
 export interface TenantPreviewData {
+  slug: string;
   tenantName: string;
   sellerName: string;
   booth: string;
-  paymentMethod: string;
+  email: string;
+  phone: string;
+  businessCategory: string;
+  joinedAt: string;
   products: TenantProduct[];
-  transactions: TenantTransaction[];
   orders: TenantOrder[];
+  transactions: TenantTransaction[];
 }
 
-export interface TenantPreviewSnapshot {
+export interface TenantSnapshot {
   data: TenantPreviewData;
   isLoaded: boolean;
   storageError: boolean;
 }
 
-export const TENANT_PREVIEW_STORAGE_KEY = "uty_growpath_tenant_preview_v2";
-export const TENANT_ORDER_TO_OPEN_KEY = "uty_growpath_order_to_open";
-export const TENANT_NOTIFIED_ORDERS_KEY = "uty_growpath_notified_orders_v1";
+/**
+ * Pemicu membuka detail pesanan dari notifikasi "Pesanan baru masuk".
+ * Cukup di memori proses: navigasi notifikasi → halaman pesanan terjadi dalam
+ * satu sesi aplikasi, jadi tidak perlu localStorage/sessionStorage.
+ */
+let orderToOpen: string | null = null;
 
-export const PRODUCT_CATEGORIES = [
-  "Makanan & Minuman",
-  "Camilan",
-  "Kerajinan",
-  "Pakaian & Aksesori",
-  "Lainnya",
-] as const;
-
-const SAMPLE_ORDER_ITEMS: Record<string, TenantOrderItem[]> = {
-  "transaction-1": [
-    { productId: "product-1", name: "Nasi Padi", quantity: 1, unitPrice: 18000 },
-    { productId: "product-2", name: "Es Teh Padi", quantity: 4, unitPrice: 7000 },
-  ],
-  "transaction-3": [
-    { productId: "product-1", name: "Nasi Padi", quantity: 2, unitPrice: 18000 },
-    { productId: "product-3", name: "Pisang Goreng", quantity: 3, unitPrice: 12000 },
-  ],
-};
-
-export const INITIAL_TENANT_PREVIEW: TenantPreviewData = {
-  tenantName: "Kedai Padi",
-  sellerName: "Ayu Pratama",
-  booth: "B-07",
-  paymentMethod: "QRIS",
-  products: [
-    { id: "product-1", name: "Nasi Padi", description: "Nasi putih dengan lauk pilihan.", price: 18000, stock: 20, category: "Makanan & Minuman", active: true },
-    { id: "product-2", name: "Es Teh Padi", description: "Teh manis dingin.", price: 7000, stock: 30, category: "Makanan & Minuman", active: true },
-    { id: "product-3", name: "Pisang Goreng", description: "Pisang goreng hangat.", price: 12000, stock: 0, category: "Camilan", active: false },
-  ],
-  transactions: [
-    { id: "transaction-1", description: "Pesanan #GP-014", type: "pemasukan", amount: 46000, source: "pesanan", status: "tercatat", items: SAMPLE_ORDER_ITEMS["transaction-1"] },
-    { id: "transaction-2", description: "Belanja bahan baku", type: "pengeluaran", amount: 125000, source: "pengeluaran", status: "tercatat" },
-    { id: "transaction-3", description: "Pesanan #GP-013", type: "pemasukan", amount: 72000, source: "pesanan", status: "tercatat", items: SAMPLE_ORDER_ITEMS["transaction-3"] },
-  ],
-  orders: [
-    {
-      id: "order-014",
-      orderNumber: "GP-014",
-      items: SAMPLE_ORDER_ITEMS["transaction-1"],
-      total: 46000,
-      status: "berhasil",
-      createdAt: "2026-12-11T15:13:00+07:00",
-      validatedAt: "2026-12-11T15:18:00+07:00",
-      incomeTransactionId: "transaction-1",
-    },
-    {
-      id: "order-013",
-      orderNumber: "GP-013",
-      items: SAMPLE_ORDER_ITEMS["transaction-3"],
-      total: 72000,
-      status: "berhasil",
-      createdAt: "2026-12-11T14:42:00+07:00",
-      validatedAt: "2026-12-11T14:47:00+07:00",
-      incomeTransactionId: "transaction-3",
-    },
-    {
-      id: "order-015",
-      orderNumber: "GP-015",
-      items: [
-        { productId: "product-1", name: "Nasi Padi", quantity: 1, unitPrice: 18000 },
-        { productId: "product-2", name: "Es Teh Padi", quantity: 1, unitPrice: 7000 },
-      ],
-      total: 25000,
-      status: "menunggu",
-      createdAt: "2026-12-12T10:15:00+07:00",
-    },
-  ],
-};
-
-const SERVER_SNAPSHOT: TenantPreviewSnapshot = {
-  data: INITIAL_TENANT_PREVIEW,
-  isLoaded: false,
-  storageError: false,
-};
-
-let previewSnapshot: TenantPreviewSnapshot | null = null;
-const previewListeners = new Set<() => void>();
-
-function readStoredPreview(): TenantPreviewData {
-  const raw = window.localStorage.getItem(TENANT_PREVIEW_STORAGE_KEY);
-  if (!raw) return INITIAL_TENANT_PREVIEW;
-
-  const parsed = JSON.parse(raw) as Partial<TenantPreviewData>;
-  const products = Array.isArray(parsed.products)
-    ? parsed.products.map((product) => ({
-        ...product,
-        description: typeof product.description === "string" ? product.description : "",
-        stock: Number.isSafeInteger(product.stock) && product.stock >= 0 ? product.stock : 0,
-        category: PRODUCT_CATEGORIES.includes(product.category as (typeof PRODUCT_CATEGORIES)[number])
-          ? product.category
-          : "Lainnya",
-      }))
-    : INITIAL_TENANT_PREVIEW.products;
-
-  const transactions = Array.isArray(parsed.transactions)
-    ? parsed.transactions.map((transaction) => ({
-        ...transaction,
-        source: transaction.source ?? (transaction.type === "pemasukan" ? "pesanan" : "pengeluaran"),
-        status: transaction.status ?? "tercatat",
-        items: transaction.items ?? SAMPLE_ORDER_ITEMS[transaction.id],
-    }))
-    : INITIAL_TENANT_PREVIEW.transactions;
-  const orders = Array.isArray(parsed.orders)
-    ? parsed.orders
-    : [
-        ...transactions
-          .filter((transaction) => transaction.type === "pemasukan" && transaction.source === "pesanan")
-          .map((transaction, index) => {
-            const orderNumber = transaction.description.match(/#([\w-]+)/)?.[1] ?? `GP-${String(index + 1).padStart(3, "0")}`;
-            const isRecorded = transaction.status === "tercatat";
-            return {
-              id: `order-${transaction.id}`,
-              orderNumber,
-              items: transaction.items ?? [],
-              total: transaction.amount,
-              status: isRecorded ? "berhasil" as const : "ditolak" as const,
-              createdAt: transaction.createdAt,
-              validatedAt: transaction.createdAt,
-              rejectionReason: isRecorded ? undefined : "Pesanan dibatalkan.",
-              incomeTransactionId: isRecorded ? transaction.id : undefined,
-            };
-          }),
-        {
-          ...INITIAL_TENANT_PREVIEW.orders.find((order) => order.status === "menunggu")!,
-          items: (products.filter((product) => product.active && product.stock > 0).slice(0, 2).map((product) => ({
-            productId: product.id,
-            name: product.name,
-            quantity: 1,
-            unitPrice: product.price,
-          }))),
-        },
-      ].filter((order) => order.items.length > 0);
-
-  return {
-    tenantName: typeof parsed.tenantName === "string" ? parsed.tenantName : INITIAL_TENANT_PREVIEW.tenantName,
-    sellerName: typeof parsed.sellerName === "string" ? parsed.sellerName : INITIAL_TENANT_PREVIEW.sellerName,
-    booth: typeof parsed.booth === "string" ? parsed.booth : INITIAL_TENANT_PREVIEW.booth,
-    paymentMethod: typeof parsed.paymentMethod === "string" ? parsed.paymentMethod : INITIAL_TENANT_PREVIEW.paymentMethod,
-    products,
-    transactions,
-    orders,
-  };
+export function setOrderToOpen(orderId: string): void {
+  orderToOpen = orderId;
 }
 
-function getSnapshot(): TenantPreviewSnapshot {
-  if (previewSnapshot) return previewSnapshot;
+/** Ambil sekali lalu kosongkan — dipanggil halaman pesanan saat mount. */
+export function takeOrderToOpen(): string | null {
+  const orderId = orderToOpen;
+  orderToOpen = null;
+  return orderId;
+}
 
-  try {
-    previewSnapshot = { data: readStoredPreview(), isLoaded: true, storageError: false };
-  } catch {
-    previewSnapshot = { data: INITIAL_TENANT_PREVIEW, isLoaded: true, storageError: true };
-  }
+const EMPTY: TenantPreviewData = {
+  slug: "",
+  tenantName: "",
+  sellerName: "",
+  booth: "",
+  email: "",
+  phone: "",
+  businessCategory: "",
+  joinedAt: "",
+  products: [],
+  orders: [],
+  transactions: [],
+};
 
-  return previewSnapshot;
+const INITIAL: TenantSnapshot = { data: EMPTY, isLoaded: false, storageError: false };
+const SERVER_SNAPSHOT: TenantSnapshot = INITIAL;
+
+let snapshot: TenantSnapshot = INITIAL;
+const listeners = new Set<() => void>();
+let reloadInFlight: Promise<void> | null = null;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+function emit() {
+  for (const listener of listeners) listener();
+}
+
+function setNext(next: TenantSnapshot) {
+  snapshot = next;
+  emit();
+}
+
+/**
+ * Muat ulang seluruh data tenant dari server. Panggilan berulang digabung jadi
+ * satu request supaya banyak mutasi berurutan tidak membanjiri server.
+ */
+export function reloadTenantPreview(): Promise<void> {
+  if (reloadInFlight) return reloadInFlight;
+
+  reloadInFlight = (async () => {
+    try {
+      const response = await fetch("/api/tenant/bootstrap", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (response.status === 401) {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- sengaja hard reload buang cache sesi
+        window.location.assign("/login");
+        return;
+      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = (await response.json()) as TenantPreviewData;
+      setNext({ data, isLoaded: true, storageError: false });
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+    } catch {
+      setNext({ data: snapshot.data, isLoaded: true, storageError: true });
+      // Coba lagi otomatis supaya koneksi yang putus sesaat tidak membuat
+      // halaman kosong selamanya.
+      if (!retryTimer) retryTimer = setTimeout(() => { retryTimer = null; void reloadTenantPreview(); }, 3000);
+    } finally {
+      reloadInFlight = null;
+    }
+  })();
+
+  return reloadInFlight;
 }
 
 function subscribe(listener: () => void) {
-  previewListeners.add(listener);
-  function handleStorage(event: StorageEvent) {
-    if (event.key === TENANT_PREVIEW_STORAGE_KEY || event.key === null) {
-      previewSnapshot = null;
-      for (const subscriber of previewListeners) subscriber();
-    }
-  }
-  window.addEventListener("storage", handleStorage);
+  listeners.add(listener);
+  if (listeners.size === 1) void reloadTenantPreview();
   return () => {
-    previewListeners.delete(listener);
-    window.removeEventListener("storage", handleStorage);
+    listeners.delete(listener);
   };
 }
 
-function getServerSnapshot() {
-  return SERVER_SNAPSHOT;
-}
+const getSnapshot = () => snapshot;
+const getServerSnapshot = () => SERVER_SNAPSHOT;
 
-export function useTenantPreview() {
+export function useTenantPreview(): TenantSnapshot {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
-export function saveTenantPreview(data: TenantPreviewData) {
-  let storageError = false;
+/**
+ * Kirim perubahan ke server; pesan galat dari API dilempar ulang sebagai
+ * `Error` supaya form bisa menampilkannya. Berhasil → snapshot dimuat ulang.
+ */
+async function mutate(url: string, init: RequestInit): Promise<void> {
+  let response: Response;
   try {
-    window.localStorage.setItem(TENANT_PREVIEW_STORAGE_KEY, JSON.stringify(data));
+    response = await fetch(url, { credentials: "same-origin", ...init });
   } catch {
-    storageError = true;
+    throw new Error("Tidak dapat terhubung ke server. Periksa koneksi Anda.");
   }
-
-  previewSnapshot = { data, isLoaded: true, storageError };
-  for (const subscriber of previewListeners) subscriber();
-  return !storageError;
-}
-
-export function resolveTenantOrder(
-  data: TenantPreviewData,
-  orderId: string,
-  outcome: { status: "berhasil" } | { status: "ditolak"; rejectionReason: string },
-): TenantPreviewData | null {
-  const order = data.orders.find((item) => item.id === orderId);
-  if (!order || order.status !== "menunggu") return null;
-
-  const validatedAt = new Date().toISOString();
-  if (outcome.status === "ditolak") {
-    const rejectionReason = outcome.rejectionReason.trim();
-    if (!rejectionReason) return null;
-    return {
-      ...data,
-      orders: data.orders.map((item) => item.id === orderId
-        ? { ...item, status: "ditolak", rejectionReason, validatedAt }
-        : item),
-    };
+  if (!response.ok) {
+    let message = `Permintaan gagal (HTTP ${response.status}).`;
+    try {
+      const body = (await response.json()) as { error?: unknown };
+      if (typeof body.error === "string" && body.error) message = body.error;
+    } catch {
+      // respons bukan JSON — pakai pesan default
+    }
+    throw new Error(message);
   }
-
-  const existingIncome = data.transactions.find((transaction) => (
-    transaction.type === "pemasukan" && transaction.source === "pesanan" && (
-      transaction.orderId === order.id ||
-      transaction.id === order.incomeTransactionId ||
-      transaction.description === `Pesanan #${order.orderNumber}`
-    )
-  ));
-  const incomeTransactionId = existingIncome?.id ?? createTenantRecordId("transaction");
-  const transactions = existingIncome
-    ? data.transactions
-    : [{
-        id: incomeTransactionId,
-        orderId: order.id,
-        description: `Pesanan #${order.orderNumber}`,
-        type: "pemasukan" as const,
-        amount: order.total,
-        source: "pesanan" as const,
-        status: "tercatat" as const,
-        items: order.items,
-        createdAt: validatedAt,
-      }, ...data.transactions];
-
-  return {
-    ...data,
-    transactions,
-    orders: data.orders.map((item) => item.id === orderId
-      ? { ...item, status: "berhasil", validatedAt, incomeTransactionId }
-      : item),
-  };
+  await reloadTenantPreview();
 }
 
-export function createTenantRecordId(prefix: string) {
-  return `${prefix}-${globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)}`;
+const jsonInit = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+/* ------------------------------- Mutasi ------------------------------- */
+
+export function addTenantProduct(input: {
+  name: string;
+  description: string;
+  price: number;
+  stock: number;
+  category: string;
+  active: boolean;
+}): Promise<void> {
+  return mutate("/api/tenant/products", jsonInit("POST", input));
 }
+
+export function updateTenantProduct(
+  id: string,
+  input: {
+    name: string;
+    description: string;
+    price: number;
+    stock: number;
+    category: string;
+    active: boolean;
+  },
+): Promise<void> {
+  return mutate(`/api/tenant/products/${encodeURIComponent(id)}`, jsonInit("PATCH", input));
+}
+
+export function deleteTenantProduct(id: string): Promise<void> {
+  return mutate(`/api/tenant/products/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function acceptTenantOrder(id: string): Promise<void> {
+  return mutate(`/api/tenant/orders/${encodeURIComponent(id)}/accept`, { method: "POST" });
+}
+
+export function rejectTenantOrder(id: string, reason: string): Promise<void> {
+  return mutate(`/api/tenant/orders/${encodeURIComponent(id)}/reject`, jsonInit("POST", { rejectionReason: reason }));
+}
+
+/** `FormData` berisi kolom transaksi + berkas bukti opsional (multipart). */
+export function addTenantTransaction(form: FormData): Promise<void> {
+  return mutate("/api/tenant/transactions", { method: "POST", body: form });
+}
+
+export function updateTenantProfile(patch: { name?: string; phone?: string }): Promise<void> {
+  return mutate("/api/tenant/profile", jsonInit("PATCH", patch));
+}
+
+export function changeTenantPassword(input: {
+  currentPassword: string;
+  newPassword: string;
+  confirmation: string;
+}): Promise<void> {
+  return mutate("/api/tenant/password", jsonInit("POST", input));
+}
+
+/** Pesanan pembeli dari menu publik — sengaja tidak menyentuh snapshot tenant. */
+export async function placePublicOrder(
+  slug: string,
+  items: { productId: string; quantity: number }[],
+): Promise<{ orderNumber: string; total: number }> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/public/${encodeURIComponent(slug)}/orders`, jsonInit("POST", { items }));
+  } catch {
+    throw new Error("Tidak dapat terhubung ke server. Periksa koneksi Anda.");
+  }
+  if (!response.ok) {
+    let message = "Pesanan gagal dikirim. Coba lagi.";
+    try {
+      const body = (await response.json()) as { error?: unknown };
+      if (typeof body.error === "string" && body.error) message = body.error;
+    } catch {
+      // respons bukan JSON — pakai pesan default
+    }
+    throw new Error(message);
+  }
+  return (await response.json()) as { orderNumber: string; total: number };
+}
+
+/** Pesan singkat untuk banner gagal-muat di semua halaman tenant. */
+export const STORAGE_ERROR_COPY =
+  "Gagal memuat data dari server. Perubahan tidak dapat disimpan — coba muat ulang halaman.";

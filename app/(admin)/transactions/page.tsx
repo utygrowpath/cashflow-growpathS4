@@ -52,7 +52,7 @@ export default function TransactionsPage() {
   const [selectedTransactionId, setSelectedTransactionId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
 
-  const hideData = settings.previewHideData && !settings.supabaseConnected;
+  const hideData = settings.previewHideData;
   const visibleTransactions = useMemo(
     () => (hideData ? [] : transactions),
     [hideData, transactions]
@@ -90,7 +90,7 @@ export default function TransactionsPage() {
         if (startDate && txDate < startDate) return false;
         if (endDate && txDate > endDate) return false;
         if (tQuery) {
-          const tenantHay = `${tx.officer} ${tx.description}`.toLowerCase();
+          const tenantHay = `${tx.tenantName} ${tx.officer} ${tx.description}`.toLowerCase();
           if (!tenantHay.includes(tQuery)) return false;
         }
         if (nQuery) {
@@ -116,17 +116,14 @@ export default function TransactionsPage() {
   );
 
   async function handleCancelTransaction(id: string, reason: string) {
-    await new Promise((resolve) => setTimeout(resolve, 140));
-    const { target, savedToStorage } = cancelAdminTransaction(id, reason);
+    const target = await cancelAdminTransaction(id, reason);
     if (!target) return;
 
     setSelectedTransactionId(null);
     setFeedback({
-      tone: savedToStorage ? "info" : "warning",
-      title: `Transaksi ${target.id} dibatalkan`,
-      detail: savedToStorage
-        ? "Status transaksi diperbarui menjadi dibatalkan."
-        : "Perubahan tampil di layar, tetapi gagal disimpan ke penyimpanan lokal.",
+      tone: "warning",
+      title: `Transaksi ${target.tenantName} telah dibatalkan`,
+      detail: `Nominal ${formatIDR(target.amount)} dikeluarkan dari Saldo Saat Ini. Status transaksi menjadi Dibatalkan.`,
     });
   }
 
@@ -485,14 +482,10 @@ export default function TransactionsPage() {
               </tr>
             ) : (
               filteredTransactions.map((tx) => {
-                const matchedTenant = tenants.find(
-                  (t) =>
-                    t.picName.toLowerCase() === (tx.officer ?? "").toLowerCase() ||
-                    t.name.toLowerCase() === (tx.officer ?? "").toLowerCase() ||
-                    tx.description.toLowerCase().includes(t.name.toLowerCase())
-                );
-                const tenantBusiness = matchedTenant?.name || tx.officer || "Tenant";
-                const tenantOwner = matchedTenant?.picName || tx.officer || "-";
+                // Nama tenant & pemilik datang langsung dari API — tidak ada
+                // tebakan dari keterangan transaksi.
+                const tenantBusiness = tx.tenantName || "-";
+                const tenantOwner = tx.tenantOwner || "-";
                 const noteText =
                   tx.type === "pemasukan"
                     ? tx.description || tx.note || "Pesanan masuk"

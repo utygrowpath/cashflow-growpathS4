@@ -36,7 +36,7 @@ function createScannableQrMatrix(payload: string): QrMatrix {
 
 export default function QrGeneratorPage() {
   const { isLoaded, tenants, settings } = useAdminStore();
-  const hideData = settings.previewHideData && !settings.supabaseConnected;
+  const hideData = settings.previewHideData;
   const visibleTenants = useMemo(
     () => (hideData ? [] : tenants),
     [hideData, tenants]

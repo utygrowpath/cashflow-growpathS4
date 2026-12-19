@@ -1,0 +1,123 @@
+import { asc, desc, eq, sql } from "drizzle-orm";
+import type { ProductSaleRecord, VisitorLog } from "@/app/(admin)/lib/admin-store";
+import { requireRole } from "@/lib/auth/guard";
+import { db } from "@/lib/db/client";
+import { toSettings, toTenant, toTransaction } from "@/lib/db/mappers";
+import { settings, tenantTransactions, tenants } from "@/lib/db/schema";
+
+interface PesertaRow {
+  id: number;
+  name: string;
+  gender?: string;
+  status: string;
+  createdAt: string;
+}
+
+interface ProductSaleRow {
+  id: string;
+  name: string;
+  tenant_id: string;
+  tenant_name: string;
+  booth_code: string | null;
+  category: string;
+  unit_price: string | number;
+  quantity_sold: number;
+  order_count: number;
+}
+
+/**
+ * Rekap penjualan per produk dari pesanan yang sudah diterima — sumber angka
+ * "Produk Terlaris" & "Tenant Teratas" di dashboard. Tidak ada data biaya di
+ * DB, jadi `costAmount` 0 (net revenue = gross).
+ */
+async function fetchProductSales(): Promise<ProductSaleRecord[]> {
+  const rows = (await db.execute(sql`
+    SELECT p.id, p.name, p.tenant_id, t.name AS tenant_name, t.booth_code, p.category,
+           p.price AS unit_price,
+           CAST(SUM(oi.quantity) AS integer) AS quantity_sold,
+           CAST(COUNT(DISTINCT o.id) AS integer) AS order_count
+    FROM order_items oi
+    JOIN orders o ON o.id = oi.order_id AND o.status = 'berhasil'
+    JOIN products p ON p.id = oi.product_id
+    JOIN tenants t ON t.id = p.tenant_id
+    GROUP BY p.id, t.id
+  `)) as unknown as ProductSaleRow[];
+
+  return rows.map((row) => ({
+    id: row.id,
+    productName: row.name,
+    tenantId: row.tenant_id,
+    tenantName: row.tenant_name,
+    boothCode: row.booth_code ?? "",
+    category: row.category,
+    unitPrice: Number(row.unit_price),
+    quantitySold: Number(row.quantity_sold),
+    orderCount: Number(row.order_count),
+    costAmount: 0,
+  }));
+}
+
+/**
+ * Daftar peserta dibaca langsung dari aplikasi pendaftaran (bukan DB lokal).
+ * Instansi ← status (mahasiswa/umum); Sesi tidak ada padanannya → "-";
+ * semua baris dianggap check-in lewat aplikasi, jadi Metode = "QR Check-in".
+ * Aplikasi lain mati → daftar kosong, bukan 500.
+ */
+async function fetchVisitors(): Promise<VisitorLog[]> {
+  const base = process.env.UTYGROWPATH_APP_URL?.replace(/\/$/, "");
+  if (!base) return [];
+  try {
+    const res = await fetch(`${base}/api/peserta?limit=500`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return [];
+    const body = (await res.json()) as { ok?: boolean; data?: PesertaRow[] };
+    if (!body.ok || !Array.isArray(body.data)) return [];
+    return body.data.map((p) => ({
+      id: String(p.id),
+      name: p.name,
+      gender: p.gender || "-",
+      affiliation: p.status || "-",
+      session: "-",
+      checkedInAt: p.createdAt,
+      method: "QR Check-in",
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Satu pintu untuk memuat seluruh data admin. Halaman mana pun hanya butuh
+ * snapshot ini sekali, jadi tidak perlu empat round-trip terpisah.
+ *
+ * `transactions` kini = seluruh transaksi tenant (pemasukan & pengeluaran),
+ * dipakai halaman /transactions untuk monitoring.
+ */
+export async function GET() {
+  const auth = await requireRole("admin");
+  if (!auth.ok) return auth.response;
+
+  const [transactionRows, tenantRows, settingRows, visitors, productSales] = await Promise.all([
+    db
+      .select({ tx: tenantTransactions, tenantName: tenants.name, tenantOwner: tenants.ownerName })
+      .from(tenantTransactions)
+      .leftJoin(tenants, eq(tenants.id, tenantTransactions.tenantId))
+      .orderBy(desc(tenantTransactions.createdAt), desc(tenantTransactions.id)),
+    db.select().from(tenants).orderBy(asc(tenants.code)),
+    db.select().from(settings).limit(1),
+    fetchVisitors(),
+    fetchProductSales(),
+  ]);
+
+  return Response.json({
+    transactions: transactionRows.map((row) =>
+      toTransaction(row.tx, row.tenantName ?? "-", row.tenantOwner ?? "-"),
+    ),
+    tenants: tenantRows.map(toTenant),
+    visitors,
+    productSales,
+    settings: settingRows[0] ? toSettings(settingRows[0]) : undefined,
+  });
+}

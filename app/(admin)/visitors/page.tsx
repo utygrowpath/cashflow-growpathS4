@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAdminStore } from "@/app/(admin)/lib/admin-store";
+import { formatDateTimeWIB } from "@/lib/cashflow";
 
 const HOURS = [
   "08:00",
@@ -16,47 +17,13 @@ const HOURS = [
   "17:00",
 ] as const;
 
-const SAMPLE_VISITORS = [
-  {
-    id: "VIS-001",
-    checkedInAt: "18 Des 2026, 09:12 WIB",
-    name: "Nadia Putri",
-    gender: "Perempuan",
-    status: "Mahasiswa",
-  },
-  {
-    id: "VIS-002",
-    checkedInAt: "18 Des 2026, 09:35 WIB",
-    name: "Bagas Pratama",
-    gender: "Laki-laki",
-    status: "Umum",
-  },
-  {
-    id: "VIS-003",
-    checkedInAt: "18 Des 2026, 10:08 WIB",
-    name: "Sinta Maharani",
-    gender: "Perempuan",
-    status: "Mahasiswa",
-  },
-  {
-    id: "VIS-004",
-    checkedInAt: "18 Des 2026, 10:42 WIB",
-    name: "Rizky Ramadhan",
-    gender: "Laki-laki",
-    status: "Mahasiswa",
-  },
-  {
-    id: "VIS-005",
-    checkedInAt: "18 Des 2026, 11:15 WIB",
-    name: "Dewi Lestari",
-    gender: "Perempuan",
-    status: "Umum",
-  },
-] as const;
+function capitalize(value: string): string {
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) : "-";
+}
 
 export default function VisitorsPage() {
   const { isLoaded, visitors, settings } = useAdminStore();
-  const hideData = settings.previewHideData && !settings.supabaseConnected;
+  const hideData = settings.previewHideData;
 
   const [selectedDate, setSelectedDate] = useState("2026-12-18");
   const [startHour, setStartHour] = useState("08:00");
@@ -77,21 +44,45 @@ export default function VisitorsPage() {
     [hideData, visitors]
   );
 
-  // Perbandingan 2 hari (Hari 1 & Hari 2)
+  // Daftar check-in: data asli dari aplikasi pendaftaran (:3001) lewat bootstrap.
+  const tableVisitors = useMemo(() => {
+    const query = visitorSearch.trim().toLowerCase();
+    return [...visibleVisitors]
+      .sort(
+        (a, b) =>
+          new Date(b.checkedInAt).getTime() - new Date(a.checkedInAt).getTime()
+      )
+      .filter((visitor) => visitor.name.toLowerCase().includes(query));
+  }, [visibleVisitors, visitorSearch]);
+
+  // Perbandingan 2 hari: hitung dari check-in nyata (UTC+7), bukan angka
+  // angkat. Tanggal diambil dari data — hari pertama = hari sebelum hari
+  // terakhir ada check-in.
   const twoDayData = useMemo(() => {
-    if (hideData) {
-      return [
-        { label: "Kam, 17 Des", count: 0 },
-        { label: "Jum, 18 Des", count: 0 },
-      ];
+    const countsByDay = new Map<string, number>();
+    for (const visitor of visibleVisitors) {
+      const day = visitor.checkedInAt.slice(0, 10);
+      countsByDay.set(day, (countsByDay.get(day) ?? 0) + 1);
     }
-    const day1Count = Math.max(6, Math.round(visibleVisitors.length * 1.5));
-    const day2Count = Math.max(18, visibleVisitors.length * 4 + 2);
+    const days = [...countsByDay.keys()].sort();
+    const lastDay = days[days.length - 1] ?? null;
+    const firstDay = days.length > 1 ? days[days.length - 2] : null;
+
+    const labelOf = (day: string | null) =>
+      day
+        ? new Intl.DateTimeFormat("id-ID", {
+            weekday: "short",
+            day: "numeric",
+            month: "short",
+            timeZone: "UTC",
+          }).format(new Date(`${day}T00:00:00Z`))
+        : "-";
+
     return [
-      { label: "Kam, 17 Des", count: day1Count },
-      { label: "Jum, 18 Des", count: day2Count },
+      { label: labelOf(firstDay), count: firstDay ? (countsByDay.get(firstDay) ?? 0) : 0 },
+      { label: labelOf(lastDay), count: lastDay ? (countsByDay.get(lastDay) ?? 0) : 0 },
     ];
-  }, [hideData, visibleVisitors.length]);
+  }, [visibleVisitors]);
 
   const totalScans = twoDayData[0].count + twoDayData[1].count;
   const todayScans = twoDayData[1].count;
@@ -102,20 +93,17 @@ export default function VisitorsPage() {
 
   const maxTwoDay = Math.max(1, ...twoDayData.map((d) => d.count));
 
-  // Trafik per jam
+  // Trafik per jam pada tanggal terpilih — dihitung dari jam check-in (WIB).
   const hourlyData = useMemo(() => {
-    const baseCounts: Record<string, number> = {
-      "08:00": 2,
-      "09:00": 5,
-      "10:00": 8,
-      "11:00": 11,
-      "12:00": 7,
-      "13:00": 9,
-      "14:00": 12,
-      "15:00": 6,
-      "16:00": 4,
-      "17:00": 3,
-    };
+    const counts = new Map<string, number>(HOURS.map((hour) => [hour, 0]));
+    if (!hideData) {
+      for (const visitor of visibleVisitors) {
+        if (visitor.checkedInAt.slice(0, 10) !== selectedDate) continue;
+        const hour = String((new Date(visitor.checkedInAt).getUTCHours() + 7) % 24).padStart(2, "0");
+        const key = `${hour}:00`;
+        if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
 
     const startIdx = HOURS.indexOf(startHour as (typeof HOURS)[number]);
     const endIdx = HOURS.indexOf(endHour as (typeof HOURS)[number]);
@@ -124,16 +112,18 @@ export default function VisitorsPage() {
 
     return HOURS.slice(from, to + 1).map((hour) => ({
       hour,
-      count: hideData
-        ? 0
-        : selectedDate === "2026-12-18"
-          ? baseCounts[hour] ?? 2
-          : Math.max(1, Math.floor((baseCounts[hour] ?? 2) / 2)),
+      count: counts.get(hour) ?? 0,
     }));
-  }, [endHour, hideData, selectedDate, startHour]);
+  }, [endHour, hideData, selectedDate, startHour, visibleVisitors]);
 
   const maxHourly = Math.max(12, ...hourlyData.map((h) => h.count));
-  const yTicks = [12, 9, 6, 3, 0];
+  const yTicks = [
+    maxHourly,
+    Math.round(maxHourly * 0.75),
+    Math.round(maxHourly * 0.5),
+    Math.round(maxHourly * 0.25),
+    0,
+  ];
 
   if (!isLoaded) {
     return (
@@ -487,37 +477,43 @@ export default function VisitorsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-warm-border/70">
-              {(hideData ? [] : SAMPLE_VISITORS)
-                .filter((v) =>
-                  v.name.toLowerCase().includes(visitorSearch.trim().toLowerCase())
-                )
-                .map((visitor) => (
+              {tableVisitors.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-10 text-center text-sm text-descriptive">
+                    {hideData
+                      ? "Mode pratinjau aktif — data disembunyikan."
+                      : "Belum ada pengunjung yang tercatat."}
+                  </td>
+                </tr>
+              ) : (
+                tableVisitors.map((visitor) => (
                   <tr
                     key={visitor.id}
                     className="transition-colors hover:bg-warm-cream/40"
                   >
                     <td className="px-4 py-3.5 font-mono text-xs text-descriptive">
-                      {visitor.checkedInAt}
+                      {formatDateTimeWIB(visitor.checkedInAt)}
                     </td>
                     <td className="px-4 py-3.5 font-medium text-charcoal">
                       {visitor.name}
                     </td>
                     <td className="px-4 py-3.5 text-charcoal">
-                      {visitor.gender}
+                      {capitalize(visitor.gender ?? "")}
                     </td>
                     <td className="px-4 py-3.5">
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                          visitor.status === "Mahasiswa"
+                          visitor.affiliation.toLowerCase() === "mahasiswa"
                             ? "bg-royal-navy/10 text-royal-navy"
                             : "bg-terracotta/10 text-terracotta"
                         }`}
                       >
-                        {visitor.status}
+                        {capitalize(visitor.affiliation)}
                       </span>
                     </td>
                   </tr>
-                ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>

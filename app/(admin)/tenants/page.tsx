@@ -9,7 +9,7 @@ import {
   updateAdminTenant,
   useAdminStore,
 } from "@/app/(admin)/lib/admin-store";
-import { readDemoTenantAccounts } from "@/lib/demo-tenant-accounts";
+import { errorMessage } from "@/lib/api";
 import { TENANT_TYPE_LABELS, type TenantType } from "@/lib/tenant";
 
 function formatShortDate(iso: string): string {
@@ -38,9 +38,18 @@ function statusBadgeClass(status: TenantStatus): string {
   return "bg-slate-100 text-slate-600 border-slate-200";
 }
 
+/** Nilai enum `cluster` di DB — input kategori bebas harus cocok salah satu. */
+const CLUSTERS = [
+  "Kuliner",
+  "Kriya & Kreatif",
+  "Teknologi & Karier",
+  "UMKM Binaan",
+  "Sponsor & Mitra",
+] as const;
+
 export default function TenantsPage() {
   const { isLoaded, tenants, transactions, settings } = useAdminStore();
-  const hideData = settings.previewHideData && !settings.supabaseConnected;
+  const hideData = settings.previewHideData;
   const [today, setToday] = useState<string | null>(null);
   const visibleTenants = useMemo(
     () => (hideData ? [] : tenants),
@@ -76,29 +85,6 @@ export default function TenantsPage() {
     }, 0);
     return () => window.clearTimeout(timeoutId);
   }, []);
-
-  useEffect(() => {
-    if (!isLoaded) return;
-
-    for (const account of readDemoTenantAccounts()) {
-      addAdminTenant({
-        tenantType: account.tenantType,
-        username: account.username,
-        npm: account.npm,
-        picName: account.name,
-        email: account.email,
-        prodi: account.prodi,
-        name: account.businessName,
-        cluster: account.category,
-        contact: account.phone,
-        feeAmount: 0,
-        paid: false,
-        status: "aktif",
-        hasProducts: false,
-        createdAt: account.createdAt,
-      });
-    }
-  }, [isLoaded]);
 
   const filteredTenants = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -165,7 +151,7 @@ export default function TenantsPage() {
     setIsModalOpen(true);
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!tenantType) {
       setFormError("Pilih jenis tenant.");
@@ -186,47 +172,61 @@ export default function TenantsPage() {
       );
       return;
     }
+    if (!(CLUSTERS as readonly string[]).includes(category.trim())) {
+      setFormError(`Klaster tidak dikenal. Gunakan salah satu: ${CLUSTERS.join(", ")}.`);
+      return;
+    }
 
-    if (editingTenantId) {
-      updateAdminTenant(editingTenantId, {
-        tenantType,
-        username: username.trim() || undefined,
-        npm: tenantType === "kwu" ? npm.trim() : undefined,
-        picName: picName.trim(),
-        email: email.trim(),
-        prodi: tenantType === "kwu" ? prodi.trim() : undefined,
-        name: name.trim(),
-        cluster: category.trim(),
-        status,
-        contact: contact.trim() || "-",
-      });
-      setFeedback(`Data tenant ${name.trim()} berhasil diperbarui.`);
-    } else {
-      const { tenant } = addAdminTenant({
-        boothCode: `T-${String(tenants.length + 1).padStart(2, "0")}`,
-        tenantType,
-        username: username.trim() || undefined,
-        npm: tenantType === "kwu" ? npm.trim() : undefined,
-        picName: picName.trim(),
-        email: email.trim(),
-        prodi: tenantType === "kwu" ? prodi.trim() : undefined,
-        name: name.trim(),
-        cluster: category.trim(),
-        contact: contact.trim() || "-",
-        feeAmount: 0,
-        paid: status === "aktif",
-        status,
-        hasProducts: true,
-      });
-      setFeedback(`Tenant ${tenant.name} berhasil ditambahkan.`);
+    try {
+      if (editingTenantId) {
+        await updateAdminTenant(editingTenantId, {
+          tenantType,
+          username: username.trim() || undefined,
+          npm: tenantType === "kwu" ? npm.trim() : undefined,
+          picName: picName.trim(),
+          email: email.trim(),
+          prodi: tenantType === "kwu" ? prodi.trim() : undefined,
+          name: name.trim(),
+          cluster: category.trim(),
+          status,
+          contact: contact.trim() || "-",
+        });
+        setFeedback(`Data tenant ${name.trim()} berhasil diperbarui.`);
+      } else {
+        const tenant = await addAdminTenant({
+          boothCode: `T-${String(tenants.length + 1).padStart(2, "0")}`,
+          tenantType,
+          username: username.trim() || undefined,
+          npm: tenantType === "kwu" ? npm.trim() : undefined,
+          picName: picName.trim(),
+          email: email.trim(),
+          prodi: tenantType === "kwu" ? prodi.trim() : undefined,
+          name: name.trim(),
+          cluster: category.trim(),
+          contact: contact.trim() || "-",
+          feeAmount: 0,
+          paid: status === "aktif",
+          status,
+          hasProducts: true,
+        });
+        setFeedback(`Tenant ${tenant.name} berhasil ditambahkan.`);
+      }
+    } catch (error) {
+      setFormError(errorMessage(error));
+      return;
     }
 
     resetForm();
     setIsModalOpen(false);
   }
 
-  function handleDelete(tenant: Tenant) {
-    deleteAdminTenant(tenant.id);
+  async function handleDelete(tenant: Tenant) {
+    try {
+      await deleteAdminTenant(tenant.id);
+    } catch (error) {
+      setFeedback(errorMessage(error));
+      return;
+    }
     setFeedback(`Tenant ${tenant.name} berhasil dihapus.`);
   }
 
@@ -724,8 +724,14 @@ export default function TenantsPage() {
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                     placeholder="Contoh: Kuliner"
+                    list="tenant-cluster-options"
                     className="w-full rounded-xl border border-warm-border px-3 py-2 text-sm text-charcoal focus:border-royal-navy focus:outline-none"
                   />
+                  <datalist id="tenant-cluster-options">
+                    {CLUSTERS.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
                 </div>
 
                 <div>

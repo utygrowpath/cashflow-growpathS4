@@ -1,25 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
-import {
-  createTenantRecordId,
-  saveTenantPreview,
-  useTenantPreview,
-  type TenantOrder,
-  type TenantOrderItem,
-} from "@/lib/tenant-preview";
+import { placePublicOrder, type TenantProduct } from "@/lib/tenant-preview";
 
-const PREVIEW_TENANT_SLUG = "kedai-padi";
-
-function getNextOrderNumber(orders: TenantOrder[]) {
-  const largest = orders.reduce((max, order) => {
-    const suffix = Number(order.orderNumber.match(/(\d+)$/)?.[1] ?? 0);
-    return Math.max(max, suffix);
-  }, 0);
-
-  return `GP-${String(largest + 1).padStart(3, "0")}`;
+interface MenuPayload {
+  tenantName: string;
+  booth: string;
+  products: TenantProduct[];
 }
 
 function CartIcon() {
@@ -33,14 +22,37 @@ function CartIcon() {
 }
 
 export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
-  const { data, isLoaded, storageError } = useTenantPreview();
+  const [menu, setMenu] = useState<MenuPayload | null>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [submitError, setSubmitError] = useState("");
-  const [placedOrder, setPlacedOrder] = useState<TenantOrder | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState<{ orderNumber: string; total: number } | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
   const cartDialogRef = useRef<HTMLDialogElement>(null);
   const successDialogRef = useRef<HTMLDialogElement>(null);
+
+  const loadMenu = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/public/${encodeURIComponent(tenantSlug)}`, { cache: "no-store" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      setMenu((await response.json()) as MenuPayload);
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    } finally {
+      setIsLoaded(true);
+    }
+  }, [tenantSlug]);
+
+  useEffect(() => {
+    // Ditunda satu tick: memuat data di awal adalah kerja asinkron, bukan
+    // perubahan state sinkron di dalam efek.
+    const timer = window.setTimeout(() => void loadMenu(), 0);
+    return () => window.clearTimeout(timer);
+  }, [loadMenu]);
 
   useEffect(() => {
     const dialog = cartDialogRef.current;
@@ -56,10 +68,9 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
     if (!successOpen && dialog.open) dialog.close();
   }, [successOpen]);
 
-  const isKnownTenant = tenantSlug === PREVIEW_TENANT_SLUG;
   const products = useMemo(
-    () => isKnownTenant ? data.products.filter((product) => product.active && product.stock > 0) : [],
-    [data.products, isKnownTenant],
+    () => (menu ? menu.products.filter((product) => product.active && product.stock > 0) : []),
+    [menu],
   );
   const cartItems = useMemo(
     () => products.flatMap((product) => {
@@ -88,50 +99,58 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
     setPlacedOrder(null);
   }
 
-  function submitOrder() {
+  async function submitOrder() {
     if (cartItems.length === 0) {
       setSubmitError("Pilih menu terlebih dahulu sebelum mengirim pesanan.");
       return;
     }
+    if (submitting) return;
 
-    const items: TenantOrderItem[] = [];
     for (const { product, quantity } of cartItems) {
-      const currentProduct = data.products.find((item) => item.id === product.id);
+      const currentProduct = menu?.products.find((item) => item.id === product.id);
       if (!currentProduct || !currentProduct.active || quantity > currentProduct.stock) {
         setSubmitError(`${product.name} sudah tidak tersedia dalam jumlah tersebut. Periksa kembali keranjang Anda.`);
+        void loadMenu();
         return;
       }
-      items.push({ productId: currentProduct.id, name: currentProduct.name, quantity, unitPrice: currentProduct.price });
     }
 
-    const order: TenantOrder = {
-      id: createTenantRecordId("order"),
-      orderNumber: getNextOrderNumber(data.orders),
-      items,
-      total: items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
-      status: "menunggu",
-      createdAt: new Date().toISOString(),
-    };
-    const saved = saveTenantPreview({ ...data, orders: [order, ...data.orders] });
-
-    if (!saved) {
-      setSubmitError("Pesanan belum tersimpan. Browser tidak dapat menyimpan data, silakan coba lagi.");
-      return;
+    setSubmitting(true);
+    try {
+      const created = await placePublicOrder(
+        tenantSlug,
+        cartItems.map(({ product, quantity }) => ({ productId: product.id, quantity })),
+      );
+      setPlacedOrder(created);
+      setCart({});
+      setSubmitError("");
+      setCartOpen(false);
+      setSuccessOpen(true);
+      // Stok sudah berkurang di server — segarkan daftar menu.
+      void loadMenu();
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Pesanan gagal dikirim. Coba lagi.");
+      void loadMenu();
+    } finally {
+      setSubmitting(false);
     }
-
-    setPlacedOrder(order);
-    setCart({});
-    setSubmitError("");
-    setCartOpen(false);
-    setSuccessOpen(true);
   }
 
-  if (!isKnownTenant) {
+  if (isLoaded && !menu) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-xl items-center px-5 py-12">
         <section className="w-full rounded-2xl border border-warm-border bg-soft-ivory p-6 text-center sm:p-8">
-          <h1 className="text-xl font-semibold text-royal-navy">Menu tidak ditemukan</h1>
-          <p className="mt-2 text-sm leading-6 text-descriptive">QR code ini belum terhubung dengan menu tenant yang tersedia.</p>
+          <h1 className="text-xl font-semibold text-royal-navy">{loadError ? "Menu gagal dimuat" : "Menu tidak ditemukan"}</h1>
+          <p className="mt-2 text-sm leading-6 text-descriptive">
+            {loadError
+              ? "Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba lagi."
+              : "QR code ini belum terhubung dengan menu tenant yang tersedia."}
+          </p>
+          {loadError && (
+            <button type="button" onClick={() => { setIsLoaded(false); void loadMenu(); }} className="mt-5 min-h-12 w-full rounded-xl bg-royal-navy px-4 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover">
+              Coba lagi
+            </button>
+          )}
         </section>
       </main>
     );
@@ -149,16 +168,16 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
 
       <main className="mx-auto w-full max-w-6xl px-4 pb-40 pt-5 sm:px-6 sm:pt-8 lg:px-8">
 
-        {storageError && (
+        {loadError && menu && (
           <p role="alert" className="mb-5 rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">
-            Browser tidak dapat membaca penyimpanan menu. Muat ulang halaman atau coba browser lain.
+            Gagal memuat ulang menu dari server. Data di bawah mungkin sudah usang.
           </p>
         )}
 
         <div className="relative mb-7 overflow-hidden rounded-2xl border border-warm-border bg-soft-ivory px-5 py-6 sm:px-7 sm:py-8">
           <div className="relative z-[1] max-w-xl">
-            <h1 className="mt-1 text-3xl font-semibold tracking-tight text-royal-navy sm:text-4xl">{data.tenantName}</h1>
-            <p className="mt-2 text-sm text-descriptive">Booth {data.booth}</p>
+            <h1 className="mt-1 text-3xl font-semibold tracking-tight text-royal-navy sm:text-4xl">{menu?.tenantName ?? ""}</h1>
+            {menu?.booth && <p className="mt-2 text-sm text-descriptive">Booth {menu.booth}</p>}
           </div>
           <Image src="/motif/motif3.png" alt="" aria-hidden="true" width={150} height={150} className="pointer-events-none absolute -right-2 -top-5 h-32 w-32 object-contain opacity-20 sm:right-5 sm:top-1 sm:h-36 sm:w-36" />
         </div>
@@ -179,8 +198,8 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
                 <path d="M3 11c0-3 1.8-5 4-5s3 2 5 2 3-2 5-2 4 2 4 5" />
               </svg>
             </span>
-            <h2 className="mt-4 text-base font-semibold text-royal-navy">{data.products.length === 0 ? "Menu belum tersedia" : "Menu sedang tidak tersedia"}</h2>
-            <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-descriptive">{data.products.length === 0 ? "Tenant belum menambahkan menu. Silakan kembali lagi nanti." : "Belum ada produk aktif dengan stok yang tersedia."}</p>
+            <h2 className="mt-4 text-base font-semibold text-royal-navy">{(menu?.products.length ?? 0) === 0 ? "Menu belum tersedia" : "Menu sedang tidak tersedia"}</h2>
+            <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-descriptive">{(menu?.products.length ?? 0) === 0 ? "Tenant belum menambahkan menu. Silakan kembali lagi nanti." : "Belum ada produk aktif dengan stok yang tersedia."}</p>
           </section>
         ) : isLoaded ? (
           <section aria-labelledby="menu-title">
@@ -232,8 +251,8 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
           </button>
           <div className="fixed inset-x-0 bottom-0 z-10 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:px-8">
             <div className="mx-auto flex max-w-xl justify-center">
-              <button type="button" onClick={() => itemCount > 0 ? submitOrder() : setSubmitError("Pilih menu terlebih dahulu sebelum mengirim pesanan.")} disabled={itemCount === 0} className="min-h-12 w-full rounded-xl bg-royal-navy px-4 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover active:bg-royal-navy-hover disabled:cursor-not-allowed disabled:opacity-50">
-                Kirim pesanan{itemCount > 0 ? ` · ${formatIDR(total)}` : ""}
+              <button type="button" onClick={() => itemCount > 0 ? void submitOrder() : setSubmitError("Pilih menu terlebih dahulu sebelum mengirim pesanan.")} disabled={itemCount === 0 || submitting} className="min-h-12 w-full rounded-xl bg-royal-navy px-4 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover active:bg-royal-navy-hover disabled:cursor-not-allowed disabled:opacity-50">
+                {submitting ? "Mengirim pesanan…" : `Kirim pesanan${itemCount > 0 ? ` · ${formatIDR(total)}` : ""}`}
               </button>
             </div>
           </div>
@@ -283,7 +302,7 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
             <span className="text-sm font-medium">Total</span>
             <span className="font-semibold tabular-nums text-royal-navy">{formatIDR(total)}</span>
           </div>
-          <button type="button" onClick={submitOrder} disabled={itemCount === 0} className="mt-4 min-h-12 w-full rounded-xl bg-royal-navy px-4 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover disabled:cursor-not-allowed disabled:opacity-50">Kirim pesanan</button>
+          <button type="button" onClick={() => void submitOrder()} disabled={itemCount === 0 || submitting} className="mt-4 min-h-12 w-full rounded-xl bg-royal-navy px-4 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover disabled:cursor-not-allowed disabled:opacity-50">{submitting ? "Mengirim pesanan…" : "Kirim pesanan"}</button>
         </div>
       </dialog>
 

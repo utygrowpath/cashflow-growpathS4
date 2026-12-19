@@ -6,12 +6,15 @@ import type { FormEvent, KeyboardEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
 import {
-  createTenantRecordId,
+  addTenantProduct,
+  deleteTenantProduct,
   PRODUCT_CATEGORIES,
-  saveTenantPreview,
+  STORAGE_ERROR_COPY,
+  updateTenantProduct,
   useTenantPreview,
   type TenantProduct,
 } from "@/lib/tenant-preview";
+import { validateProduct } from "@/lib/tenant-product";
 import { TenantFeedbackDialog, type TenantFeedback } from "@/app/tenant/components/TenantFeedbackDialog";
 
 interface ProductFormState {
@@ -86,10 +89,6 @@ export function TenantProducts() {
     if (productFilter === "outOfStock") return product.stock === 0;
     return true;
   }), [data.products, productFilter]);
-
-  function persistProducts(products: TenantProduct[]) {
-    return saveTenantPreview({ ...data, products });
-  }
 
   function openAddForm() {
     setEditingId(null);
@@ -191,72 +190,46 @@ export function TenantProducts() {
     }
   }
 
-  function saveProduct(event: FormEvent<HTMLFormElement>) {
+  async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const name = form.name.trim();
-    const description = form.description.trim();
-    const price = Number(form.price.replace(/\D/g, ""));
-    const stock = Number(form.stock);
-
-    if (name.length < 2) {
-      setFormError("Nama produk minimal 2 karakter.");
-      return;
-    }
     if (!form.price.trim()) {
       setFormError("Masukkan harga produk.");
-      return;
-    }
-    if (!Number.isSafeInteger(price) || price < 1) {
-      setFormError("Harga harus berupa angka bulat lebih dari Rp 0.");
       return;
     }
     if (!form.stock.trim()) {
       setFormError("Masukkan jumlah stok.");
       return;
     }
-    if (!Number.isSafeInteger(stock) || stock < 0) {
-      setFormError("Stok harus berupa angka bulat, minimal 0.");
-      return;
-    }
-    if (!PRODUCT_CATEGORIES.includes(form.category as (typeof PRODUCT_CATEGORIES)[number])) {
-      setFormError("Pilih kategori produk.");
-      return;
-    }
-    if (form.active && stock === 0) {
-      setFormError("Produk aktif untuk dijual harus memiliki stok lebih dari 0.");
-      return;
-    }
-    if (!editingId && !form.active) {
-      setFormError("Centang status aktif dan bisa dijual sebelum menambahkan produk.");
-      return;
-    }
-
-    const product: TenantProduct = {
-      id: editingId ?? createTenantRecordId("product"),
-      name,
-      description,
-      price,
-      stock,
+    const input = {
+      name: form.name.trim(),
+      description: form.description.trim(),
+      price: Number(form.price.replace(/\D/g, "")),
+      stock: Number(form.stock),
       category: form.category,
       active: form.active,
     };
-    const products = editingId
-      ? data.products.map((item) => item.id === editingId ? product : item)
-      : [product, ...data.products];
 
-    const saved = persistProducts(products);
+    const existing = editingId ? data.products.find((item) => item.id === editingId) : undefined;
+    const error = validateProduct(input, existing);
+    if (error) {
+      setFormError(error);
+      return;
+    }
+
+    try {
+      if (editingId) await updateTenantProduct(editingId, input);
+      else await addTenantProduct(input);
+    } catch (saveError) {
+      setFormError(saveError instanceof Error ? saveError.message : "Perubahan gagal disimpan.");
+      return;
+    }
+
     setFormOpen(false);
-    setFeedback(saved
-      ? {
-          tone: "success",
-          title: editingId ? "Produk diperbarui" : "Produk ditambahkan",
-          message: `“${name}” berhasil ${editingId ? "diperbarui" : "ditambahkan"} ke katalog.`,
-        }
-      : {
-          tone: "error",
-          title: "Perubahan belum tersimpan",
-          message: `“${name}” hanya tampil sementara. Browser tidak dapat menyimpan perubahan ini.`,
-        });
+    setFeedback({
+      tone: "success",
+      title: editingId ? "Produk diperbarui" : "Produk ditambahkan",
+      message: `“${input.name}” berhasil ${editingId ? "diperbarui" : "ditambahkan"} ke katalog.`,
+    });
   }
 
   function removeProduct(product: TenantProduct) {
@@ -265,11 +238,18 @@ export function TenantProducts() {
       title: "Hapus produk?",
       message: `“${product.name}” akan dihapus dari katalog. Tindakan ini tidak dapat dibatalkan.`,
       confirmLabel: "Hapus produk",
-      onConfirm: () => {
-        const saved = persistProducts(data.products.filter((item) => item.id !== product.id));
-        setFeedback(saved
-          ? { tone: "success", title: "Produk dihapus", message: `“${product.name}” telah dihapus dari katalog.` }
-          : { tone: "error", title: "Perubahan belum tersimpan", message: "Produk hanya dihapus dari tampilan sementara. Browser tidak dapat menyimpan perubahan ini." });
+      onConfirm: async () => {
+        try {
+          await deleteTenantProduct(product.id);
+        } catch (deleteError) {
+          setFeedback({
+            tone: "error",
+            title: "Produk gagal dihapus",
+            message: deleteError instanceof Error ? deleteError.message : "Coba lagi.",
+          });
+          return;
+        }
+        setFeedback({ tone: "success", title: "Produk dihapus", message: `“${product.name}” telah dihapus dari katalog.` });
       },
     });
   }
@@ -291,13 +271,13 @@ export function TenantProducts() {
           </Link>
           <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 text-xs font-semibold text-terracotta">
             <span aria-hidden="true" className="h-2 w-2 rounded-full bg-terracotta" />
-            Data simulasi
+            Terhubung
           </span>
         </div>
       </header>
 
       <main id="products-main" className="mx-auto w-full max-w-7xl space-y-5 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-6 md:px-6 lg:px-8 lg:pb-8">
-        {storageError && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">Browser tidak dapat menyimpan perubahan. Perubahan hanya tampil sementara.</p>}
+        {storageError && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">{STORAGE_ERROR_COPY}</p>}
         <section aria-labelledby="products-title" className="relative isolate w-full overflow-hidden rounded-2xl bg-terracotta p-5 text-white sm:p-6">
           <Image src="/motif/motif2.png" alt="" width={200} height={200} className="pointer-events-none absolute -right-8 -top-8 -z-10 h-36 w-36 object-contain opacity-20" />
           <div className="relative">

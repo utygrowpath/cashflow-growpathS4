@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { formatIDR } from "@/lib/cashflow";
 import {
+  STORAGE_ERROR_COPY,
   useTenantPreview,
 } from "@/lib/tenant-preview";
 
@@ -101,7 +102,7 @@ export function TenantDashboard() {
           </Link>
           <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 text-xs font-semibold text-terracotta">
             <span aria-hidden="true" className="h-2 w-2 rounded-full bg-terracotta" />
-            Data simulasi
+            Terhubung
           </span>
         </div>
       </header>
@@ -110,7 +111,7 @@ export function TenantDashboard() {
         <div className="space-y-5 md:grid md:grid-cols-2 md:items-start md:gap-5 md:space-y-0">
           {storageError && (
             <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">
-              Browser tidak dapat menyimpan perubahan. Perubahan terbaru hanya tampil sementara.
+              {STORAGE_ERROR_COPY}
             </p>
           )}
 

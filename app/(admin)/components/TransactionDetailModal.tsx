@@ -12,7 +12,7 @@ interface TransactionDetailModalProps {
   transaction: Transaction;
   currentBalance: number;
   onClose: () => void;
-  onCancelTransaction: (id: string, reason: string) => void;
+  onCancelTransaction: (id: string, reason: string) => Promise<void>;
 }
 
 export function TransactionDetailModal({
@@ -24,6 +24,7 @@ export function TransactionDetailModal({
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -43,9 +44,9 @@ export function TransactionDetailModal({
     ? currentBalance - transaction.amount
     : currentBalance + transaction.amount;
 
-  function handleConfirmCancel(event: React.FormEvent<HTMLFormElement>) {
+  async function handleConfirmCancel(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!transaction) return;
+    if (!transaction || cancelling) return;
     const trimmed = cancelReason.trim();
     if (trimmed.length < 5) {
       setReasonError(
@@ -53,7 +54,17 @@ export function TransactionDetailModal({
       );
       return;
     }
-    onCancelTransaction(transaction.id, trimmed);
+    setReasonError(null);
+    setCancelling(true);
+    try {
+      await onCancelTransaction(transaction.id, trimmed);
+    } catch (error) {
+      setReasonError(
+        error instanceof Error ? error.message : "Pembatalan gagal. Coba lagi."
+      );
+    } finally {
+      setCancelling(false);
+    }
   }
 
   return (
@@ -68,7 +79,7 @@ export function TransactionDetailModal({
         <div className="flex items-start justify-between gap-4 border-b border-warm-border px-6 py-4">
           <div>
             <p className="font-mono text-xs text-descriptive">
-              {transaction.id}
+              {transaction.tenantName}
             </p>
             <h2
               id="detail-transaksi-title"
@@ -280,9 +291,10 @@ export function TransactionDetailModal({
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl bg-terracotta px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-terracotta-hover cursor-pointer"
+                  disabled={cancelling}
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl bg-terracotta px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-terracotta-hover cursor-pointer disabled:opacity-60"
                 >
-                  Ya, Batalkan Transaksi
+                  {cancelling ? "Membatalkan…" : "Ya, Batalkan Transaksi"}
                 </button>
               </div>
             </form>

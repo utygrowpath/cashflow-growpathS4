@@ -126,8 +126,7 @@ export function DashboardOverview() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isTopProductsOpen]);
 
-  const hideData =
-    store.settings.previewHideData && !store.settings.supabaseConnected;
+  const hideData = store.settings.previewHideData;
 
   const metrics = useMemo(() => {
     if (hideData) {
@@ -206,11 +205,10 @@ export function DashboardOverview() {
   const topProduct = topProducts[0] ?? null;
 
   async function handleAddTransaction(values: TransactionFormValues) {
-    await new Promise((resolve) => setTimeout(resolve, 160));
-    const { transaction } = addAdminTransaction(values);
+    const transaction = await addAdminTransaction(values);
     setIsFormOpen(false);
     setFeedback(
-      `Transaksi ${transaction.id} (${transaction.type === "pemasukan" ? "Pemasukan" : "Pengeluaran"} ${formatIDR(transaction.amount)}) berhasil dicatat.`
+      `Transaksi ${transaction.tenantName} (${transaction.type === "pemasukan" ? "Pemasukan" : "Pengeluaran"} ${formatIDR(transaction.amount)}) berhasil dicatat.`
     );
   }
 

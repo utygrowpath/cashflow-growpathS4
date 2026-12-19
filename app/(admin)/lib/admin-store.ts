@@ -1,21 +1,15 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import {
-  INITIAL_TRANSACTIONS,
-  Transaction,
-  TransactionFormValues,
-  calculateSummary,
-  fromWibDateTimeLocalValue,
-  generateTransactionId,
-  parseAmountInput,
-} from "@/lib/cashflow";
+import type { Transaction, TransactionFormValues } from "@/lib/cashflow";
+import { calculateSummary } from "@/lib/cashflow";
 import type { TenantType } from "@/lib/tenant";
 
 export type TenantStatus = "aktif" | "menunggu" | "nonaktif";
 
 export interface Tenant {
   id: string;
+  slug: string;
   boothCode: string;
   tenantType?: TenantType;
   username?: string;
@@ -36,12 +30,15 @@ export interface Tenant {
 export interface VisitorLog {
   id: string;
   name: string;
+  /** Jenis kelamin dari aplikasi pendaftaran (:3001). */
+  gender?: string;
   affiliation: string;
   session: string;
   checkedInAt: string;
   method: "QR Check-in" | "Manual";
 }
 
+/** Rekap penjualan per produk (dipakai dashboard "Produk Terlaris"). */
 export interface ProductSaleRecord {
   id: string;
   productName: string;
@@ -81,7 +78,6 @@ export interface AdminSettings {
   eventName: string;
   eventDateLabel: string;
   timezoneLabel: string;
-  supabaseConnected: boolean;
   previewHideData: boolean;
 }
 
@@ -90,183 +86,20 @@ export interface AdminStoreState {
   transactions: Transaction[];
   tenants: Tenant[];
   visitors: VisitorLog[];
+  // Rekap penjualan dari /api/admin/bootstrap (aggregate pesanan berhasil).
   productSales: ProductSaleRecord[];
   settings: AdminSettings;
   lastUpdatedAt: string | null;
 }
 
-const STORAGE_KEY = "uty_growpath_expo_admin_v1";
-
-export const INITIAL_TENANTS: Tenant[] = [
-  {
-    id: "TNT-001",
-    boothCode: "B-04",
-    name: "Kopi Nalar Yogyakarta",
-    cluster: "Kuliner",
-    picName: "Arif Budiman",
-    contact: "0812-3400-1104",
-    feeAmount: 500000,
-    paid: true,
-    status: "aktif",
-    createdAt: "2026-12-07T01:15:00.000Z",
-  },
-  {
-    id: "TNT-002",
-    boothCode: "B-05",
-    name: "Dapur Sekar",
-    cluster: "Kuliner",
-    picName: "Siti Rahma",
-    contact: "0813-2200-1105",
-    feeAmount: 500000,
-    paid: true,
-    status: "aktif",
-    createdAt: "2026-12-07T01:20:00.000Z",
-  },
-  {
-    id: "TNT-003",
-    boothCode: "B-06",
-    name: "Nusa Craft Studio",
-    cluster: "Kerajinan",
-    picName: "Rendra Mahendra",
-    contact: "0857-8800-1106",
-    feeAmount: 500000,
-    paid: true,
-    status: "aktif",
-    createdAt: "2026-12-07T01:25:00.000Z",
-  },
-  {
-    id: "TNT-004",
-    boothCode: "A-02",
-    name: "UTY Career & Tech Hub",
-    cluster: "Bisnis digital",
-    picName: "Dina Kartika",
-    contact: "0821-7700-1102",
-    feeAmount: 0,
-    paid: true,
-    status: "aktif",
-    createdAt: "2026-12-07T01:30:00.000Z",
-  },
-  {
-    id: "TNT-005",
-    boothCode: "C-01",
-    name: "Sari Herbal Nusantara",
-    cluster: "Industri",
-    picName: "Hendra Wijaya",
-    contact: "0819-5500-1109",
-    feeAmount: 350000,
-    paid: false,
-    status: "menunggu",
-    createdAt: "2026-12-07T02:00:00.000Z",
-  },
-];
-
-export const INITIAL_VISITORS: VisitorLog[] = [
-  {
-    id: "VIS-0001",
-    name: "Aulia Rahmawati",
-    affiliation: "Mahasiswa Informatika UTY",
-    session: "Sesi Pagi (08:00–12:00)",
-    checkedInAt: "2026-12-07T01:35:00.000Z",
-    method: "QR Check-in",
-  },
-  {
-    id: "VIS-0002",
-    name: "Fajar Nugroho",
-    affiliation: "Alumni UTY",
-    session: "Sesi Pagi (08:00–12:00)",
-    checkedInAt: "2026-12-07T01:52:00.000Z",
-    method: "QR Check-in",
-  },
-  {
-    id: "VIS-0003",
-    name: "Maya Kusuma",
-    affiliation: "Umum / Mitra Industri",
-    session: "Sesi Pagi (08:00–12:00)",
-    checkedInAt: "2026-12-07T02:18:00.000Z",
-    method: "Manual",
-  },
-  {
-    id: "VIS-0004",
-    name: "Rizky Ramadhan",
-    affiliation: "Mahasiswa Sistem Informasi UTY",
-    session: "Sesi Pagi (08:00–12:00)",
-    checkedInAt: "2026-12-07T03:05:00.000Z",
-    method: "QR Check-in",
-  },
-];
-
-export const INITIAL_PRODUCT_SALES: ProductSaleRecord[] = [
-  {
-    id: "PRD-001",
-    productName: "Es Kopi Susu Nalar",
-    tenantId: "TNT-001",
-    tenantName: "Kopi Nalar Yogyakarta",
-    boothCode: "B-04",
-    category: "Kuliner",
-    unitPrice: 18000,
-    quantitySold: 46,
-    orderCount: 34,
-    costAmount: 276000,
-  },
-  {
-    id: "PRD-002",
-    productName: "Matcha Oat Latte",
-    tenantId: "TNT-001",
-    tenantName: "Kopi Nalar Yogyakarta",
-    boothCode: "B-04",
-    category: "Kuliner",
-    unitPrice: 22000,
-    quantitySold: 19,
-    orderCount: 15,
-    costAmount: 152000,
-  },
-  {
-    id: "PRD-003",
-    productName: "Nasi Ayam Bakar Sekar",
-    tenantId: "TNT-002",
-    tenantName: "Dapur Sekar",
-    boothCode: "B-05",
-    category: "Kuliner",
-    unitPrice: 25000,
-    quantitySold: 31,
-    orderCount: 26,
-    costAmount: 310000,
-  },
-  {
-    id: "PRD-004",
-    productName: "Tote Bag Batik Nusa",
-    tenantId: "TNT-003",
-    tenantName: "Nusa Craft Studio",
-    boothCode: "B-06",
-    category: "Kerajinan",
-    unitPrice: 45000,
-    quantitySold: 14,
-    orderCount: 12,
-    costAmount: 260000,
-  },
-  {
-    id: "PRD-005",
-    productName: "Wedang Jahe Rempah",
-    tenantId: "TNT-005",
-    tenantName: "Sari Herbal Nusantara",
-    boothCode: "C-01",
-    category: "Industri",
-    unitPrice: 15000,
-    quantitySold: 12,
-    orderCount: 9,
-    costAmount: 72000,
-  },
-];
-
 export const INITIAL_SETTINGS: AdminSettings = {
   eventName: "UTY Growpath Expo 2026",
   eventDateLabel: "Jumat, 18 Desember 2026",
   timezoneLabel: "WIB (UTC+7)",
-  supabaseConnected: false,
   previewHideData: false,
 };
 
-const SERVER_SNAPSHOT: AdminStoreState = {
+const EMPTY_STATE: AdminStoreState = {
   isLoaded: false,
   transactions: [],
   tenants: [],
@@ -276,7 +109,8 @@ const SERVER_SNAPSHOT: AdminStoreState = {
   lastUpdatedAt: null,
 };
 
-let clientSnapshot: AdminStoreState | null = null;
+let snapshot: AdminStoreState = EMPTY_STATE;
+let loadStarted = false;
 const listeners = new Set<() => void>();
 
 function emitChange() {
@@ -285,345 +119,171 @@ function emitChange() {
   }
 }
 
-function readClientSnapshot(): AdminStoreState {
-  if (clientSnapshot !== null) {
-    return clientSnapshot;
-  }
+function publish(next: AdminStoreState) {
+  snapshot = next;
+  emitChange();
+}
 
+async function load(): Promise<void> {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<AdminStoreState>;
-      if (Array.isArray(parsed.transactions)) {
-        clientSnapshot = {
-          isLoaded: true,
-          transactions: parsed.transactions,
-          tenants: Array.isArray(parsed.tenants)
-            ? parsed.tenants
-            : [],
-          visitors: Array.isArray(parsed.visitors)
-            ? parsed.visitors
-            : [],
-          productSales: Array.isArray(parsed.productSales)
-            ? parsed.productSales
-            : [],
-          settings: {
-            ...INITIAL_SETTINGS,
-            ...(parsed.settings ?? {}),
-          },
-          lastUpdatedAt: parsed.lastUpdatedAt ?? new Date().toISOString(),
-        };
-        return clientSnapshot;
-      }
+    const response = await fetch("/api/admin/bootstrap", { cache: "no-store" });
+    // Sesi habis: route menjawab 401, bukan data. Muat ulang penuh supaya
+    // cache router dan data store ikut dibuang, bukan hanya URL-nya.
+    if (response.status === 401) {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- sengaja hard reload
+      window.location.assign("/login");
+      return;
     }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+    const data = (await response.json()) as Partial<AdminStoreState>;
+    publish({
+      isLoaded: true,
+      transactions: data.transactions ?? [],
+      tenants: data.tenants ?? [],
+      visitors: data.visitors ?? [],
+      productSales: data.productSales ?? [],
+      settings: { ...INITIAL_SETTINGS, ...data.settings },
+      lastUpdatedAt: new Date().toISOString(),
+    });
   } catch {
-    // Fallback to initial operational state
+    // Server kebetulan sedang restart — coba lagi, jangan biarkan layar kosong
+    // diam-diam. shortcut: kalau server mati total layar berputar tanpa pesan,
+    // tambahkan `error` ke state kalau itu pernah jadi masalah.
+    window.setTimeout(load, 3000);
   }
-
-const INITIAL_TENANT_TRANSACTIONS: Transaction[] = [
-  {
-    id: "TRX-1001",
-    type: "pemasukan",
-    amount: 36000,
-    category: "Kuliner",
-    description: "2x Es Kopi Susu Nalar",
-    officer: "Arif Budiman",
-    occurredAt: "2026-12-18T09:15:00+07:00",
-    status: "tercatat",
-    note: "ID Order: #ORD-101 · Pesanan pembeli a.n. Nadia",
-  },
-  {
-    id: "TRX-1002",
-    type: "pengeluaran",
-    amount: 45000,
-    category: "Kuliner",
-    description: "Beli es batu & cup plastik",
-    officer: "Arif Budiman",
-    occurredAt: "2026-12-18T09:40:00+07:00",
-    status: "tercatat",
-    note: "Pengeluaran operasional tenant: es batu 2 kantong & cup 50 pcs",
-  },
-  {
-    id: "TRX-1003",
-    type: "pemasukan",
-    amount: 55000,
-    category: "Kuliner",
-    description: "2x Rice Bowl Ayam Sambal Matah",
-    officer: "Ayu Pratama",
-    occurredAt: "2026-12-18T10:05:00+07:00",
-    status: "tercatat",
-    note: "ID Order: #ORD-102 · Pesanan pembeli a.n. Bagas",
-  },
-  {
-    id: "TRX-1004",
-    type: "pengeluaran",
-    amount: 25000,
-    category: "Kuliner",
-    description: "Beli plastik kresek & tisu",
-    officer: "Ayu Pratama",
-    occurredAt: "2026-12-18T10:30:00+07:00",
-    status: "tercatat",
-    note: "Pengeluaran operasional tenant: kresek 1 pack & tisu makan",
-  },
-  {
-    id: "TRX-1005",
-    type: "pemasukan",
-    amount: 85000,
-    category: "Kerajinan",
-    description: "1x Totebag Kanvas Ecoprint",
-    officer: "Rendra Mahendra",
-    occurredAt: "2026-12-18T11:10:00+07:00",
-    status: "tercatat",
-    note: "ID Order: #ORD-103 · Pesanan pembeli a.n. Sinta",
-  },
-];
-
-  clientSnapshot = {
-    isLoaded: true,
-    transactions: INITIAL_TENANT_TRANSACTIONS,
-    tenants: INITIAL_TENANTS,
-    visitors: INITIAL_VISITORS,
-    productSales: INITIAL_PRODUCT_SALES,
-    settings: INITIAL_SETTINGS,
-    lastUpdatedAt: new Date().toISOString(),
-  };
-  return clientSnapshot;
 }
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  function handleStorage(event: StorageEvent) {
-    if (event.key === STORAGE_KEY) {
-      clientSnapshot = null;
-      emitChange();
-    }
+  if (!loadStarted) {
+    loadStarted = true;
+    void load();
   }
-  window.addEventListener("storage", handleStorage);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", handleStorage);
   };
 }
 
-function commitState(next: Omit<AdminStoreState, "isLoaded" | "lastUpdatedAt">): boolean {
-  const updatedIso = new Date().toISOString();
-  clientSnapshot = {
-    ...next,
-    isLoaded: true,
-    lastUpdatedAt: updatedIso,
-  };
-  emitChange();
+function commit(partial: Partial<AdminStoreState>) {
+  publish({ ...snapshot, ...partial, lastUpdatedAt: new Date().toISOString() });
+}
 
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(clientSnapshot));
-    return true;
-  } catch {
-    return false;
+/** Panggilan mutation: lempar Error berisi pesan server supaya bisa ditampilkan. */
+async function mutate<T>(path: string, init: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init.headers },
+  });
+  const body = (await response.json().catch(() => null)) as { error?: string } | null;
+  if (!response.ok) {
+    throw new Error(body?.error ?? "Perubahan gagal disimpan. Coba lagi.");
   }
+  return body as T;
 }
 
 export function useAdminStore(): AdminStoreState {
-  return useSyncExternalStore(
-    subscribe,
-    readClientSnapshot,
-    () => SERVER_SNAPSHOT
-  );
+  return useSyncExternalStore(subscribe, () => snapshot, () => EMPTY_STATE);
 }
 
-export function addAdminTransaction(values: TransactionFormValues): {
-  transaction: Transaction;
-  savedToStorage: boolean;
-} {
-  const current = readClientSnapshot();
-  const parsedAmount = parseAmountInput(values.amountRaw);
-  if (parsedAmount === null) {
-    throw new Error("Nominal tidak valid. Periksa kembali angka yang dimasukkan.");
-  }
-
-  const transaction: Transaction = {
-    id: generateTransactionId(current.transactions.length),
-    occurredAt: fromWibDateTimeLocalValue(values.occurredAtLocal),
-    description: values.description.trim(),
-    category: values.category,
-    type: values.type,
-    amount: parsedAmount,
-    status: "tercatat",
-    officer: values.officer.trim(),
-    note: values.note.trim() ? values.note.trim() : undefined,
-  };
-
-  const savedToStorage = commitState({
-    transactions: [transaction, ...current.transactions],
-    tenants: current.tenants,
-    visitors: current.visitors,
-    productSales: current.productSales,
-    settings: current.settings,
+export async function addAdminTransaction(
+  values: TransactionFormValues
+): Promise<Transaction> {
+  const transaction = await mutate<Transaction>("/api/admin/transactions", {
+    method: "POST",
+    body: JSON.stringify(values),
   });
-
-  return { transaction, savedToStorage };
+  commit({ transactions: [transaction, ...snapshot.transactions] });
+  return transaction;
 }
 
-export function cancelAdminTransaction(
+export async function cancelAdminTransaction(
   id: string,
   reason: string
-): { target: Transaction | null; savedToStorage: boolean } {
-  const current = readClientSnapshot();
-  const target = current.transactions.find((tx) => tx.id === id) ?? null;
-  if (!target || target.status === "dibatalkan") {
-    return { target: null, savedToStorage: true };
-  }
+): Promise<Transaction | null> {
+  const target = snapshot.transactions.find((tx) => tx.id === id) ?? null;
+  if (!target || target.status === "dibatalkan") return null;
 
-  const cancelledAt = new Date().toISOString();
-  const nextTransactions = current.transactions.map((tx) =>
-    tx.id === id
-      ? {
-          ...tx,
-          status: "dibatalkan" as const,
-          cancelledAt,
-          cancelReason: reason,
-        }
-      : tx
+  const updated = await mutate<Transaction>(
+    `/api/admin/transactions/${encodeURIComponent(id)}/cancel`,
+    { method: "POST", body: JSON.stringify({ reason }) }
   );
-
-  const savedToStorage = commitState({
-    transactions: nextTransactions,
-    tenants: current.tenants,
-    visitors: current.visitors,
-    productSales: current.productSales,
-    settings: current.settings,
+  commit({
+    transactions: snapshot.transactions.map((tx) => (tx.id === id ? updated : tx)),
   });
-
-  return { target, savedToStorage };
+  return updated;
 }
 
-export function addAdminTenant(
-  input: Omit<Tenant, "id" | "createdAt" | "boothCode"> & {
-    boothCode?: string;
-    createdAt?: string;
-  }
-): { tenant: Tenant; savedToStorage: boolean } {
-  const current = readClientSnapshot();
-  const normalizedUsername = input.username?.trim().toLocaleLowerCase("id-ID");
-  const existingTenant = normalizedUsername
-    ? current.tenants.find(
-        (tenant) =>
-          tenant.username?.trim().toLocaleLowerCase("id-ID") === normalizedUsername
-      )
-    : undefined;
-  if (existingTenant) {
-    return { tenant: existingTenant, savedToStorage: true };
-  }
-
-  const seq = String(current.tenants.length + 1).padStart(3, "0");
-  const tenant: Tenant = {
-    ...input,
-    boothCode: input.boothCode ?? `T-${seq}`,
-    id: `TNT-${seq}`,
-    createdAt: input.createdAt ?? new Date().toISOString(),
-  };
-
-  const savedToStorage = commitState({
-    transactions: current.transactions,
-    tenants: [tenant, ...current.tenants],
-    visitors: current.visitors,
-    productSales: current.productSales,
-    settings: current.settings,
+export async function addAdminTenant(
+  input: Omit<Tenant, "id" | "createdAt" | "slug">
+): Promise<Tenant> {
+  const tenant = await mutate<Tenant>("/api/admin/tenants", {
+    method: "POST",
+    body: JSON.stringify(input),
   });
-
-  return { tenant, savedToStorage };
+  commit({ tenants: [tenant, ...snapshot.tenants] });
+  return tenant;
 }
 
-export function updateTenantStatus(
+export async function updateTenantStatus(
   id: string,
   status: TenantStatus,
   paid?: boolean
-): boolean {
-  const current = readClientSnapshot();
-  const nextTenants = current.tenants.map((t) =>
-    t.id === id ? { ...t, status, paid: paid ?? t.paid } : t
+): Promise<void> {
+  const updated = await mutate<Tenant>(
+    `/api/admin/tenants/${encodeURIComponent(id)}`,
+    { method: "PATCH", body: JSON.stringify({ status, paid }) }
   );
-  return commitState({
-    transactions: current.transactions,
-    tenants: nextTenants,
-    visitors: current.visitors,
-    productSales: current.productSales,
-    settings: current.settings,
-  });
+  commit({ tenants: snapshot.tenants.map((t) => (t.id === id ? updated : t)) });
 }
 
-export function updateAdminTenant(
+/** Edit data tenant (modal "Ubah" di halaman Tenants). Kolom yang tidak ada
+ * di DB (npm/prodi/username) diabaikan oleh API. */
+export async function updateAdminTenant(
   id: string,
   partial: Partial<Omit<Tenant, "id" | "createdAt">>
-): boolean {
-  const current = readClientSnapshot();
-  const nextTenants = current.tenants.map((t) =>
-    t.id === id ? { ...t, ...partial } : t
+): Promise<Tenant> {
+  const updated = await mutate<Tenant>(
+    `/api/admin/tenants/${encodeURIComponent(id)}`,
+    { method: "PATCH", body: JSON.stringify(partial) }
   );
-  return commitState({
-    transactions: current.transactions,
-    tenants: nextTenants,
-    visitors: current.visitors,
-    productSales: current.productSales,
-    settings: current.settings,
-  });
+  commit({ tenants: snapshot.tenants.map((t) => (t.id === id ? updated : t)) });
+  return updated;
 }
 
-export function deleteAdminTenant(id: string): boolean {
-  const current = readClientSnapshot();
-  const nextTenants = current.tenants.filter((t) => t.id !== id);
-  return commitState({
-    transactions: current.transactions,
-    tenants: nextTenants,
-    visitors: current.visitors,
-    productSales: current.productSales,
-    settings: current.settings,
-  });
+export async function deleteAdminTenant(id: string): Promise<void> {
+  await mutate<{ ok: boolean }>(
+    `/api/admin/tenants/${encodeURIComponent(id)}`,
+    { method: "DELETE" }
+  );
+  commit({ tenants: snapshot.tenants.filter((t) => t.id !== id) });
 }
 
-export function addAdminVisitor(
+export async function addAdminVisitor(
   input: Omit<VisitorLog, "id" | "checkedInAt">
-): { visitor: VisitorLog; savedToStorage: boolean } {
-  const current = readClientSnapshot();
-  const seq = String(current.visitors.length + 1).padStart(4, "0");
-  const visitor: VisitorLog = {
-    ...input,
-    id: `VIS-${seq}`,
-    checkedInAt: new Date().toISOString(),
-  };
-
-  const savedToStorage = commitState({
-    transactions: current.transactions,
-    tenants: current.tenants,
-    visitors: [visitor, ...current.visitors],
-    productSales: current.productSales,
-    settings: current.settings,
+): Promise<VisitorLog> {
+  const visitor = await mutate<VisitorLog>("/api/admin/visitors", {
+    method: "POST",
+    body: JSON.stringify(input),
   });
-
-  return { visitor, savedToStorage };
+  commit({ visitors: [visitor, ...snapshot.visitors] });
+  return visitor;
 }
 
-export function updateAdminSettings(partial: Partial<AdminSettings>): boolean {
-  const current = readClientSnapshot();
-  return commitState({
-    transactions: current.transactions,
-    tenants: current.tenants,
-    visitors: current.visitors,
-    productSales: current.productSales,
-    settings: {
-      ...current.settings,
-      ...partial,
-    },
+export async function updateAdminSettings(
+  partial: Partial<AdminSettings>
+): Promise<void> {
+  const updated = await mutate<AdminSettings>("/api/admin/settings", {
+    method: "PATCH",
+    body: JSON.stringify(partial),
   });
+  commit({ settings: updated });
 }
 
-export function resetAdminDemoData(): boolean {
-  return commitState({
-    transactions: INITIAL_TRANSACTIONS,
-    tenants: INITIAL_TENANTS,
-    visitors: INITIAL_VISITORS,
-    productSales: INITIAL_PRODUCT_SALES,
-    settings: INITIAL_SETTINGS,
-  });
+export async function resetAdminDemoData(): Promise<void> {
+  await mutate<{ ok: boolean }>("/api/admin/reset", { method: "POST" });
+  // Data berganti banyak, jadi muat ulang seluruh snapshot.
+  await load();
 }
 
 export function getAdminMetrics(state: AdminStoreState) {
@@ -641,9 +301,7 @@ export function getAdminMetrics(state: AdminStoreState) {
   };
 }
 
-/**
- * Computes Top Tenants sorted by highest transaction count and highest net revenue.
- */
+/** Peringkat tenant: jumlah transaksi tertinggi, lalu net revenue tertinggi. */
 export function getTopTenants(state: AdminStoreState): TopTenantRow[] {
   const byTenant = new Map<string, TopTenantRow>();
 
@@ -689,9 +347,7 @@ export function getTopTenants(state: AdminStoreState): TopTenantRow[] {
   );
 }
 
-/**
- * Returns all sold products ranked by quantity sold (desc), then total revenue (desc).
- */
+/** Produk terlaris: kuantitas terjual tertinggi, lalu revenue tertinggi. */
 export function getTopProducts(state: AdminStoreState): TopProductSummary[] {
   return [...state.productSales]
     .sort((a, b) => {
@@ -712,9 +368,7 @@ export function getTopProducts(state: AdminStoreState): TopProductSummary[] {
     }));
 }
 
-/**
- * Returns the single #1 best-selling product across all tenants.
- */
+/** Produk #1 terlaris lintas tenant. */
 export function getTopProduct(
   state: AdminStoreState
 ): TopProductSummary | null {

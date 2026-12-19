@@ -4,6 +4,10 @@ export type TransactionStatus = "tercatat" | "dibatalkan";
 
 export interface Transaction {
   id: string;
+  /** Nama tenant pemilik transaksi — ditampilkan di daftar (bukan uuid). */
+  tenantName: string;
+  /** Nama pemilik/PIC tenant — baris kedua di kolom tenant. */
+  tenantOwner: string;
   occurredAt: string; // ISO 8601 timestamp
   description: string;
   category: string;
@@ -275,64 +279,3 @@ export function validateTransactionForm(
   return errors;
 }
 
-export function generateTransactionId(existingCount: number): string {
-  const seq = String(existingCount + 1).padStart(4, "0");
-  return `GPE-${seq}`;
-}
-
-export const INITIAL_TRANSACTIONS: Transaction[] = [
-  {
-    id: "GPE-0001",
-    occurredAt: "2026-12-07T01:00:00.000Z", // 08:00 WIB
-    description: "Kas awal operasional hari pelaksanaan dari bendahara expo",
-    category: "Dana Operasional Awal",
-    type: "pemasukan",
-    amount: 2500000,
-    status: "tercatat",
-    officer: "Rina Wulandari",
-    note: "Diserahkan tunai di meja sekretariat utama.",
-  },
-  {
-    id: "GPE-0002",
-    occurredAt: "2026-12-07T01:45:00.000Z", // 08:45 WIB
-    description: "Pembelian konsumsi pagi panitia dan petugas registrasi (45 kotak)",
-    category: "Konsumsi Panitia & Tamu",
-    type: "pengeluaran",
-    amount: 675000,
-    status: "tercatat",
-    officer: "Bagas Pratama",
-    note: "Nota fisik #KT-104 sudah disimpan di map pengeluaran.",
-  },
-  {
-    id: "GPE-0003",
-    occurredAt: "2026-12-07T02:30:00.000Z", // 09:30 WIB
-    description: "Pelunasan kontribusi booth tenant klaster kuliner (3 tenant)",
-    category: "Tenant & Booth",
-    type: "pemasukan",
-    amount: 1500000,
-    status: "tercatat",
-    officer: "Rina Wulandari",
-    note: "Tenant B-04, B-05, dan B-06 masing-masing Rp 500.000.",
-  },
-  {
-    id: "GPE-0004",
-    occurredAt: "2026-12-07T03:15:00.000Z", // 10:15 WIB
-    description: "Sewa kabel rol tambahan dan lakban panggung aula",
-    category: "Operasional Booth & Panggung",
-    type: "pengeluaran",
-    amount: 185000,
-    status: "tercatat",
-    officer: "Dimas Saputra",
-  },
-  {
-    id: "GPE-0005",
-    occurredAt: "2026-12-07T04:10:00.000Z", // 11:10 WIB
-    description: "Pendaftaran tiket seminar sesi pagi (on the spot, 18 peserta)",
-    category: "Tiket & Registrasi",
-    type: "pemasukan",
-    amount: 540000,
-    status: "tercatat",
-    officer: "Nadia Putri",
-    note: "Tarif Rp 30.000 per peserta, rekap sesuai lembar absensi meja A.",
-  },
-];
