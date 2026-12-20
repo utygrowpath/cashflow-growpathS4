@@ -45,6 +45,7 @@ export interface ProductSaleRecord {
   productName: string;
   tenantId: string;
   tenantName: string;
+  tenantNumber: number | null;
   boothCode: string;
   category: string;
   unitPrice: number;
@@ -55,6 +56,7 @@ export interface ProductSaleRecord {
 
 export interface TopTenantRow {
   tenantId: string;
+  tenantNumber: number | null;
   boothCode: string;
   tenantName: string;
   category: string;
@@ -67,6 +69,7 @@ export interface TopProductSummary {
   id: string;
   productName: string;
   tenantName: string;
+  tenantNumber: number | null;
   boothCode: string;
   category: string;
   unitPrice: number;
@@ -309,6 +312,7 @@ export function getTopTenants(state: AdminStoreState): TopTenantRow[] {
   for (const tenant of state.tenants) {
     byTenant.set(tenant.id, {
       tenantId: tenant.id,
+      tenantNumber: tenant.tenantNumber ?? null,
       boothCode: tenant.boothCode,
       tenantName: tenant.name,
       category: tenant.cluster,
@@ -330,6 +334,7 @@ export function getTopTenants(state: AdminStoreState): TopTenantRow[] {
     } else {
       byTenant.set(sale.tenantId, {
         tenantId: sale.tenantId,
+        tenantNumber: sale.tenantNumber,
         boothCode: sale.boothCode,
         tenantName: sale.tenantName,
         category: sale.category,
@@ -360,6 +365,7 @@ export function getTopProducts(state: AdminStoreState): TopProductSummary[] {
       id: item.id,
       productName: item.productName,
       tenantName: item.tenantName,
+      tenantNumber: item.tenantNumber,
       boothCode: item.boothCode,
       category: item.category,
       unitPrice: item.unitPrice,

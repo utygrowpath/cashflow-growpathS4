@@ -4,10 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo } from "react";
 import { formatIDR } from "@/lib/cashflow";
+import { formatTenantNumber } from "@/lib/tenant";
 import {
   STORAGE_ERROR_COPY,
   useTenantPreview,
 } from "@/lib/tenant-preview";
+import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
 const SUMMARY = [
   { label: "Pemasukan", tone: "navy", icon: "income" },
@@ -55,7 +57,7 @@ function SummaryIcon({ name }: { name: (typeof SUMMARY)[number]["icon"] }) {
 export function TenantDashboard() {
   // Mobile-first seller dashboard, in the calm UTY direction: ENERGY 1 / RHYTHM 1 / MOTION 1.
   const snapshot = useTenantPreview();
-  const { data, storageError } = snapshot;
+  const { data, isLoaded, storageError } = snapshot;
   const latestTransactions = useMemo(() => data.transactions
     .filter((transaction) => transaction.status === "tercatat")
     .sort((left, right) => new Date(right.createdAt ?? 0).getTime() - new Date(left.createdAt ?? 0).getTime())
@@ -85,6 +87,16 @@ export function TenantDashboard() {
     String(totals.activeTransactions),
   ];
 
+  if (!isLoaded) {
+    return (
+      <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
+        <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:px-8 lg:py-6">
+          <RoleLoadingSkeleton role="tenant" layout="overview" label="Data dashboard tenant" />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
       <a href="#seller-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-royal-navy focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-white">
@@ -100,10 +112,6 @@ export function TenantDashboard() {
               <span className="block text-xs leading-4 text-descriptive">Cashflow Penjual</span>
             </span>
           </Link>
-          <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-terracotta/30 bg-terracotta/10 px-3 text-xs font-semibold text-terracotta">
-            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-terracotta" />
-            Terhubung
-          </span>
         </div>
       </header>
 
@@ -118,9 +126,13 @@ export function TenantDashboard() {
           <section aria-labelledby="welcome-title" className="relative isolate flex h-[224px] flex-col overflow-hidden rounded-2xl bg-terracotta p-5 text-soft-ivory sm:p-6">
             <Image src="/motif/motif2.png" alt="" width={200} height={200} className="pointer-events-none absolute -right-8 -top-8 -z-10 h-36 w-36 object-contain opacity-20" />
             <div className="relative">
-              <p className="text-sm font-medium text-white/90">Selamat datang kembali</p>
+              <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                <p className="text-white/90">Selamat datang</p>
+                <span aria-hidden="true" className="text-white/70">|</span>
+                <p className="text-white">{formatTenantNumber(data.tenantNumber)}</p>
+              </div>
               <h1 id="welcome-title" className="mt-1 text-2xl font-semibold tracking-tight text-white">{data.tenantName}</h1>
-              <p className="mt-1 text-sm text-white/90">{data.sellerName} <span className="px-1">·</span> Booth {data.booth}</p>
+              <p className="mt-1 text-sm text-white/90">{data.sellerName}</p>
             </div>
             <div className="relative mt-5 border-t border-white/25 pt-4">
               <p className="text-sm text-white/90">Saldo bersih</p>

@@ -5,6 +5,12 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { tenants } from "@/lib/db/schema";
 import { BuyerMenu } from "@/app/public/[tenantSlug]/BuyerMenu";
+import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
+
+interface PublicTenant {
+  name: string;
+  status: "aktif" | "menunggu" | "nonaktif";
+}
 
 /**
  * Halaman ini bergantung pada data tenant per slug (DB) — bukan kandidat
@@ -12,22 +18,36 @@ import { BuyerMenu } from "@/app/public/[tenantSlug]/BuyerMenu";
  */
 export const instant = false;
 
-async function findTenantName(slug: string): Promise<string | null> {
+async function findTenant(slug: string): Promise<PublicTenant | null> {
   const rows = await db
-    .select({ name: tenants.name })
+    .select({ name: tenants.name, status: tenants.status })
     .from(tenants)
     .where(eq(tenants.slug, slug))
     .limit(1);
-  return rows[0]?.name ?? null;
+  return rows[0] ?? null;
 }
 
 export async function generateMetadata({
   params,
 }: PageProps<"/public/[tenantSlug]">): Promise<Metadata> {
   const { tenantSlug } = await params;
-  const name = await findTenantName(tenantSlug);
-  if (!name) return { title: "Menu tenant tidak ditemukan | UTY Growpath Expo" };
-  return { title: `Menu ${name} | UTY Growpath Expo` };
+  const tenant = await findTenant(tenantSlug);
+  if (!tenant) return { title: "Menu tenant tidak ditemukan | UTY Growpath Expo" };
+  if (tenant.status !== "aktif") return { title: "Menu belum tersedia | UTY Growpath Expo" };
+  return { title: `Menu ${tenant.name} | UTY Growpath Expo` };
+}
+
+function UnavailableMenu() {
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-xl items-center px-5 py-12">
+      <section className="w-full rounded-2xl border border-warm-border bg-soft-ivory p-6 text-center sm:p-8">
+        <h1 className="text-xl font-semibold text-royal-navy">Menu belum tersedia</h1>
+        <p className="mt-2 text-sm leading-6 text-descriptive">
+          Tenant sedang menyiapkan atau menonaktifkan menu. Silakan coba lagi nanti.
+        </p>
+      </section>
+    </main>
+  );
 }
 
 async function BuyerMenuContent({
@@ -36,7 +56,9 @@ async function BuyerMenuContent({
   params: Promise<{ tenantSlug: string }>;
 }) {
   const { tenantSlug } = await params;
-  if (!(await findTenantName(tenantSlug))) notFound();
+  const tenant = await findTenant(tenantSlug);
+  if (!tenant) notFound();
+  if (tenant.status !== "aktif") return <UnavailableMenu />;
   return <BuyerMenu tenantSlug={tenantSlug} />;
 }
 
@@ -45,11 +67,7 @@ export default function BuyerMenuPage({
 }: PageProps<"/public/[tenantSlug]">) {
   return (
     <Suspense
-      fallback={
-        <div className="mx-auto max-w-3xl p-6 text-center text-sm text-descriptive">
-          Memuat menu tenant...
-        </div>
-      }
+      fallback={<main className="mx-auto min-h-dvh max-w-3xl p-6"><RoleLoadingSkeleton role="buyer" layout="menu" label="Menu tenant" /></main>}
     >
       <BuyerMenuContent params={params} />
     </Suspense>

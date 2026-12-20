@@ -1,8 +1,8 @@
 import React from "react";
 
 interface RoleLoadingSkeletonProps {
-  role?: "admin" | "tenant";
-  layout?: "table" | "chart" | "profile" | "dashboard";
+  role?: string;
+  layout?: string;
   label?: string;
 }
 

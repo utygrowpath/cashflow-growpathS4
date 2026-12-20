@@ -3,13 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { FormEvent } from "react";
+import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
 import {
   acceptTenantOrder,
-  placePublicOrder,
   rejectTenantOrder,
-  reloadTenantPreview,
   STORAGE_ERROR_COPY,
   takeOrderToOpen,
   useTenantPreview,
@@ -53,7 +52,7 @@ function statusStyle(status: TenantOrder["status"]) {
 }
 
 export function TenantOrders() {
-  const { data, storageError } = useTenantPreview();
+  const { data, isLoaded, storageError } = useTenantPreview();
   const [filter, setFilter] = useState<OrderFilter>("semua");
   const [feedback, setFeedback] = useState<TenantFeedback | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<TenantOrder | null>(null);
@@ -151,32 +150,6 @@ export function TenantOrders() {
     });
   }
 
-  function simulateIncomingOrder() {
-    const products = data.products.filter((product) => product.active && product.stock > 0).slice(0, 2);
-    if (products.length === 0) {
-      setFeedback({ tone: "error", title: "Belum ada menu tersedia", message: "Aktifkan produk dengan stok agar dapat membuat pesanan." });
-      return;
-    }
-    if (!data.slug) {
-      setFeedback({ tone: "error", title: "Slug tenant tidak tersedia", message: "Muat ulang halaman lalu coba lagi." });
-      return;
-    }
-
-    // Lewat endpoint publik yang sama dengan pembeli, supaya stok benar-benar
-    // terpotong dan nomor pesanan terbit dari penghitung server.
-    void placePublicOrder(
-      data.slug,
-      products.map((product) => ({ productId: product.id, quantity: 1 })),
-    )
-      .then(() => reloadTenantPreview())
-      .then(() => {
-        setFeedback({ tone: "success", title: "Pesanan masuk", message: "Pesanan tercatat dan menunggu verifikasi." });
-      })
-      .catch((error: unknown) => {
-        setFeedback({ tone: "error", title: "Pesanan gagal", message: error instanceof Error ? error.message : "Coba lagi." });
-      });
-  }
-
   function openRejectForm(order: TenantOrder) {
     setRejectionReason("");
     setFormError("");
@@ -197,6 +170,16 @@ export function TenantOrders() {
     setSaving(false);
     setRejectingOrder(null);
     setRejectionReason("");
+  }
+
+  if (!isLoaded) {
+    return (
+      <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
+        <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:px-8 lg:py-6">
+          <RoleLoadingSkeleton role="tenant" layout="table" label="Data pesanan" />
+        </main>
+      </div>
+    );
   }
 
   return (
@@ -221,7 +204,6 @@ export function TenantOrders() {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 id="orders-title" className="text-2xl font-semibold tracking-tight text-royal-navy">Pesanan</h1>
-          <button type="button" onClick={simulateIncomingOrder} className="min-h-11 rounded-xl border border-royal-navy px-3 text-sm font-semibold text-royal-navy hover:bg-royal-navy/5">Simulasikan pesanan</button>
         </div>
 
         <section aria-labelledby="order-list-title" className="space-y-4">

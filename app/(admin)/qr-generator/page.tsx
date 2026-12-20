@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { useAdminStore } from "@/app/(admin)/lib/admin-store";
+import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
 interface QrMatrix {
   size: number;
@@ -127,13 +128,7 @@ export default function QrGeneratorPage() {
   }
 
   if (!isLoaded) {
-    return (
-      <section className="rounded-2xl border border-warm-border bg-soft-ivory p-8 text-center">
-        <p className="text-sm font-medium text-charcoal">
-          Memuat data tenant...
-        </p>
-      </section>
-    );
+    return <RoleLoadingSkeleton role="admin" layout="form" label="Data tenant untuk QR" />;
   }
 
   return (

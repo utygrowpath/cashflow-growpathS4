@@ -95,7 +95,11 @@ export const tenants = pgTable(
     paymentMethod: text("payment_method").notNull().default("QRIS"),
     createdAt,
   },
-  (t) => [index("idx_tenants_status").on(t.status)],
+  (t) => [
+    index("idx_tenants_status").on(t.status),
+    uniqueIndex("tenants_tenant_number_unique").on(t.tenantNumber),
+    uniqueIndex("tenants_username_unique").on(t.username),
+  ],
 );
 
 export const products = pgTable(
