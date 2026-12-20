@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Tenant,
   TenantStatus,
@@ -10,7 +10,9 @@ import {
   useAdminStore,
 } from "@/app/(admin)/lib/admin-store";
 import { errorMessage } from "@/lib/api";
-import { TENANT_TYPE_LABELS, type TenantType } from "@/lib/tenant";
+import { formatPhoneDisplay } from "@/lib/cashflow";
+import { CLUSTER_OPTIONS, formatTenantNumber, TENANT_TYPE_LABELS, type TenantType } from "@/lib/tenant";
+import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
 function formatShortDate(iso: string): string {
   const date = new Date(iso);
@@ -38,21 +40,18 @@ function statusBadgeClass(status: TenantStatus): string {
   return "bg-slate-100 text-slate-600 border-slate-200";
 }
 
-/** Nilai enum `cluster` di DB — input kategori bebas harus cocok salah satu. */
-const CLUSTERS = [
-  "Kuliner",
-  "Kriya & Kreatif",
-  "Teknologi & Karier",
-  "UMKM Binaan",
-  "Sponsor & Mitra",
-] as const;
+/** Nilai enum `cluster` di DB — satu sumber dari lib/tenant.ts. */
+const CLUSTERS = CLUSTER_OPTIONS;
 
 export default function TenantsPage() {
-  const { isLoaded, tenants, transactions, settings } = useAdminStore();
+  const { isLoaded, tenants, settings } = useAdminStore();
   const hideData = settings.previewHideData;
-  const [today, setToday] = useState<string | null>(null);
   const visibleTenants = useMemo(
-    () => (hideData ? [] : tenants),
+    () => (hideData ? [] : [...tenants].sort((left, right) => {
+      if (left.tenantNumber == null) return right.tenantNumber == null ? left.name.localeCompare(right.name) : 1;
+      if (right.tenantNumber == null) return -1;
+      return left.tenantNumber - right.tenantNumber || left.name.localeCompare(right.name);
+    })),
     [hideData, tenants]
   );
 
@@ -60,6 +59,9 @@ export default function TenantsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTenantId, setEditingTenantId] = useState<string | null>(null);
   const [detailTenant, setDetailTenant] = useState<Tenant | null>(null);
+  const [tenantToDelete, setTenantToDelete] = useState<Tenant | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Form state matching table columns
   const [tenantType, setTenantType] = useState<TenantType | "">("");
@@ -71,47 +73,47 @@ export default function TenantsPage() {
   const [username, setUsername] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState<TenantStatus>("aktif");
+  const [tenantNumber, setTenantNumber] = useState("");
   const [tenantTypeOpen, setTenantTypeOpen] = useState(false);
   const [activeTenantTypeIndex, setActiveTenantTypeIndex] = useState(0);
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [activeCategoryIndex, setActiveCategoryIndex] = useState(0);
   const [statusOpen, setStatusOpen] = useState(false);
   const [activeStatusIndex, setActiveStatusIndex] = useState(0);
+  const categoryButtonRef = useRef<HTMLButtonElement>(null);
+  const categoryOptionRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
   const [contact, setContact] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      setToday(new Date().toISOString().slice(0, 10));
-    }, 0);
-    return () => window.clearTimeout(timeoutId);
-  }, []);
+    if (categoryOpen) categoryOptionRefs.current[activeCategoryIndex]?.focus();
+  }, [categoryOpen, activeCategoryIndex]);
+
+  useEffect(() => {
+    const dialog = deleteDialogRef.current;
+    if (!dialog) return;
+    if (tenantToDelete && !dialog.open) dialog.showModal();
+    if (!tenantToDelete && dialog.open) dialog.close();
+  }, [tenantToDelete]);
 
   const filteredTenants = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return visibleTenants;
     return visibleTenants.filter((t) => {
-      const hay = `${t.tenantType ?? ""} ${t.username ?? ""} ${t.npm ?? ""} ${t.picName} ${t.email ?? ""} ${t.prodi ?? ""} ${t.name} ${t.cluster} ${t.contact} ${t.status}`.toLowerCase();
+      const hay = `${t.tenantType ?? ""} ${t.tenantNumber ?? ""} ${t.username ?? ""} ${t.npm ?? ""} ${t.picName} ${t.email ?? ""} ${t.prodi ?? ""} ${t.name} ${t.cluster} ${t.contact} ${t.status}`.toLowerCase();
       return hay.includes(q);
     });
   }, [visibleTenants, search]);
 
-  const todayTransactingTenants = useMemo(() => {
-    if (hideData || !today) return 0;
-    const tenantNames = new Set(
-      transactions
-        .filter((tx) => tx.occurredAt.slice(0, 10) === today)
-        .map((tx) => (tx.description ?? "").toLowerCase())
-    );
-    const activeMatched = visibleTenants.filter((t) =>
-      Array.from(tenantNames).some((title) => title.includes(t.name.toLowerCase()))
-    ).length;
-    return activeMatched > 0
-      ? activeMatched
-      : visibleTenants.filter((t) => t.status === "aktif").length;
-  }, [hideData, today, transactions, visibleTenants]);
+  const activeTenantCount = useMemo(
+    () => visibleTenants.filter((t) => t.status === "aktif").length,
+    [visibleTenants]
+  );
 
-  const unsetupCount = useMemo(
-    () => visibleTenants.filter((t) => t.hasProducts === false).length,
+  const inactiveTenantCount = useMemo(
+    () => visibleTenants.filter((t) => t.status !== "aktif").length,
     [visibleTenants]
   );
 
@@ -125,7 +127,9 @@ export default function TenantsPage() {
     setName("");
     setUsername("");
     setCategory("");
+    setCategoryOpen(false);
     setStatus("aktif");
+    setTenantNumber("");
     setContact("");
     setFormError(null);
   }
@@ -145,7 +149,10 @@ export default function TenantsPage() {
     setName(tenant.name);
     setUsername(tenant.username ?? "");
     setCategory(tenant.cluster);
+    setCategoryOpen(false);
+    setActiveCategoryIndex(Math.max(0, CLUSTERS.indexOf(tenant.cluster as (typeof CLUSTERS)[number])));
     setStatus(tenant.status);
+    setTenantNumber(tenant.tenantNumber == null ? "" : String(tenant.tenantNumber));
     setContact(tenant.contact === "-" ? "" : tenant.contact);
     setFormError(null);
     setIsModalOpen(true);
@@ -176,25 +183,38 @@ export default function TenantsPage() {
       setFormError(`Klaster tidak dikenal. Gunakan salah satu: ${CLUSTERS.join(", ")}.`);
       return;
     }
+    const parsedTenantNumber = tenantNumber.trim() ? Number(tenantNumber) : null;
+    if (parsedTenantNumber !== null && (!Number.isSafeInteger(parsedTenantNumber) || parsedTenantNumber < 1)) {
+      setFormError("Nomor tenant harus berupa bilangan bulat positif.");
+      return;
+    }
+    if (
+      parsedTenantNumber !== null &&
+      tenants.some((tenant) => tenant.tenantNumber === parsedTenantNumber && tenant.id !== editingTenantId)
+    ) {
+      setFormError("Nomor tenant sudah dipakai tenant lain.");
+      return;
+    }
 
     try {
       if (editingTenantId) {
         await updateAdminTenant(editingTenantId, {
           tenantType,
-          username: username.trim() || undefined,
           npm: tenantType === "kwu" ? npm.trim() : undefined,
           picName: picName.trim(),
           email: email.trim(),
           prodi: tenantType === "kwu" ? prodi.trim() : undefined,
           name: name.trim(),
           cluster: category.trim(),
+          tenantNumber: parsedTenantNumber,
           status,
           contact: contact.trim() || "-",
         });
         setFeedback(`Data tenant ${name.trim()} berhasil diperbarui.`);
       } else {
         const tenant = await addAdminTenant({
-          boothCode: `T-${String(tenants.length + 1).padStart(2, "0")}`,
+          boothCode: "",
+          tenantNumber: parsedTenantNumber,
           tenantType,
           username: username.trim() || undefined,
           npm: tenantType === "kwu" ? npm.trim() : undefined,
@@ -220,22 +240,23 @@ export default function TenantsPage() {
     setIsModalOpen(false);
   }
 
-  async function handleDelete(tenant: Tenant) {
+  async function confirmDelete() {
+    if (!tenantToDelete || isDeleting) return;
+    setIsDeleting(true);
     try {
-      await deleteAdminTenant(tenant.id);
+      await deleteAdminTenant(tenantToDelete.id);
     } catch (error) {
-      setFeedback(errorMessage(error));
+      setDeleteError(errorMessage(error));
       return;
+    } finally {
+      setIsDeleting(false);
     }
-    setFeedback(`Tenant ${tenant.name} berhasil dihapus.`);
+    setTenantToDelete(null);
+    setFeedback(`Tenant ${tenantToDelete.name} berhasil dihapus.`);
   }
 
   if (!isLoaded) {
-    return (
-      <section className="rounded-2xl border border-warm-border bg-soft-ivory p-8 text-center">
-        <p className="text-sm font-medium text-charcoal">Memuat data tenant...</p>
-      </section>
-    );
+    return <RoleLoadingSkeleton role="admin" layout="table" label="Data tenant" />;
   }
 
   return (
@@ -282,7 +303,7 @@ export default function TenantsPage() {
               Tenant Aktif
             </p>
             <p className="mt-1.5 text-2xl font-bold text-white">
-              {todayTransactingTenants}
+              {activeTenantCount}
             </p>
           </div>
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white">
@@ -306,7 +327,7 @@ export default function TenantsPage() {
           <div>
             <p className="text-xs font-medium text-white/80">Tenant Non-Aktif</p>
             <p className="mt-1.5 text-2xl font-bold text-white">
-              {unsetupCount}
+              {inactiveTenantCount}
             </p>
           </div>
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white">
@@ -405,6 +426,7 @@ export default function TenantsPage() {
             <thead>
               <tr className="border-b border-warm-border bg-soft-ivory/60 text-[11px] font-semibold uppercase tracking-wider text-descriptive">
                 <th className="px-4 py-3.5">JENIS TENANT</th>
+                <th className="px-4 py-3.5">NO. TENANT</th>
                 <th className="px-4 py-3.5">NAMA PEMILIK</th>
                 <th className="px-4 py-3.5">NAMA USAHA</th>
                 <th className="px-4 py-3.5">KATEGORI</th>
@@ -417,7 +439,7 @@ export default function TenantsPage() {
               {filteredTenants.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     className="px-4 py-10 text-center text-sm text-descriptive"
                   >
                     Belum ada data tenant yang sesuai.
@@ -434,13 +456,11 @@ export default function TenantsPage() {
                         ? TENANT_TYPE_LABELS[tenant.tenantType]
                         : "Belum ditentukan"}
                     </td>
+                    <td className="px-4 py-3.5 font-medium text-charcoal">
+                      {tenant.tenantNumber == null ? "Belum ditentukan" : formatTenantNumber(tenant.tenantNumber)}
+                    </td>
                     <td className="px-4 py-3.5 text-charcoal">
                       <p className="font-medium">{tenant.picName}</p>
-                      {tenant.username && (
-                        <p className="mt-0.5 text-xs text-descriptive">
-                          @{tenant.username}
-                        </p>
-                      )}
                     </td>
                     <td className="px-4 py-3.5 font-medium text-charcoal">
                       {tenant.name}
@@ -449,7 +469,7 @@ export default function TenantsPage() {
                       {tenant.cluster || "-"}
                     </td>
                     <td className="px-4 py-3.5 text-descriptive">
-                      {tenant.contact}
+                      {formatPhoneDisplay(tenant.contact)}
                     </td>
                     <td className="px-4 py-3.5">
                       <span
@@ -500,7 +520,10 @@ export default function TenantsPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(tenant)}
+                          onClick={() => {
+                            setDeleteError(null);
+                            setTenantToDelete(tenant);
+                          }}
                           aria-label={`Hapus ${tenant.name}`}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-warm-border text-red-500 transition-colors hover:bg-red-50 cursor-pointer"
                         >
@@ -564,6 +587,20 @@ export default function TenantsPage() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
+                  <label htmlFor="tenant-number" className="mb-1 block text-xs font-medium text-charcoal">No. Tenant</label>
+                  <input
+                    id="tenant-number"
+                    type="number"
+                    min={1}
+                    step={1}
+                    inputMode="numeric"
+                    value={tenantNumber}
+                    onChange={(event) => setTenantNumber(event.target.value)}
+                    placeholder="Belum ditentukan"
+                    className="w-full rounded-xl border border-warm-border px-3 py-2 text-sm text-charcoal focus:border-royal-navy focus:outline-none"
+                  />
+                </div>
+                <div>
                   <label htmlFor="tenant-type" className="mb-1 block text-xs font-medium text-charcoal">Jenis Tenant</label>
                   <div className="relative">
                     <button
@@ -574,6 +611,7 @@ export default function TenantsPage() {
                       onClick={() => {
                         setActiveTenantTypeIndex(tenantType === "umum" ? 1 : 0);
                         setTenantTypeOpen((prev) => !prev);
+                        setCategoryOpen(false);
                         setStatusOpen(false);
                       }}
                       className="flex h-10 w-full items-center justify-between rounded-xl border border-warm-border bg-soft-ivory pl-3 pr-0 text-left text-sm transition-colors hover:border-royal-navy cursor-pointer"
@@ -690,17 +728,26 @@ export default function TenantsPage() {
                   </div>
                 )}
 
-                <div>
-                  <label htmlFor="tenant-username" className="mb-1 block text-xs font-medium text-charcoal">Username</label>
-                  <input
-                    id="tenant-username"
-                    type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Opsional untuk akun manual"
-                    className="w-full rounded-xl border border-warm-border px-3 py-2 text-sm text-charcoal focus:border-royal-navy focus:outline-none"
-                  />
-                </div>
+                {editingTenantId ? (
+                  <div>
+                    <span className="mb-1 block text-xs font-medium text-charcoal">Username</span>
+                    <p className="flex min-h-10 items-center rounded-xl border border-warm-border bg-warm-cream px-3 text-sm text-charcoal">
+                      {username ? `@${username}` : "Belum ada username"}
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <label htmlFor="tenant-username" className="mb-1 block text-xs font-medium text-charcoal">Username</label>
+                    <input
+                      id="tenant-username"
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="Opsional untuk akun manual"
+                      className="w-full rounded-xl border border-warm-border px-3 py-2 text-sm text-charcoal focus:border-royal-navy focus:outline-none"
+                    />
+                  </div>
+                )}
 
                 <div>
                   <label htmlFor="tenant-business-name" className="mb-1 block text-xs font-medium text-charcoal">Nama Usaha</label>
@@ -717,21 +764,89 @@ export default function TenantsPage() {
 
                 <div>
                   <label htmlFor="tenant-category" className="mb-1 block text-xs font-medium text-charcoal">Kategori Usaha</label>
-                  <input
-                    id="tenant-category"
-                    type="text"
-                    required
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    placeholder="Contoh: Kuliner"
-                    list="tenant-cluster-options"
-                    className="w-full rounded-xl border border-warm-border px-3 py-2 text-sm text-charcoal focus:border-royal-navy focus:outline-none"
-                  />
-                  <datalist id="tenant-cluster-options">
-                    {CLUSTERS.map((c) => (
-                      <option key={c} value={c} />
-                    ))}
-                  </datalist>
+                  <div className="relative">
+                    <button
+                      ref={categoryButtonRef}
+                      id="tenant-category"
+                      type="button"
+                      aria-haspopup="listbox"
+                      aria-expanded={categoryOpen}
+                      onClick={() => {
+                        setActiveCategoryIndex(Math.max(0, CLUSTERS.indexOf(category as (typeof CLUSTERS)[number])));
+                        setCategoryOpen((previous) => !previous);
+                        setTenantTypeOpen(false);
+                        setStatusOpen(false);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                          event.preventDefault();
+                          setActiveCategoryIndex(Math.max(0, CLUSTERS.indexOf(category as (typeof CLUSTERS)[number])));
+                          setCategoryOpen(true);
+                        }
+                      }}
+                      className="flex h-10 w-full items-center justify-between rounded-xl border border-warm-border bg-soft-ivory pl-3 pr-0 text-left text-sm transition-colors hover:border-royal-navy cursor-pointer"
+                    >
+                      <span className={category ? "text-charcoal" : "text-descriptive"}>
+                        {category || "Pilih kategori usaha"}
+                      </span>
+                      <span aria-hidden="true" className="flex h-10 w-9 shrink-0 items-center justify-center rounded-r-[11px] border-l border-warm-border bg-warm-cream text-royal-navy">
+                        <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                          <path d={categoryOpen ? "m5 12.5 5-5 5 5" : "m5 7.5 5 5 5-5"} />
+                        </svg>
+                      </span>
+                    </button>
+                    {categoryOpen && (
+                      <div
+                        role="listbox"
+                        aria-labelledby="tenant-category"
+                        className="absolute inset-x-0 top-full z-30 mt-1.5 max-h-56 space-y-1 overflow-y-auto rounded-xl border border-warm-border bg-soft-ivory p-1.5 shadow-lg"
+                      >
+                        {CLUSTERS.map((option, index) => {
+                          const selected = category === option;
+                          const active = activeCategoryIndex === index;
+                          return (
+                            <div
+                              key={option}
+                              ref={(element) => { categoryOptionRefs.current[index] = element; }}
+                              role="option"
+                              aria-selected={selected}
+                              tabIndex={active ? 0 : -1}
+                              onFocus={() => setActiveCategoryIndex(index)}
+                              onMouseEnter={() => setActiveCategoryIndex(index)}
+                              onClick={() => {
+                                setCategory(option);
+                                setCategoryOpen(false);
+                                categoryButtonRef.current?.focus();
+                              }}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter" || event.key === " ") {
+                                  event.preventDefault();
+                                  setCategory(option);
+                                  setCategoryOpen(false);
+                                  categoryButtonRef.current?.focus();
+                                } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                                  event.preventDefault();
+                                  const direction = event.key === "ArrowDown" ? 1 : -1;
+                                  const nextIndex = (index + direction + CLUSTERS.length) % CLUSTERS.length;
+                                  setActiveCategoryIndex(nextIndex);
+                                  categoryOptionRefs.current[nextIndex]?.focus();
+                                } else if (event.key === "Escape") {
+                                  setCategoryOpen(false);
+                                  categoryButtonRef.current?.focus();
+                                }
+                              }}
+                              className={`flex min-h-9 cursor-pointer items-center justify-between rounded-lg px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-amber-focus ${
+                                active ? "bg-royal-navy text-white" : "text-charcoal hover:bg-warm-cream"
+                              }`}
+                            >
+                              <span>{option}</span>
+                              {selected && <span aria-hidden="true" className="font-semibold">✓</span>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div>
@@ -747,6 +862,7 @@ export default function TenantsPage() {
                         setActiveStatusIndex(Math.max(0, idx));
                         setStatusOpen((prev) => !prev);
                         setTenantTypeOpen(false);
+                        setCategoryOpen(false);
                       }}
                       className="flex h-10 w-full items-center justify-between rounded-xl border border-warm-border bg-soft-ivory pl-3 pr-0 text-left text-sm transition-colors hover:border-royal-navy cursor-pointer"
                     >
@@ -861,6 +977,12 @@ export default function TenantsPage() {
 
             <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
               <div>
+                <dt className="text-xs text-descriptive">No. Tenant</dt>
+                <dd className="mt-0.5 font-medium text-charcoal">
+                  {formatTenantNumber(detailTenant.tenantNumber)}
+                </dd>
+              </div>
+              <div>
                 <dt className="text-xs text-descriptive">Jenis Tenant</dt>
                 <dd className="mt-0.5 font-medium text-charcoal">
                   {detailTenant.tenantType
@@ -923,7 +1045,7 @@ export default function TenantsPage() {
               <div>
                 <dt className="text-xs text-descriptive">Telepon</dt>
                 <dd className="mt-0.5 text-charcoal">
-                  {detailTenant.contact || "-"}
+                  {formatPhoneDisplay(detailTenant.contact || "-")}
                 </dd>
               </div>
               <div className="sm:col-span-2">
@@ -946,6 +1068,54 @@ export default function TenantsPage() {
           </div>
         </div>
       )}
+
+      <dialog
+        ref={deleteDialogRef}
+        aria-labelledby="tenant-delete-title"
+        aria-describedby="tenant-delete-description"
+        onClose={() => setTenantToDelete(null)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget && !isDeleting) {
+            setTenantToDelete(null);
+          }
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-warm-border bg-soft-ivory p-0 text-charcoal shadow-xl backdrop:bg-charcoal/55"
+      >
+        {tenantToDelete && (
+          <section className="p-5 sm:p-6">
+            <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-full bg-terracotta/10 text-terracotta">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-6 w-6">
+                <path d="M12 8v4m0 4h.01" />
+                <path d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+              </svg>
+            </span>
+            <h2 id="tenant-delete-title" className="mt-4 text-lg font-semibold text-charcoal">Hapus tenant?</h2>
+            <p id="tenant-delete-description" className="mt-2 text-sm leading-6 text-descriptive">
+              Anda akan menghapus <span className="font-semibold text-charcoal">{tenantToDelete.name}</span>. Produk, pesanan, dan transaksi terkait juga akan terhapus. Tindakan ini tidak dapat dibatalkan.
+            </p>
+            {deleteError && <p role="alert" className="mt-3 rounded-xl border border-terracotta/40 bg-white px-3 py-2 text-sm text-terracotta">{deleteError}</p>}
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setTenantToDelete(null)}
+                disabled={isDeleting}
+                className="min-h-11 rounded-xl border border-warm-border bg-white px-4 text-sm font-medium text-charcoal hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmDelete()}
+                disabled={isDeleting}
+                className="min-h-11 rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isDeleting ? "Menghapus..." : "Ya, hapus tenant"}
+              </button>
+            </div>
+          </section>
+        )}
+      </dialog>
     </div>
   );
 }

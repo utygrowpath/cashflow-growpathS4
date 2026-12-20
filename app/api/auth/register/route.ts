@@ -1,11 +1,17 @@
 import { db } from "@/lib/db/client";
 import { nextCode, uniqueSlug } from "@/lib/db/ids";
-import { tenants, users } from "@/lib/db/schema";
+import { tenants, tenantTypeEnum, users } from "@/lib/db/schema";
 import { hashPassword } from "@/lib/auth/password";
 import { setSession } from "@/lib/auth/guard";
 import { pgError } from "@/lib/db/errors";
+import {
+  BUSINESS_CATEGORIES,
+  BUSINESS_CATEGORY_LABELS,
+  type BusinessCategory,
+} from "@/lib/tenant";
 
-const CATEGORIES = ["kuliner", "kerajinan", "jasa", "bisnis-digital", "industri"] as const;
+type TenantType = (typeof tenantTypeEnum.enumValues)[number];
+const CATEGORY_VALUES = BUSINESS_CATEGORIES.map((item) => item.value) as readonly string[];
 
 const fail = (error: string) => Response.json({ error }, { status: 400 });
 
@@ -21,6 +27,9 @@ export async function POST(request: Request) {
     return fail("Permintaan tidak valid.");
   }
 
+  const tenantType = text(body, "tenantType");
+  const npm = text(body, "npm");
+  const prodi = text(body, "prodi");
   const name = text(body, "name");
   const businessName = text(body, "businessName");
   const phone = text(body, "phone");
@@ -30,14 +39,23 @@ export async function POST(request: Request) {
   const password = text(body, "password");
   const confirmation = text(body, "confirmation");
 
+  if (!(tenantTypeEnum.enumValues as readonly string[]).includes(tenantType)) {
+    return fail("Pilih jenis tenant terlebih dahulu.");
+  }
+  if (tenantType === "kwu" && (npm.length < 2 || prodi.length < 2)) {
+    return fail("NPM dan program studi wajib diisi untuk tenant KWU.");
+  }
   if (name.length < 2) return fail("Nama pemilik minimal 2 karakter.");
   if (businessName.length < 2) return fail("Nama usaha minimal 2 karakter.");
   if (!phone) return fail("No. telepon wajib diisi.");
-  if (!(CATEGORIES as readonly string[]).includes(category)) return fail("Pilih kategori usaha terlebih dahulu.");
+  if (!CATEGORY_VALUES.includes(category)) return fail("Pilih kategori usaha terlebih dahulu.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Format email tidak valid.");
   if (username.length < 3) return fail("Username minimal 3 karakter.");
   if (password.length < 8) return fail("Password minimal 8 karakter.");
   if (password !== confirmation) return fail("Konfirmasi password belum sama.");
+
+  const businessCategory = category as BusinessCategory;
+  const cluster = BUSINESS_CATEGORY_LABELS[businessCategory];
 
   const code = await nextCode("TNT", "TNT", 3);
   const slug = await uniqueSlug(businessName);
@@ -57,11 +75,15 @@ export async function POST(request: Request) {
           .values({
             code,
             userId: user.id,
+            tenantType: tenantType as TenantType,
+            npm: tenantType === "kwu" ? npm : null,
+            prodi: tenantType === "kwu" ? prodi : null,
             name: businessName,
             ownerName: name,
             phone,
             email,
-            businessCategory: category as (typeof CATEGORIES)[number],
+            businessCategory,
+            cluster,
             slug: attempt === 0 ? slug : `${slug}-${Date.now().toString(36)}`,
             status: "menunggu",
           })

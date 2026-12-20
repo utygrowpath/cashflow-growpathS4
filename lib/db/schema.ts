@@ -19,19 +19,20 @@ import {
  */
 export const userRoleEnum = pgEnum("user_role", ["admin", "tenant"]);
 export const tenantStatusEnum = pgEnum("tenant_status", ["aktif", "menunggu", "nonaktif"]);
+export const tenantTypeEnum = pgEnum("tenant_type", ["kwu", "umum"]);
 export const businessCategoryEnum = pgEnum("business_category", [
   "kuliner",
   "kerajinan",
+  "industri-digital",
   "jasa",
   "bisnis-digital",
-  "industri",
 ]);
 export const clusterEnum = pgEnum("cluster", [
   "Kuliner",
-  "Kriya & Kreatif",
-  "Teknologi & Karier",
-  "UMKM Binaan",
-  "Sponsor & Mitra",
+  "Kerajinan",
+  "Industri Digital",
+  "Jasa",
+  "Bisnis Digital",
 ]);
 export const productCategoryEnum = pgEnum("product_category", [
   "Makanan & Minuman",
@@ -77,10 +78,15 @@ export const tenants = pgTable(
     orderSeq: integer("order_seq").notNull().default(0),
     name: text("name").notNull(),
     ownerName: text("owner_name").notNull(),
+    username: text("username"),
     phone: text("phone"),
     email: text("email"),
     businessCategory: businessCategoryEnum("business_category"),
     cluster: clusterEnum("cluster"),
+    tenantType: tenantTypeEnum("tenant_type"),
+    npm: text("npm"),
+    prodi: text("prodi"),
+    tenantNumber: integer("tenant_number"),
     boothCode: text("booth_code").unique(),
     slug: text("slug").notNull().unique(),
     feeAmount: bigint("fee_amount", { mode: "number" }).notNull().default(0),

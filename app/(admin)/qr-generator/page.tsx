@@ -10,14 +10,6 @@ interface QrMatrix {
   cells: { r: number; c: number }[];
 }
 
-function toTenantSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
-
 function createScannableQrMatrix(payload: string): QrMatrix {
   const qr = QRCode.create(payload, { errorCorrectionLevel: "M" });
   const size = qr.modules.size;
@@ -62,9 +54,7 @@ export default function QrGeneratorPage() {
     );
   }, [selectedTenantId, visibleTenants]);
 
-  const tenantSlug = selectedTenant
-    ? toTenantSlug(selectedTenant.name)
-    : "tenant-expo";
+  const tenantSlug = selectedTenant?.slug || "tenant-expo";
 
   const menuPath = `/public/${tenantSlug}`;
   const menuUrl = `${origin}${menuPath}`;

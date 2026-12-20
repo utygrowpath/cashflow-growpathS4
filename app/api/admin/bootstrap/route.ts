@@ -3,7 +3,8 @@ import type { ProductSaleRecord, VisitorLog } from "@/app/(admin)/lib/admin-stor
 import { requireRole } from "@/lib/auth/guard";
 import { db } from "@/lib/db/client";
 import { toSettings, toTenant, toTransaction } from "@/lib/db/mappers";
-import { settings, tenantTransactions, tenants } from "@/lib/db/schema";
+import { products, settings, tenantTransactions, tenants, users } from "@/lib/db/schema";
+import { formatBusinessCategory } from "@/lib/tenant";
 
 interface PesertaRow {
   id: number;
@@ -16,8 +17,9 @@ interface PesertaRow {
 interface ProductSaleRow {
   id: string;
   name: string;
-  tenant_id: string;
+  tenant_code: string;
   tenant_name: string;
+  tenant_number: number | null;
   booth_code: string | null;
   category: string;
   unit_price: string | number;
@@ -32,7 +34,7 @@ interface ProductSaleRow {
  */
 async function fetchProductSales(): Promise<ProductSaleRecord[]> {
   const rows = (await db.execute(sql`
-    SELECT p.id, p.name, p.tenant_id, t.name AS tenant_name, t.booth_code, p.category,
+    SELECT p.id, p.name, t.code AS tenant_code, t.name AS tenant_name, t.tenant_number, t.booth_code, p.category,
            p.price AS unit_price,
            CAST(SUM(oi.quantity) AS integer) AS quantity_sold,
            CAST(COUNT(DISTINCT o.id) AS integer) AS order_count
@@ -46,8 +48,9 @@ async function fetchProductSales(): Promise<ProductSaleRecord[]> {
   return rows.map((row) => ({
     id: row.id,
     productName: row.name,
-    tenantId: row.tenant_id,
+    tenantId: row.tenant_code,
     tenantName: row.tenant_name,
+    tenantNumber: row.tenant_number,
     boothCode: row.booth_code ?? "",
     category: row.category,
     unitPrice: Number(row.unit_price),
@@ -99,23 +102,44 @@ export async function GET() {
   const auth = await requireRole("admin");
   if (!auth.ok) return auth.response;
 
-  const [transactionRows, tenantRows, settingRows, visitors, productSales] = await Promise.all([
-    db
-      .select({ tx: tenantTransactions, tenantName: tenants.name, tenantOwner: tenants.ownerName })
-      .from(tenantTransactions)
-      .leftJoin(tenants, eq(tenants.id, tenantTransactions.tenantId))
-      .orderBy(desc(tenantTransactions.createdAt), desc(tenantTransactions.id)),
-    db.select().from(tenants).orderBy(asc(tenants.code)),
-    db.select().from(settings).limit(1),
-    fetchVisitors(),
-    fetchProductSales(),
-  ]);
+  const [transactionRows, tenantRows, productTenantRows, settingRows, visitors, productSales] =
+    await Promise.all([
+      db
+        .select({
+          tx: tenantTransactions,
+          tenantName: tenants.name,
+          tenantOwner: tenants.ownerName,
+          tenantCluster: tenants.cluster,
+          tenantBusinessCategory: tenants.businessCategory,
+        })
+        .from(tenantTransactions)
+        .leftJoin(tenants, eq(tenants.id, tenantTransactions.tenantId))
+        .orderBy(desc(tenantTransactions.createdAt), desc(tenantTransactions.id)),
+      db
+        .select({ tenant: tenants, username: users.username })
+        .from(tenants)
+        .leftJoin(users, eq(tenants.userId, users.id))
+        .orderBy(asc(tenants.code)),
+      db.selectDistinct({ tenantId: products.tenantId }).from(products),
+      db.select().from(settings).limit(1),
+      fetchVisitors(),
+      fetchProductSales(),
+    ]);
+
+  const tenantsWithProducts = new Set(productTenantRows.map((row) => row.tenantId));
 
   return Response.json({
     transactions: transactionRows.map((row) =>
-      toTransaction(row.tx, row.tenantName ?? "-", row.tenantOwner ?? "-"),
+      toTransaction(
+        row.tx,
+        row.tenantName ?? "-",
+        row.tenantOwner ?? "-",
+        row.tenantCluster ?? formatBusinessCategory(row.tenantBusinessCategory),
+      ),
     ),
-    tenants: tenantRows.map(toTenant),
+    tenants: tenantRows.map((row) =>
+      toTenant(row.tenant, row.username, tenantsWithProducts.has(row.tenant.id)),
+    ),
     visitors,
     productSales,
     settings: settingRows[0] ? toSettings(settingRows[0]) : undefined,

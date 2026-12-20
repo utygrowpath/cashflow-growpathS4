@@ -3,12 +3,12 @@ import { decodeSession, SESSION_COOKIE, type SessionRole } from "@/lib/auth/sess
 
 const ADMIN_PATHS = [
   "/",
+  "/dashboard",
   "/tenants",
   "/transactions",
   "/analytics",
   "/visitors",
   "/qr-generator",
-  "/settings",
 ];
 
 function requiredRole(pathname: string): SessionRole {
@@ -37,12 +37,12 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/",
+    "/dashboard/:path*",
     "/tenant/:path*",
     "/tenants/:path*",
     "/transactions/:path*",
     "/analytics/:path*",
     "/visitors/:path*",
     "/qr-generator/:path*",
-    "/settings/:path*",
   ],
 };

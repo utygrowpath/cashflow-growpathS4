@@ -57,6 +57,7 @@ export interface TenantPreviewData {
   tenantName: string;
   sellerName: string;
   booth: string;
+  tenantNumber?: number | null;
   email: string;
   phone: string;
   businessCategory: string;

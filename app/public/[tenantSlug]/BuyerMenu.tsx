@@ -160,7 +160,7 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
     <div className="min-h-dvh bg-warm-cream text-charcoal">
       <header className="border-b border-warm-border bg-soft-ivory">
         <div className="mx-auto flex min-h-16 max-w-6xl items-center px-4 sm:px-6 lg:px-8">
-          <Image src="/logo/gowpaths4.png" alt="Growpath" width={180} height={58} priority className="h-10 w-auto object-contain" />
+          <Image src="/logo/growpaths4.png" alt="Growpath" width={180} height={58} priority className="h-10 w-auto object-contain" />
           <span className="ml-3 h-7 w-px bg-warm-border" aria-hidden="true" />
           <p className="ml-3 text-sm font-medium text-royal-navy">Menu tenant</p>
         </div>

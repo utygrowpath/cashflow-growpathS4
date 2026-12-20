@@ -36,6 +36,34 @@
       "when": 1797589423469,
       "tag": "0004_bitter_norrin_radd",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797707857228,
+      "tag": "0005_wonderful_living_mummy",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797709711891,
+      "tag": "0006_numerous_bug",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797710105330,
+      "tag": "0007_zippy_vector",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797720007015,
+      "tag": "0008_update_umkm_categories",
+      "breakpoints": true
     }
   ]
 }

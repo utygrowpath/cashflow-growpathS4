@@ -10,6 +10,7 @@ import { bad, readJson, textField } from "@/lib/api";
 import { db } from "@/lib/db/client";
 import { toTransaction } from "@/lib/db/mappers";
 import { tenantTransactions, tenants } from "@/lib/db/schema";
+import { formatBusinessCategory } from "@/lib/tenant";
 
 /**
  * Pencatatan manual transaksi tenant. Halaman admin tidak mengubah tampilan
@@ -47,7 +48,13 @@ export async function POST(request: Request) {
   const tenantId = textField(body, "tenantId");
   if (!tenantId) return bad("Sertakan tenantId (kode tenant) yang bersangkutan.");
   const tenantRows = await db
-    .select({ id: tenants.id, name: tenants.name, ownerName: tenants.ownerName })
+    .select({
+      id: tenants.id,
+      name: tenants.name,
+      ownerName: tenants.ownerName,
+      cluster: tenants.cluster,
+      businessCategory: tenants.businessCategory,
+    })
     .from(tenants)
     .where(eq(tenants.code, tenantId))
     .limit(1);
@@ -70,5 +77,13 @@ export async function POST(request: Request) {
     })
     .returning();
 
-  return Response.json(toTransaction(rows[0], tenantRows[0].name, tenantRows[0].ownerName), { status: 201 });
+  return Response.json(
+    toTransaction(
+      rows[0],
+      tenantRows[0].name,
+      tenantRows[0].ownerName,
+      tenantRows[0].cluster ?? formatBusinessCategory(tenantRows[0].businessCategory),
+    ),
+    { status: 201 },
+  );
 }

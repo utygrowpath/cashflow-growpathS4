@@ -24,8 +24,9 @@ type TenantTxRow = typeof tenantTransactions.$inferSelect;
 
 /**
  * Baris DB → bentuk yang dikonsumsi halaman admin. Sumbernya transaksi tenant,
- * jadi kolom yang memang tidak ada di data tenant (Kategori, Petugas) diisi "-"
- * sesuai kesepakatan: halaman admin hanya memantau, tampilan tidak diubah.
+ * jadi kolom Petugas yang tidak ada di data tenant diisi "-".
+ * `category` diambil dari klaster/kategori usaha tenant agar filter kategori
+ * di halaman admin /transactions cocok dengan data nyata.
  * `id` tetap uuid untuk kunci baris & aksi batalkan; yang ditampilkan di
  * kolom Kode adalah `tenantName`.
  */
@@ -33,6 +34,7 @@ export function toTransaction(
   row: TenantTxRow,
   tenantName: string,
   tenantOwner = "-",
+  category = "-",
 ): Transaction {
   return {
     id: row.id,
@@ -40,32 +42,42 @@ export function toTransaction(
     tenantOwner,
     occurredAt: row.createdAt.toISOString(),
     description: row.description,
-    category: "-",
+    category,
     type: row.type,
     amount: row.amount,
     status: row.status,
-    officer: "-",
+    officer: tenantOwner,
     note: row.note ?? undefined,
     cancelledAt: row.cancelledAt?.toISOString(),
     cancelReason: row.cancelReason ?? undefined,
   };
 }
 
-export function toTenant(row: TenantRow): Tenant {
+export function toTenant(
+  row: TenantRow,
+  accountUsername?: string | null,
+  hasProducts?: boolean,
+): Tenant {
   return {
     id: row.code,
     slug: row.slug,
-    // Pendaftaran lewat /register belum mengisi booth & cluster; admin mengisinya
+    tenantNumber: row.tenantNumber,
+    username: accountUsername ?? row.username ?? undefined,
+    // Pendaftaran lewat /register belum mengisi booth; admin mengisinya
     // lewat data booth. Tampilkan kosong, jangan "-".
     boothCode: row.boothCode ?? "",
     name: row.name,
     email: row.email ?? undefined,
+    tenantType: row.tenantType ?? undefined,
+    npm: row.npm ?? undefined,
+    prodi: row.prodi ?? undefined,
     cluster: row.cluster ?? "",
     picName: row.ownerName,
     contact: row.phone ?? "-",
     feeAmount: row.feeAmount,
     paid: row.paid,
     status: row.status,
+    hasProducts,
     createdAt: row.createdAt.toISOString(),
   };
 }

@@ -147,6 +147,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  async function handleLogout() {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+    } catch {
+      // Tetap arahkan ke login supaya state browser dibersihkan.
+    }
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- sengaja hard reload buang cache sesi
+    window.location.assign("/login");
+  }
+
   useEffect(() => {
     if (!mobileMenuOpen) return;
     function handleKeyDown(event: KeyboardEvent) {
@@ -205,7 +218,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           className="flex min-h-[68px] items-center gap-3 border-b border-warm-border px-2"
         >
           <Image
-            src="/logo/gowpaths4.png"
+            src="/logo/growpaths4.png"
             alt="Logo UTY Growpath"
             width={40}
             height={40}
@@ -227,9 +240,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="border-t border-warm-border py-4 space-y-3">
-          <Link
-            href="/login"
-            className="flex min-h-11 items-center gap-2.5 rounded-xl border border-warm-border bg-warm-cream px-3 text-xs font-semibold text-terracotta transition-colors hover:border-terracotta"
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-warm-border bg-warm-cream px-3 text-xs font-semibold text-terracotta transition-colors hover:border-terracotta cursor-pointer"
           >
             <svg
               aria-hidden="true"
@@ -245,8 +259,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <polyline points="16 17 21 12 16 7" />
               <line x1="21" y1="12" x2="9" y2="12" />
             </svg>
-            <span>Ganti Area Masuk</span>
-          </Link>
+            <span>Keluar</span>
+          </button>
         </div>
       </aside>
 
@@ -271,7 +285,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 className="flex items-center gap-3"
               >
                 <Image
-                  src="/logo/gowpaths4.png"
+                  src="/logo/growpaths4.png"
                   alt="Logo UTY Growpath"
                   width={36}
                   height={36}
@@ -301,13 +315,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="border-t border-warm-border py-4">
-              <Link
-                href="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-warm-border bg-warm-cream px-3 text-xs font-semibold text-terracotta"
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  void handleLogout();
+                }}
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-warm-border bg-warm-cream px-3 text-xs font-semibold text-terracotta cursor-pointer"
               >
                 Keluar
-              </Link>
+              </button>
             </div>
           </div>
         </div>
