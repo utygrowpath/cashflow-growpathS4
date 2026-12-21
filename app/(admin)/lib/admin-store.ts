@@ -10,8 +10,8 @@ export type TenantStatus = "aktif" | "menunggu" | "nonaktif";
 export interface Tenant {
   id: string;
   slug: string;
-  tenantNumber: number | null;
   boothCode: string;
+  tenantNumber?: number | null;
   tenantType?: TenantType;
   username?: string;
   npm?: string;
@@ -312,7 +312,7 @@ export function getTopTenants(state: AdminStoreState): TopTenantRow[] {
   for (const tenant of state.tenants) {
     byTenant.set(tenant.id, {
       tenantId: tenant.id,
-      tenantNumber: tenant.tenantNumber,
+      tenantNumber: tenant.tenantNumber ?? null,
       boothCode: tenant.boothCode,
       tenantName: tenant.name,
       category: tenant.cluster,

@@ -11,14 +11,9 @@ import {
 } from "@/lib/cashflow";
 import { TransactionDetailModal } from "@/app/(admin)/components/TransactionDetailModal";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
+import { CLUSTER_OPTIONS } from "@/lib/tenant";
 
-const REGISTER_CATEGORIES = [
-  "Kuliner",
-  "Kerajinan",
-  "Jasa",
-  "Bisnis digital",
-  "Industri",
-] as const;
+const REGISTER_CATEGORIES = CLUSTER_OPTIONS;
 
 interface FeedbackBanner {
   tone: "info" | "warning";

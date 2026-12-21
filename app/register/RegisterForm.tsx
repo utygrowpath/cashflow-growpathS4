@@ -4,14 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-
-const BUSINESS_CATEGORIES = [
-  { value: "kuliner", label: "Kuliner" },
-  { value: "kerajinan", label: "Kerajinan" },
-  { value: "jasa", label: "Jasa" },
-  { value: "bisnis-digital", label: "Bisnis digital" },
-  { value: "industri", label: "Industri" },
-] as const;
+import { BUSINESS_CATEGORIES } from "@/lib/tenant";
 
 export function RegisterForm() {
   const router = useRouter();
@@ -134,6 +127,9 @@ export function RegisterForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          tenantType,
+          npm: tenantType === "kwu" ? npm.trim() : "",
+          prodi: tenantType === "kwu" ? prodi.trim() : "",
           name: String(formData.get("name") ?? "").trim(),
           businessName: String(formData.get("businessName") ?? "").trim(),
           phone: String(formData.get("phone") ?? "").trim(),
@@ -163,7 +159,7 @@ export function RegisterForm() {
         <header className="mb-5 flex items-center justify-between gap-2 sm:mb-7">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-soft-ivory p-1.5">
-              <Image src="/logo/gowpaths4.png" alt="Growpath" width={44} height={44} priority className="h-full w-full object-contain" />
+              <Image src="/logo/growpaths4.png" alt="Growpath" width={44} height={44} priority className="h-full w-full object-contain" />
             </span>
             <p className="truncate text-sm font-semibold text-royal-navy"><span className="sm:hidden">Growpath</span><span className="hidden sm:inline">UTY Growpath Expo</span></p>
           </div>

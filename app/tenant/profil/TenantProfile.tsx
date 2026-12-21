@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { formatIDR, formatPhoneDisplay } from "@/lib/cashflow";
-import { formatTenantNumber } from "@/lib/tenant";
+import { formatBusinessCategory, formatTenantNumber } from "@/lib/tenant";
 import {
   changeTenantPassword,
   STORAGE_ERROR_COPY,
@@ -220,7 +220,7 @@ export function TenantProfile() {
       <header className="border-b border-warm-border bg-soft-ivory">
         <div className="mx-auto flex min-h-[68px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-5 lg:justify-end lg:px-8">
           <Link href="/tenant" aria-label="Growpath, beranda penjual" className="flex min-h-11 items-center gap-3 rounded-lg lg:hidden">
-            <Image src="/logo/gowpaths4.png" alt="Logo UTY Growpath" width={40} height={40} priority className="h-10 w-10 object-contain" />
+            <Image src="/logo/growpaths4.png" alt="Logo UTY Growpath" width={40} height={40} priority className="h-10 w-10 object-contain" />
             <span>
               <span className="block text-sm font-semibold leading-5 text-royal-navy">Growpath</span>
               <span className="block text-xs leading-4 text-descriptive">Cashflow Penjual</span>
@@ -263,7 +263,7 @@ export function TenantProfile() {
             <ProfileRow icon="business" label="Nama Usaha" value={data.tenantName || "-"} />
             <ProfileRow icon="business" label="No. Tenant" value={formatTenantNumber(data.tenantNumber)} />
             <ProfileRow icon="phone" label="Telepon" value={formatPhoneDisplay(data.phone)} />
-            <ProfileRow icon="business" label="Kategori Usaha" value={data.businessCategory || "-"} />
+            <ProfileRow icon="business" label="Kategori Usaha" value={formatBusinessCategory(data.businessCategory)} />
             <ProfileRow icon="date" label="Bergabung Sejak" value={joinedLabel} />
           </dl>
         </section>

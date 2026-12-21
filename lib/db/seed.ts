@@ -13,30 +13,197 @@ import {
   users,
 } from "./schema";
 
-const TENANTS = [
-  { code: "TNT-001", booth: "B-04", name: "Kopi Nalar Yogyakarta", cluster: "Kuliner", pic: "Arif Budiman", contact: "0812-3400-1104", fee: 500000, paid: true, status: "aktif" },
-  { code: "TNT-002", booth: "B-05", name: "Dapur Sekar", cluster: "Kuliner", pic: "Siti Rahma", contact: "0813-2200-1105", fee: 500000, paid: true, status: "aktif" },
-  { code: "TNT-003", booth: "B-06", name: "Nusa Craft Studio", cluster: "Kriya & Kreatif", pic: "Rendra Mahendra", contact: "0857-8800-1106", fee: 500000, paid: true, status: "aktif" },
-  { code: "TNT-004", booth: "A-02", name: "UTY Career & Tech Hub", cluster: "Teknologi & Karier", pic: "Dina Kartika", contact: "0821-7700-1102", fee: 0, paid: true, status: "aktif" },
-  { code: "TNT-005", booth: "C-01", name: "Sari Herbal Nusantara", cluster: "UMKM Binaan", pic: "Hendra Wijaya", contact: "0819-5500-1109", fee: 350000, paid: false, status: "menunggu" },
-] as const;
+interface SeedTenant {
+  code: string;
+  tenantNumber: number;
+  booth: string;
+  name: string;
+  cluster: "Kuliner" | "Kerajinan" | "Industri Digital" | "Jasa" | "Bisnis Digital";
+  businessCategory: "kuliner" | "kerajinan" | "industri-digital" | "jasa" | "bisnis-digital";
+  tenantType: "kwu" | "umum";
+  npm?: string;
+  prodi?: string;
+  pic: string;
+  email: string;
+  username?: string;
+  contact: string;
+  fee: number;
+  paid: boolean;
+  status: "aktif" | "menunggu" | "nonaktif";
+  createdAt: string;
+}
+
+const TENANTS: SeedTenant[] = [
+  {
+    code: "TNT-001",
+    tenantNumber: 1,
+    booth: "B-01",
+    name: "Kopi Nalar Yogyakarta",
+    cluster: "Kuliner",
+    businessCategory: "kuliner",
+    tenantType: "kwu",
+    npm: "5220411001",
+    prodi: "Manajemen",
+    pic: "Arif Budiman",
+    email: "tenant@growpath.test",
+    username: "tenant",
+    contact: "081234001104",
+    fee: 500000,
+    paid: true,
+    status: "aktif",
+    createdAt: "2026-12-17T02:00:00.000Z",
+  },
+  {
+    code: "TNT-002",
+    tenantNumber: 2,
+    booth: "B-02",
+    name: "Nusa Craft Studio",
+    cluster: "Kerajinan",
+    businessCategory: "kerajinan",
+    tenantType: "kwu",
+    npm: "5220411002",
+    prodi: "Desain Komunikasi Visual",
+    pic: "Rendra Mahendra",
+    email: "nusacraft@growpath.test",
+    contact: "085788001106",
+    fee: 500000,
+    paid: true,
+    status: "aktif",
+    createdAt: "2026-12-17T02:15:00.000Z",
+  },
+  {
+    code: "TNT-003",
+    tenantNumber: 3,
+    booth: "A-01",
+    name: "Kreasi Pixel Studio",
+    cluster: "Industri Digital",
+    businessCategory: "industri-digital",
+    tenantType: "umum",
+    pic: "Nadia Kusuma",
+    email: "kreasipixel@growpath.test",
+    contact: "081322001105",
+    fee: 500000,
+    paid: true,
+    status: "aktif",
+    createdAt: "2026-12-17T02:30:00.000Z",
+  },
+  {
+    code: "TNT-004",
+    tenantNumber: 4,
+    booth: "A-02",
+    name: "UTY Career & Service Hub",
+    cluster: "Jasa",
+    businessCategory: "jasa",
+    tenantType: "kwu",
+    npm: "5220411004",
+    prodi: "Sistem Informasi",
+    pic: "Dina Kartika",
+    email: "servicehub@growpath.test",
+    contact: "082177001102",
+    fee: 350000,
+    paid: true,
+    status: "aktif",
+    createdAt: "2026-12-17T02:45:00.000Z",
+  },
+  {
+    code: "TNT-005",
+    tenantNumber: 5,
+    booth: "C-01",
+    name: "GrowDigital Commerce",
+    cluster: "Bisnis Digital",
+    businessCategory: "bisnis-digital",
+    tenantType: "umum",
+    pic: "Hendra Wijaya",
+    email: "growdigital@growpath.test",
+    contact: "081955001109",
+    fee: 350000,
+    paid: false,
+    status: "menunggu",
+    createdAt: "2026-12-17T03:00:00.000Z",
+  },
+];
 
 const DEMO_PRODUCTS = [
-  { name: "Nasi Padi", description: "Nasi putih dengan lauk andalan kedai.", price: 18000, stock: 20, category: "Makanan & Minuman" },
-  { name: "Es Teh Padi", description: "Es teh manis segar.", price: 7000, stock: 30, category: "Makanan & Minuman" },
-  { name: "Pisang Goreng", description: "Pisang goreng renyah.", price: 12000, stock: 0, category: "Camilan", active: false },
+  { tenantCode: "TNT-001", name: "Kopi Susu Nalar", description: "Espresso house blend dengan gula aren organik.", price: 18000, stock: 25, category: "Makanan & Minuman" },
+  { tenantCode: "TNT-001", name: "Es Teh Leci", description: "Teh dingin dengan buah leci segar.", price: 12000, stock: 30, category: "Makanan & Minuman" },
+  { tenantCode: "TNT-001", name: "Pisang Goreng Wijen", description: "Pisang goreng renyah topping wijen panggang.", price: 15000, stock: 0, category: "Camilan", active: false },
+  { tenantCode: "TNT-002", name: "Tote Bag Batik Kanvas", description: "Tote bag kanvas tebal motif batik modern.", price: 65000, stock: 12, category: "Kerajinan" },
+  { tenantCode: "TNT-002", name: "Gantungan Kunci Kulit", description: "Aksesori kulit sintetis grafir UTY Growpath.", price: 25000, stock: 20, category: "Kerajinan" },
+  { tenantCode: "TNT-003", name: "Paket Template Konten", description: "Bundel template desain media sosial untuk UMKM.", price: 50000, stock: 15, category: "Lainnya" },
+  { tenantCode: "TNT-004", name: "Review CV & Portofolio", description: "Sesi konsultasi karier dan review CV 20 menit.", price: 35000, stock: 10, category: "Lainnya" },
 ] as const;
 
-/** Pesanan contoh milik TNT-001 — dua sudah diterima (pemasukan tercatat), satu menunggu. */
 const DEMO_ORDERS = [
-  { orderNumber: "GP-001", status: "berhasil", createdAt: "2026-12-07T05:05:00.000Z", validatedAt: "2026-12-07T05:08:00.000Z", items: [["Nasi Padi", 2], ["Es Teh Padi", 3]] },
-  { orderNumber: "GP-002", status: "berhasil", createdAt: "2026-12-07T05:25:00.000Z", validatedAt: "2026-12-07T05:27:00.000Z", items: [["Nasi Padi", 1], ["Es Teh Padi", 2]] },
-  { orderNumber: "GP-003", status: "menunggu", createdAt: "2026-12-07T05:40:00.000Z", validatedAt: null, items: [["Es Teh Padi", 2]] },
+  {
+    tenantCode: "TNT-001",
+    orderNumber: "GP-001",
+    status: "berhasil",
+    createdAt: "2026-12-18T02:15:00.000Z",
+    validatedAt: "2026-12-18T02:20:00.000Z",
+    items: [["Kopi Susu Nalar", 3], ["Es Teh Leci", 2]],
+  },
+  {
+    tenantCode: "TNT-001",
+    orderNumber: "GP-002",
+    status: "berhasil",
+    createdAt: "2026-12-18T04:10:00.000Z",
+    validatedAt: "2026-12-18T04:15:00.000Z",
+    items: [["Kopi Susu Nalar", 2], ["Es Teh Leci", 3]],
+  },
+  {
+    tenantCode: "TNT-001",
+    orderNumber: "GP-003",
+    status: "menunggu",
+    createdAt: "2026-12-18T05:40:00.000Z",
+    validatedAt: null,
+    items: [["Es Teh Leci", 2]],
+  },
+  {
+    tenantCode: "TNT-002",
+    orderNumber: "GP-001",
+    status: "berhasil",
+    createdAt: "2026-12-18T03:05:00.000Z",
+    validatedAt: "2026-12-18T03:12:00.000Z",
+    items: [["Tote Bag Batik Kanvas", 2], ["Gantungan Kunci Kulit", 3]],
+  },
+  {
+    tenantCode: "TNT-003",
+    orderNumber: "GP-001",
+    status: "berhasil",
+    createdAt: "2026-12-18T06:00:00.000Z",
+    validatedAt: "2026-12-18T06:05:00.000Z",
+    items: [["Paket Template Konten", 3]],
+  },
+  {
+    tenantCode: "TNT-004",
+    orderNumber: "GP-001",
+    status: "berhasil",
+    createdAt: "2026-12-18T07:10:00.000Z",
+    validatedAt: "2026-12-18T07:18:00.000Z",
+    items: [["Review CV & Portofolio", 2]],
+  },
+] as const;
+
+const DEMO_EXPENSES = [
+  {
+    tenantCode: "TNT-001",
+    description: "Beli es batu dan gelas plastik",
+    amount: 25000,
+    note: "Nota warung sebelah booth B-01.",
+    createdAt: "2026-12-18T03:30:00.000Z",
+  },
+  {
+    tenantCode: "TNT-002",
+    description: "Beli plastik kemasan dan pita",
+    amount: 30000,
+    note: "Nota toko kemasan.",
+    createdAt: "2026-12-18T04:45:00.000Z",
+  },
 ] as const;
 
 /**
- * Data contoh (tenant, produk, transaksi, penghitung nomor).
- * Dipakai dua tempat: `npm run db:seed` dan tombol "Atur Ulang" di Settings.
+ * Data contoh (tenant, produk, pesanan, transaksi, penghitung nomor).
+ * Dipakai dua tempat: `npm run db:seed` dan tombol "Atur Ulang".
  */
 export async function insertDemoData(tx: Tx, tenantUserId: string | null): Promise<void> {
   const tenantRows = await tx
@@ -44,10 +211,17 @@ export async function insertDemoData(tx: Tx, tenantUserId: string | null): Promi
     .values(
       TENANTS.map((t, index) => ({
         code: t.code,
+        tenantNumber: t.tenantNumber,
         name: t.name,
         ownerName: t.pic,
+        username: t.username ?? null,
         phone: t.contact,
+        email: t.email,
         cluster: t.cluster,
+        businessCategory: t.businessCategory,
+        tenantType: t.tenantType,
+        npm: t.npm ?? null,
+        prodi: t.prodi ?? null,
         boothCode: t.booth,
         slug: slugify(t.name),
         feeAmount: t.fee,
@@ -55,18 +229,18 @@ export async function insertDemoData(tx: Tx, tenantUserId: string | null): Promi
         status: t.status,
         // Tenant pertama terhubung ke akun tenant demo supaya alur pesanan bisa diuji.
         userId: index === 0 ? tenantUserId : null,
-        createdAt: new Date(t.code === "TNT-001" ? "2026-12-07T01:15:00.000Z" : "2026-12-07T02:00:00.000Z"),
+        createdAt: new Date(t.createdAt),
       })),
     )
     .returning({ id: tenants.id, code: tenants.code });
 
-  const kopiNalar = tenantRows.find((row) => row.code === "TNT-001")!;
+  const tenantByCode = new Map(tenantRows.map((row) => [row.code, row]));
 
   const productRows = await tx
     .insert(products)
     .values(
       DEMO_PRODUCTS.map((p) => ({
-        tenantId: kopiNalar.id,
+        tenantId: tenantByCode.get(p.tenantCode)!.id,
         name: p.name,
         description: p.description,
         price: p.price,
@@ -75,21 +249,33 @@ export async function insertDemoData(tx: Tx, tenantUserId: string | null): Promi
         active: "active" in p ? p.active : true,
       })),
     )
-    .returning({ id: products.id, name: products.name, price: products.price });
+    .returning({
+      id: products.id,
+      tenantId: products.tenantId,
+      name: products.name,
+      price: products.price,
+    });
 
-  const productByName = new Map(productRows.map((row) => [row.name, row]));
+  const productByKey = new Map(
+    productRows.map((row) => [`${row.tenantId}:${row.name}`, row]),
+  );
+
+  const orderCountByTenant = new Map<string, number>();
 
   for (const demo of DEMO_ORDERS) {
+    const tenant = tenantByCode.get(demo.tenantCode)!;
+    orderCountByTenant.set(tenant.id, (orderCountByTenant.get(tenant.id) ?? 0) + 1);
+
     const items = demo.items.map(([name, quantity]) => {
-      const product = productByName.get(name)!;
+      const product = productByKey.get(`${tenant.id}:${name}`)!;
       return { productId: product.id, name, quantity, unitPrice: product.price };
     });
     const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
 
-    const orderRows = await tx
+    const [order] = await tx
       .insert(orders)
       .values({
-        tenantId: kopiNalar.id,
+        tenantId: tenant.id,
         orderNumber: demo.orderNumber,
         status: demo.status,
         total,
@@ -98,12 +284,11 @@ export async function insertDemoData(tx: Tx, tenantUserId: string | null): Promi
       })
       .returning({ id: orders.id, orderNumber: orders.orderNumber, total: orders.total });
 
-    const order = orderRows[0];
     await tx.insert(orderItems).values(items.map((item) => ({ orderId: order.id, ...item })));
 
     if (demo.status === "berhasil") {
       await tx.insert(tenantTransactions).values({
-        tenantId: kopiNalar.id,
+        tenantId: tenant.id,
         orderId: order.id,
         description: `Pesanan #${order.orderNumber}`,
         type: "pemasukan",
@@ -115,21 +300,26 @@ export async function insertDemoData(tx: Tx, tenantUserId: string | null): Promi
     }
   }
 
-  await tx.insert(tenantTransactions).values({
-    tenantId: kopiNalar.id,
-    description: "Beli es batu dan gelas plastik",
-    type: "pengeluaran",
-    amount: 15000,
-    source: "pengeluaran",
-    status: "tercatat",
-    note: "Nota warung sebelah booth B-04.",
-    createdAt: new Date("2026-12-07T05:50:00.000Z"),
-  });
+  for (const expense of DEMO_EXPENSES) {
+    const tenant = tenantByCode.get(expense.tenantCode)!;
+    await tx.insert(tenantTransactions).values({
+      tenantId: tenant.id,
+      description: expense.description,
+      type: "pengeluaran",
+      amount: expense.amount,
+      source: "pengeluaran",
+      status: "tercatat",
+      note: expense.note,
+      createdAt: new Date(expense.createdAt),
+    });
+  }
 
-  // Nomor pesanan lanjut dari data contoh (GP-004 dst).
-  await tx.update(tenants).set({ orderSeq: DEMO_ORDERS.length }).where(eq(tenants.id, kopiNalar.id));
+  // Lanjutkan nomor pesanan per tenant setelah data contoh.
+  for (const [tenantId, seq] of orderCountByTenant.entries()) {
+    await tx.update(tenants).set({ orderSeq: seq }).where(eq(tenants.id, tenantId));
+  }
 
-  // Lanjutkan nomor setelah data contoh, bukan mulai dari 1 lagi.
+  // Lanjutkan nomor kode tenant setelah data contoh (TNT-006 dst).
   await tx
     .insert(counters)
     .values([{ key: "TNT", value: TENANTS.length }])
@@ -176,10 +366,7 @@ export async function seedIfEmpty(): Promise<void> {
 
 /**
  * Kembalikan tenant/produk/transaksi ke data contoh.
- * shortcut: akun tenant yang pernah mendaftar ikut terhapus supaya username-nya
- * bisa dipakai lagi — kalau suatu saat akun harus dipertahankan, pisahkan
- * penghapusan users dari reset ini. Akun demo "tenant" dipertahankan karena
- * tidak dibuat ulang oleh seed.
+ * Akun demo "tenant" dipertahankan karena tidak dibuat ulang oleh seed.
  */
 export async function resetDemoData(): Promise<void> {
   const tenantUser = await db

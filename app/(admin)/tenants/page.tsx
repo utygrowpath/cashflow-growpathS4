@@ -11,7 +11,7 @@ import {
 } from "@/app/(admin)/lib/admin-store";
 import { errorMessage } from "@/lib/api";
 import { formatPhoneDisplay } from "@/lib/cashflow";
-import { formatTenantNumber, TENANT_TYPE_LABELS, type TenantType } from "@/lib/tenant";
+import { CLUSTER_OPTIONS, formatTenantNumber, TENANT_TYPE_LABELS, type TenantType } from "@/lib/tenant";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
 function formatShortDate(iso: string): string {
@@ -40,19 +40,12 @@ function statusBadgeClass(status: TenantStatus): string {
   return "bg-slate-100 text-slate-600 border-slate-200";
 }
 
-/** Nilai enum `cluster` di DB — input kategori bebas harus cocok salah satu. */
-const CLUSTERS = [
-  "Kuliner",
-  "Kriya & Kreatif",
-  "Teknologi & Karier",
-  "UMKM Binaan",
-  "Sponsor & Mitra",
-] as const;
+/** Nilai enum `cluster` di DB — satu sumber dari lib/tenant.ts. */
+const CLUSTERS = CLUSTER_OPTIONS;
 
 export default function TenantsPage() {
-  const { isLoaded, tenants, transactions, settings } = useAdminStore();
+  const { isLoaded, tenants, settings } = useAdminStore();
   const hideData = settings.previewHideData;
-  const [today, setToday] = useState<string | null>(null);
   const visibleTenants = useMemo(
     () => (hideData ? [] : [...tenants].sort((left, right) => {
       if (left.tenantNumber == null) return right.tenantNumber == null ? left.name.localeCompare(right.name) : 1;
@@ -95,13 +88,6 @@ export default function TenantsPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      setToday(new Date().toISOString().slice(0, 10));
-    }, 0);
-    return () => window.clearTimeout(timeoutId);
-  }, []);
-
-  useEffect(() => {
     if (categoryOpen) categoryOptionRefs.current[activeCategoryIndex]?.focus();
   }, [categoryOpen, activeCategoryIndex]);
 
@@ -121,23 +107,13 @@ export default function TenantsPage() {
     });
   }, [visibleTenants, search]);
 
-  const todayTransactingTenants = useMemo(() => {
-    if (hideData || !today) return 0;
-    const tenantNames = new Set(
-      transactions
-        .filter((tx) => tx.occurredAt.slice(0, 10) === today)
-        .map((tx) => (tx.description ?? "").toLowerCase())
-    );
-    const activeMatched = visibleTenants.filter((t) =>
-      Array.from(tenantNames).some((title) => title.includes(t.name.toLowerCase()))
-    ).length;
-    return activeMatched > 0
-      ? activeMatched
-      : visibleTenants.filter((t) => t.status === "aktif").length;
-  }, [hideData, today, transactions, visibleTenants]);
+  const activeTenantCount = useMemo(
+    () => visibleTenants.filter((t) => t.status === "aktif").length,
+    [visibleTenants]
+  );
 
-  const unsetupCount = useMemo(
-    () => visibleTenants.filter((t) => t.hasProducts === false).length,
+  const inactiveTenantCount = useMemo(
+    () => visibleTenants.filter((t) => t.status !== "aktif").length,
     [visibleTenants]
   );
 
@@ -327,7 +303,7 @@ export default function TenantsPage() {
               Tenant Aktif
             </p>
             <p className="mt-1.5 text-2xl font-bold text-white">
-              {todayTransactingTenants}
+              {activeTenantCount}
             </p>
           </div>
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white">
@@ -351,7 +327,7 @@ export default function TenantsPage() {
           <div>
             <p className="text-xs font-medium text-white/80">Tenant Non-Aktif</p>
             <p className="mt-1.5 text-2xl font-bold text-white">
-              {unsetupCount}
+              {inactiveTenantCount}
             </p>
           </div>
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white">

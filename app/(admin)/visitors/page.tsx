@@ -26,7 +26,8 @@ export default function VisitorsPage() {
   const { isLoaded, visitors, settings } = useAdminStore();
   const hideData = settings.previewHideData;
 
-  const [selectedDate, setSelectedDate] = useState("2026-12-18");
+  const [selectedDateOverride, setSelectedDateOverride] = useState<string | null>(null);
+  const [todayDate, setTodayDate] = useState("");
   const [startHour, setStartHour] = useState("08:00");
   const [endHour, setEndHour] = useState("17:00");
   const [startHourOpen, setStartHourOpen] = useState(false);
@@ -36,7 +37,10 @@ export default function VisitorsPage() {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const id = window.requestAnimationFrame(() => setMounted(true));
+    const id = window.requestAnimationFrame(() => {
+      setMounted(true);
+      setTodayDate(new Date().toISOString().slice(0, 10));
+    });
     return () => window.cancelAnimationFrame(id);
   }, []);
 
@@ -90,7 +94,20 @@ export default function VisitorsPage() {
   const growthPercent =
     twoDayData[0].count > 0
       ? Math.round(((todayScans - twoDayData[0].count) / twoDayData[0].count) * 100)
-      : 100;
+      : todayScans > 0
+        ? 100
+        : 0;
+
+  const latestVisitorDate = useMemo(() => {
+    const latest = [...visibleVisitors]
+      .map((visitor) => visitor.checkedInAt.slice(0, 10))
+      .filter(Boolean)
+      .sort()
+      .at(-1);
+    return latest ?? todayDate;
+  }, [todayDate, visibleVisitors]);
+
+  const selectedDate = selectedDateOverride ?? latestVisitorDate;
 
   const maxTwoDay = Math.max(1, ...twoDayData.map((d) => d.count));
 
@@ -250,7 +267,7 @@ export default function VisitorsPage() {
               <input
                 type="date"
                 value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
+                onChange={(e) => setSelectedDateOverride(e.target.value)}
                 aria-label="Pilih tanggal trafik"
                 className="min-h-9 rounded-xl border border-warm-border bg-white px-3 text-xs font-medium text-charcoal focus:border-royal-navy focus:outline-none"
               />

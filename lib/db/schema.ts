@@ -23,16 +23,16 @@ export const tenantTypeEnum = pgEnum("tenant_type", ["kwu", "umum"]);
 export const businessCategoryEnum = pgEnum("business_category", [
   "kuliner",
   "kerajinan",
+  "industri-digital",
   "jasa",
   "bisnis-digital",
-  "industri",
 ]);
 export const clusterEnum = pgEnum("cluster", [
   "Kuliner",
-  "Kriya & Kreatif",
-  "Teknologi & Karier",
-  "UMKM Binaan",
-  "Sponsor & Mitra",
+  "Kerajinan",
+  "Industri Digital",
+  "Jasa",
+  "Bisnis Digital",
 ]);
 export const productCategoryEnum = pgEnum("product_category", [
   "Makanan & Minuman",

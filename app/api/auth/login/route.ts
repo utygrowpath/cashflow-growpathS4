@@ -35,6 +35,12 @@ export async function POST(request: Request) {
   if (!row || !(await verifyPassword(password, row.passwordHash))) {
     return Response.json({ error: "Username atau password tidak sesuai." }, { status: 401 });
   }
+  if (row.role === "tenant" && !row.tenantId) {
+    return Response.json(
+      { error: "Akun tenant ini sudah tidak aktif atau telah dihapus." },
+      { status: 403 },
+    );
+  }
 
   await setSession({ userId: row.id, role: row.role, tenantId: row.tenantId });
   return Response.json({ ok: true, role: row.role });

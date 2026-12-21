@@ -111,7 +111,7 @@ export function TenantNavigation() {
     <>
       <nav aria-label="Navigasi penjual" className="fixed inset-x-0 bottom-0 z-20 border-t border-warm-border bg-soft-ivory pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-64 lg:border-r lg:border-t-0 lg:px-4 lg:pb-0">
         <Link href="/tenant" className="hidden min-h-[68px] items-center gap-3 border-b border-warm-border px-2 lg:flex">
-          <Image src="/logo/gowpaths4.png" alt="" width={40} height={40} className="h-10 w-10 object-contain" />
+          <Image src="/logo/growpaths4.png" alt="" width={40} height={40} className="h-10 w-10 object-contain" />
           <span>
             <span className="block text-sm font-semibold leading-5 text-royal-navy">Growpath</span>
             <span className="block text-xs leading-4 text-descriptive">Cashflow Penjual</span>

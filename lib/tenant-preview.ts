@@ -56,7 +56,8 @@ export interface TenantPreviewData {
   slug: string;
   tenantName: string;
   sellerName: string;
-  tenantNumber: number | null;
+  booth: string;
+  tenantNumber?: number | null;
   email: string;
   phone: string;
   businessCategory: string;
@@ -94,7 +95,7 @@ const EMPTY: TenantPreviewData = {
   slug: "",
   tenantName: "",
   sellerName: "",
-  tenantNumber: null,
+  booth: "",
   email: "",
   phone: "",
   businessCategory: "",

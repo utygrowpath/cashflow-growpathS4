@@ -106,7 +106,7 @@ export function TenantDashboard() {
       <header className="border-b border-warm-border bg-soft-ivory">
         <div className="mx-auto flex min-h-[68px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-5 lg:justify-end lg:px-8">
           <Link href="/tenant" aria-label="Growpath, beranda penjual" className="flex min-h-11 items-center gap-3 rounded-lg lg:hidden">
-            <Image src="/logo/gowpaths4.png" alt="Logo UTY Growpath" width={40} height={40} priority className="h-10 w-10 object-contain" />
+            <Image src="/logo/growpaths4.png" alt="Logo UTY Growpath" width={40} height={40} priority className="h-10 w-10 object-contain" />
             <span className="min-w-0">
               <span className="block text-sm font-semibold leading-5 text-royal-navy">Growpath</span>
               <span className="block text-xs leading-4 text-descriptive">Cashflow Penjual</span>

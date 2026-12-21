@@ -69,7 +69,8 @@ export async function requireRole(role: SessionRole): Promise<AuthResult> {
     return { ok: false, response: unauthorized("Sesi tidak valid.", 401) };
   }
   if (role === "tenant" && !row.tenantId) {
-    return { ok: false, response: unauthorized("Akun belum terhubung ke tenant.", 403) };
+    await clearSession();
+    return { ok: false, response: unauthorized("Akun tenant sudah tidak aktif atau telah dihapus.", 401) };
   }
 
   return {

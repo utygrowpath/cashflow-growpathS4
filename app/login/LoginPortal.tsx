@@ -125,7 +125,7 @@ export function LoginPortal() {
         <span className="absolute -bottom-24 -left-14 -z-10 hidden h-64 w-64 rounded-full border-[3rem] border-amber/80 lg:block" aria-hidden="true" />
         <div className="mx-auto flex w-full max-w-6xl items-center gap-3 lg:mx-0 lg:items-center">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-soft-ivory p-1.5 sm:h-12 sm:w-12">
-            <Image src="/logo/gowpaths4.png" alt="Growpath" width={44} height={44} priority className="h-full w-full object-contain" />
+            <Image src="/logo/growpaths4.png" alt="Growpath" width={44} height={44} priority className="h-full w-full object-contain" />
           </span>
           <p className="text-sm font-semibold sm:text-base">UTY Growpath Expo</p>
         </div>

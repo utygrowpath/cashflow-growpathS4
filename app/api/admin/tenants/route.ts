@@ -5,6 +5,7 @@ import { pgError } from "@/lib/db/errors";
 import { nextCode, uniqueSlug } from "@/lib/db/ids";
 import { toTenant } from "@/lib/db/mappers";
 import { clusterEnum, tenantStatusEnum, tenantTypeEnum, tenants } from "@/lib/db/schema";
+import { LABEL_TO_BUSINESS_CATEGORY, type BusinessCategoryLabel } from "@/lib/tenant";
 
 type Cluster = (typeof clusterEnum.enumValues)[number];
 type TenantType = (typeof tenantTypeEnum.enumValues)[number];
@@ -74,6 +75,7 @@ export async function POST(request: Request) {
         username: username || null,
         name,
         cluster: cluster as Cluster,
+        businessCategory: LABEL_TO_BUSINESS_CATEGORY[cluster as BusinessCategoryLabel],
         ownerName,
         phone,
         email,
