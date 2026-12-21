@@ -449,11 +449,12 @@ export default function TransactionsPage() {
 
       {/* Tabel Transaksi */}
       <div className="overflow-x-auto rounded-2xl border border-warm-border bg-soft-ivory">
-        <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[900px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-warm-border bg-warm-cream/60 text-[11px] font-semibold uppercase tracking-wider text-descriptive">
               <th className="px-4 py-3.5">TANGGAL</th>
               <th className="px-4 py-3.5">TENANT</th>
+              <th className="px-4 py-3.5">KATEGORI TENANT</th>
               <th className="px-4 py-3.5">TIPE</th>
               <th className="px-4 py-3.5">TOTAL</th>
               <th className="px-4 py-3.5">CATATAN</th>
@@ -464,7 +465,7 @@ export default function TransactionsPage() {
             {filteredTransactions.length === 0 ? (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={7}
                   className="px-4 py-10 text-center text-sm text-descriptive"
                 >
                   Belum ada transaksi yang sesuai dengan filter.
@@ -494,6 +495,9 @@ export default function TransactionsPage() {
                       {tenantBusiness}
                     </p>
                     <p className="text-xs text-descriptive">{tenantOwner}</p>
+                  </td>
+                  <td className="px-4 py-3.5 text-descriptive">
+                    {tx.category || "-"}
                   </td>
                   <td className="px-4 py-3.5">
                     <span
