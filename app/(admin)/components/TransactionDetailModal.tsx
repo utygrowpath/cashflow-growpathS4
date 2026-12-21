@@ -28,13 +28,13 @@ export function TransactionDetailModal({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !cancelling) {
         onClose();
       }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [cancelling, onClose]);
 
   const isCancelled = transaction.status === "dibatalkan";
   const isIncome = transaction.type === "pemasukan";
@@ -72,6 +72,7 @@ export function TransactionDetailModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="detail-transaksi-title"
+      aria-busy={cancelling}
       className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/45 p-4 overflow-y-auto"
     >
       <div className="my-auto w-full max-w-lg rounded-2xl border border-warm-border bg-soft-ivory shadow-lg">
@@ -91,6 +92,7 @@ export function TransactionDetailModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={cancelling}
             aria-label="Tutup detail transaksi"
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-warm-border bg-warm-cream px-3 text-sm font-medium text-charcoal transition-colors hover:border-royal-navy cursor-pointer"
           >
@@ -281,6 +283,7 @@ export function TransactionDetailModal({
               <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                 <button
                   type="button"
+                  disabled={cancelling}
                   onClick={() => {
                     setConfirmingCancel(false);
                     setReasonError(null);
@@ -292,8 +295,9 @@ export function TransactionDetailModal({
                 <button
                   type="submit"
                   disabled={cancelling}
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl bg-terracotta px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-terracotta-hover cursor-pointer disabled:opacity-60"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-terracotta px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-terracotta-hover cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                 >
+                  {cancelling && <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" />}
                   {cancelling ? "Membatalkan…" : "Ya, Batalkan Transaksi"}
                 </button>
               </div>

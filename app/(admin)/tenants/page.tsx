@@ -61,6 +61,7 @@ export default function TenantsPage() {
   const [detailTenant, setDetailTenant] = useState<Tenant | null>(null);
   const [tenantToDelete, setTenantToDelete] = useState<Tenant | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Form state matching table columns
@@ -160,6 +161,7 @@ export default function TenantsPage() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSaving) return;
     if (!tenantType) {
       setFormError("Pilih jenis tenant.");
       return;
@@ -196,6 +198,7 @@ export default function TenantsPage() {
       return;
     }
 
+    setIsSaving(true);
     try {
       if (editingTenantId) {
         await updateAdminTenant(editingTenantId, {
@@ -233,9 +236,11 @@ export default function TenantsPage() {
       }
     } catch (error) {
       setFormError(errorMessage(error));
+      setIsSaving(false);
       return;
     }
 
+    setIsSaving(false);
     resetForm();
     setIsModalOpen(false);
   }
@@ -927,6 +932,7 @@ export default function TenantsPage() {
               <div className="flex justify-end gap-2.5 pt-2">
                 <button
                   type="button"
+                  disabled={isSaving}
                   onClick={() => {
                     resetForm();
                     setIsModalOpen(false);
@@ -937,9 +943,11 @@ export default function TenantsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-royal-navy px-4 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover"
+                  disabled={isSaving}
+                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-royal-navy px-4 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  {editingTenantId ? "Simpan Perubahan" : "Tambah Tenant"}
+                  {isSaving && <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" />}
+                  {isSaving ? "Menyimpan…" : editingTenantId ? "Simpan Perubahan" : "Tambah Tenant"}
                 </button>
               </div>
             </form>
@@ -1069,6 +1077,10 @@ export default function TenantsPage() {
         ref={deleteDialogRef}
         aria-labelledby="tenant-delete-title"
         aria-describedby="tenant-delete-description"
+        aria-busy={isDeleting}
+        onCancel={(event) => {
+          if (isDeleting) event.preventDefault();
+        }}
         onClose={() => setTenantToDelete(null)}
         onClick={(event) => {
           if (event.target === event.currentTarget && !isDeleting) {
@@ -1104,9 +1116,10 @@ export default function TenantsPage() {
                 type="button"
                 onClick={() => void confirmDelete()}
                 disabled={isDeleting}
-                className="min-h-11 rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isDeleting ? "Menghapus..." : "Ya, hapus tenant"}
+                {isDeleting && <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" />}
+                {isDeleting ? "Menghapus…" : "Ya, hapus tenant"}
               </button>
             </div>
           </section>

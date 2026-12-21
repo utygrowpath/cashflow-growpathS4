@@ -477,9 +477,10 @@ export function TransactionFormModal({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-royal-navy px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-royal-navy-hover disabled:opacity-60 cursor-pointer"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-royal-navy px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-royal-navy-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? "Menyimpan transaksi..." : "Simpan Transaksi"}
+              {isSubmitting && <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" />}
+              {isSubmitting ? "Menyimpan transaksi…" : "Simpan Transaksi"}
             </button>
           </div>
         </form>

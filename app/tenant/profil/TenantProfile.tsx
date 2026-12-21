@@ -152,10 +152,13 @@ export function TenantProfile() {
       return;
     }
     setSavingEdit(true);
+    setFeedback({ tone: "progress", title: "Memperbarui profil…", message: "Informasi usaha sedang disimpan." });
     try {
       await updateTenantProfile({ name: editName.trim(), phone: editPhone.trim() });
     } catch (saveError) {
-      setEditError(saveError instanceof Error ? saveError.message : "Perubahan gagal disimpan.");
+      const message = saveError instanceof Error ? saveError.message : "Perubahan gagal disimpan.";
+      setEditError(message);
+      setFeedback({ tone: "error", title: "Profil gagal diperbarui", message });
       setSavingEdit(false);
       return;
     }
@@ -175,10 +178,13 @@ export function TenantProfile() {
       return;
     }
     setSavingPassword(true);
+    setFeedback({ tone: "progress", title: "Mengubah password…", message: "Password baru sedang disimpan." });
     try {
       await changeTenantPassword({ currentPassword, newPassword, confirmation });
     } catch (saveError) {
-      setPasswordError(saveError instanceof Error ? saveError.message : "Password gagal diubah.");
+      const message = saveError instanceof Error ? saveError.message : "Password gagal diubah.";
+      setPasswordError(message);
+      setFeedback({ tone: "error", title: "Password gagal diubah", message });
       setSavingPassword(false);
       return;
     }

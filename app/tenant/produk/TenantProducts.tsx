@@ -217,11 +217,18 @@ export function TenantProducts() {
       return;
     }
 
+    setFeedback({
+      tone: "progress",
+      title: editingId ? "Memperbarui produk…" : "Menambahkan produk…",
+      message: "Perubahan sedang disimpan ke katalog.",
+    });
     try {
       if (editingId) await updateTenantProduct(editingId, input);
       else await addTenantProduct(input);
     } catch (saveError) {
-      setFormError(saveError instanceof Error ? saveError.message : "Perubahan gagal disimpan.");
+      const message = saveError instanceof Error ? saveError.message : "Perubahan gagal disimpan.";
+      setFormError(message);
+      setFeedback({ tone: "error", title: "Produk gagal disimpan", message });
       return;
     }
 
@@ -240,6 +247,7 @@ export function TenantProducts() {
       message: `“${product.name}” akan dihapus dari katalog. Tindakan ini tidak dapat dibatalkan.`,
       confirmLabel: "Hapus produk",
       onConfirm: async () => {
+        setFeedback({ tone: "progress", title: "Menghapus produk…", message: "Produk sedang dihapus dari katalog." });
         try {
           await deleteTenantProduct(product.id);
         } catch (deleteError) {
