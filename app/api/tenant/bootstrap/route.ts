@@ -66,6 +66,7 @@ export async function GET() {
     tenantName: tenant.name,
     sellerName: tenant.ownerName,
     booth: tenant.boothCode ?? "",
+    status: tenant.status,
     tenantNumber: tenant.tenantNumber ?? null,
     email: auth.user.email,
     phone: tenant.phone ?? "",
