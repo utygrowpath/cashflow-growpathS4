@@ -51,9 +51,6 @@ export async function PATCH(
       }
       patch.npm = npm;
       patch.prodi = prodi;
-    } else {
-      patch.npm = null;
-      patch.prodi = null;
     }
   }
   if ("cluster" in body) {
