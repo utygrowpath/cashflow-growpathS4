@@ -7,7 +7,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * File ini bebas `next/headers` supaya aman diimpor oleh proxy.ts.
  */
 export const SESSION_COOKIE = "growpath_session";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 hari
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 2; // 2 hari acara
 
 export type SessionRole = "admin" | "tenant";
 
