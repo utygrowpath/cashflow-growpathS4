@@ -11,9 +11,9 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 function createDb(): Db {
   // prepare:false supaya tetap jalan kalau DATABASE_URL dipindah ke pooler
   // transaction mode (port 6543) yang tidak mendukung prepared statement.
-  // max 20: koneksi RTT ke Supabase EU (~130 ms) lama dipakai per pesanan,
-  // jadi koneksi idle yang menunggu hanya membatasi throughput event.
-  const sql = postgres(process.env.DATABASE_URL!, { max: 20, prepare: false });
+  // Vercel dapat menjalankan beberapa instance serverless sekaligus. Pool kecil
+  // per instance mencegah seluruh instance menghabiskan batas koneksi Supabase.
+  const sql = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false });
   return drizzle(sql, { schema });
 }
 
