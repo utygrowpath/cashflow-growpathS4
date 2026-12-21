@@ -6,6 +6,7 @@ import { formatIDR } from "@/lib/cashflow";
 import { formatTenantNumber } from "@/lib/tenant";
 import { placePublicOrder, type TenantProduct } from "@/lib/tenant-preview";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
+import { TenantFeedbackDialog, type TenantFeedback } from "@/app/tenant/components/TenantFeedbackDialog";
 
 interface MenuPayload {
   tenantName: string;
@@ -31,6 +32,7 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<TenantFeedback | null>(null);
   const [placedOrder, setPlacedOrder] = useState<{ orderNumber: string; total: number } | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
@@ -130,6 +132,11 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
     }
 
     setSubmitting(true);
+    setFeedback({
+      tone: "progress",
+      title: "Mengirim pesanan…",
+      message: "Pesanan sedang dikirim ke tenant. Mohon tunggu sebentar.",
+    });
     try {
       const created = await placePublicOrder(
         tenantSlug,
@@ -139,10 +146,12 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
       setCart({});
       setSubmitError("");
       setCartOpen(false);
+      setFeedback(null);
       setSuccessOpen(true);
       // Stok sudah berkurang di server — segarkan daftar menu.
       void loadMenu();
     } catch (error) {
+      setFeedback(null);
       setSubmitError(error instanceof Error ? error.message : "Pesanan gagal dikirim. Coba lagi.");
       void loadMenu();
     } finally {
@@ -340,6 +349,7 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
         )}
         <button type="button" onClick={() => setSuccessOpen(false)} className="mt-5 min-h-12 w-full rounded-xl bg-royal-navy px-4 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover">Mengerti</button>
       </dialog>
+      <TenantFeedbackDialog feedback={feedback} onClose={() => setFeedback(null)} />
     </div>
   );
 }

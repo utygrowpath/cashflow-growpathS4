@@ -60,6 +60,7 @@ export function TenantOrders() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  const outcomeInFlight = useRef(false);
   const detailDialogRef = useRef<HTMLDialogElement>(null);
   const rejectDialogRef = useRef<HTMLDialogElement>(null);
 
@@ -115,7 +116,20 @@ export function TenantOrders() {
   async function runOutcome(
     order: TenantOrder,
     outcome: { status: "berhasil" } | { status: "ditolak"; rejectionReason: string },
+    showProgressDialog = true,
   ) {
+    if (outcomeInFlight.current) return;
+    outcomeInFlight.current = true;
+    if (showProgressDialog) {
+      setFeedback({
+        tone: "progress",
+        title: outcome.status === "berhasil" ? "Mengonfirmasi pesanan…" : "Menyimpan penolakan…",
+        message: outcome.status === "berhasil"
+          ? "Pesanan sedang dikonfirmasi dan pemasukan sedang dicatat ke cashflow."
+          : "Alasan penolakan sedang disimpan.",
+      });
+    }
+
     try {
       if (outcome.status === "berhasil") await acceptTenantOrder(order.id);
       else await rejectTenantOrder(order.id, outcome.rejectionReason);
@@ -125,6 +139,7 @@ export function TenantOrders() {
         title: "Perubahan belum tersimpan",
         message: saveError instanceof Error ? saveError.message : "Coba lagi.",
       });
+      outcomeInFlight.current = false;
       return;
     }
     setFeedback({
@@ -134,6 +149,7 @@ export function TenantOrders() {
         ? "Pesanan diterima dan pemasukan sudah dicatat ke cashflow."
         : "Pesanan ditolak dan alasannya tersimpan.",
     });
+    outcomeInFlight.current = false;
   }
 
   function confirmSuccess(order: TenantOrder) {
@@ -143,7 +159,6 @@ export function TenantOrders() {
       message: "Pastikan pembayaran sudah diterima. Tindakan ini akan menyelesaikan pesanan dan mencatat totalnya sebagai pemasukan di cashflow.",
       confirmLabel: "Terima pesanan & catat pemasukan",
       onConfirm: () => {
-        setFeedback(null);
         setSelectedOrder(null);
         void runOutcome(order, { status: "berhasil" });
       },
@@ -166,7 +181,7 @@ export function TenantOrders() {
     }
     if (!rejectingOrder) return;
     setSaving(true);
-    await runOutcome(rejectingOrder, { status: "ditolak", rejectionReason: reason });
+    await runOutcome(rejectingOrder, { status: "ditolak", rejectionReason: reason }, false);
     setSaving(false);
     setRejectingOrder(null);
     setRejectionReason("");
@@ -305,7 +320,10 @@ export function TenantOrders() {
             </div>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button type="button" onClick={() => setRejectingOrder(null)} className="min-h-11 rounded-xl border border-warm-border px-4 text-sm font-medium text-charcoal hover:bg-warm-cream">Batal</button>
-              <button type="submit" disabled={saving} className="min-h-11 rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover">{saving ? "Menyimpan…" : "Konfirmasi penolakan"}</button>
+              <button type="submit" disabled={saving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover disabled:cursor-not-allowed disabled:opacity-70">
+                {saving && <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" />}
+                {saving ? "Menyimpan…" : "Konfirmasi penolakan"}
+              </button>
             </div>
           </form>
         )}

@@ -140,10 +140,13 @@ export function TenantTransactions() {
     if (note.trim()) form.set("note", note.trim());
     if (receipt) form.set("receipt", receipt);
 
+    setFeedback({ tone: "progress", title: "Mencatat pengeluaran…", message: "Pengeluaran sedang disimpan ke cashflow." });
     try {
       await addTenantTransaction(form);
     } catch (saveError) {
-      setFormError(saveError instanceof Error ? saveError.message : "Pengeluaran gagal dicatat.");
+      const message = saveError instanceof Error ? saveError.message : "Pengeluaran gagal dicatat.";
+      setFormError(message);
+      setFeedback({ tone: "error", title: "Pengeluaran gagal dicatat", message });
       return;
     }
 
