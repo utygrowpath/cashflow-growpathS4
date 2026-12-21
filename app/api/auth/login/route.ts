@@ -14,6 +14,10 @@ export async function POST(request: Request) {
 
   const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
+  const requestedRole = body.role;
+  if (requestedRole !== "admin" && requestedRole !== "tenant") {
+    return Response.json({ error: "Permintaan tidak valid." }, { status: 400 });
+  }
   if (!username || !password) {
     return Response.json({ error: "Isi username dan password." }, { status: 400 });
   }
@@ -31,17 +35,16 @@ export async function POST(request: Request) {
     .limit(1);
 
   const row = rows[0];
-  // Pesan disatukan supaya tidak bocor apakah username terdaftar atau tidak.
-  if (!row || !(await verifyPassword(password, row.passwordHash))) {
+  // Area yang diminta divalidasi di server. Jangan ungkap role akun saat login gagal.
+  if (
+    !row ||
+    !(await verifyPassword(password, row.passwordHash)) ||
+    row.role !== requestedRole ||
+    (row.role === "tenant" && !row.tenantId)
+  ) {
     return Response.json({ error: "Username atau password tidak sesuai." }, { status: 401 });
-  }
-  if (row.role === "tenant" && !row.tenantId) {
-    return Response.json(
-      { error: "Akun tenant ini sudah tidak aktif atau telah dihapus." },
-      { status: 403 },
-    );
   }
 
   await setSession({ userId: row.id, role: row.role, tenantId: row.tenantId });
-  return Response.json({ ok: true, role: row.role });
+  return Response.json({ ok: true });
 }

@@ -76,21 +76,14 @@ export function LoginPortal() {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: username.trim(), password }),
+        body: JSON.stringify({ username: username.trim(), password, role }),
       });
       const result = (await response.json().catch(() => null)) as
-        | { error?: string; role?: "admin" | "tenant" }
+        | { error?: string }
         | null;
 
       if (!response.ok) {
         setLoginError(result?.error ?? "Username atau password tidak sesuai.");
-        return;
-      }
-      // Akun ini bukan area yang dipilih — jangan diam-diam melompat.
-      if (result?.role !== role) {
-        setLoginError(
-          `Akun ini adalah akun ${result?.role === "admin" ? "Admin" : "Tenant"}. Pilih area yang sesuai.`,
-        );
         return;
       }
       router.push(DESTINATIONS[role]);

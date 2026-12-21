@@ -325,7 +325,7 @@ export default function TenantsPage() {
 
         <div className="flex items-center justify-between rounded-2xl bg-[#8E4B3E] p-5 text-white">
           <div>
-            <p className="text-xs font-medium text-white/80">Tenant Non-Aktif</p>
+            <p className="text-xs font-medium text-white/80">Tenant Menunggu/Non-Aktif</p>
             <p className="mt-1.5 text-2xl font-bold text-white">
               {inactiveTenantCount}
             </p>
@@ -649,10 +649,6 @@ export default function TenantsPage() {
                               onMouseEnter={() => setActiveTenantTypeIndex(index)}
                               onClick={() => {
                                 setTenantType(option.value);
-                                if (option.value !== "kwu") {
-                                  setNpm("");
-                                  setProdi("");
-                                }
                                 setTenantTypeOpen(false);
                               }}
                               className={`flex min-h-9 cursor-pointer items-center justify-between rounded-lg px-3 text-sm transition-colors ${
