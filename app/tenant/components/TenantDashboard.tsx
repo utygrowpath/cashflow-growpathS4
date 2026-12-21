@@ -116,6 +116,36 @@ export function TenantDashboard() {
       </header>
 
       <main id="seller-main" className="mx-auto w-full max-w-7xl px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-6 md:px-6 lg:px-8 lg:pb-8">
+        {data.status === "menunggu" && (
+          <section
+            role="status"
+            aria-labelledby="tenant-status-title"
+            aria-describedby="tenant-status-description"
+            className="mb-5 grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3.5 gap-y-0.5 rounded-2xl border border-amber-focus/50 bg-soft-ivory p-4 sm:gap-x-4 sm:p-5"
+          >
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-focus text-white sm:row-span-2"
+              aria-hidden="true"
+            >
+              <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+            </span>
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-focus/15 px-2.5 py-0.5 text-[11px] font-semibold text-charcoal">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-focus" aria-hidden="true" />
+                Menunggu
+              </span>
+              <h2 id="tenant-status-title" className="mt-1 text-sm font-semibold text-royal-navy sm:text-base">
+                Akun Menunggu Persetujuan Admin
+              </h2>
+            </div>
+            <p id="tenant-status-description" className="col-span-2 text-sm leading-5 text-descriptive sm:col-span-1 sm:col-start-2">
+              Anda tetap dapat menambah serta menyiapkan produk. Menu publik &amp; pemesanan akan aktif setelah akun disetujui oleh admin.
+            </p>
+          </section>
+        )}
         <div className="space-y-5 md:grid md:grid-cols-2 md:items-start md:gap-5 md:space-y-0">
           {storageError && (
             <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">

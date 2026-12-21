@@ -39,6 +39,7 @@ export function LoginPortal() {
   const [loginOpen, setLoginOpen] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const loginDialogRef = useRef<HTMLDialogElement>(null);
@@ -54,6 +55,7 @@ export function LoginPortal() {
     setRole(nextRole);
     setUsername("");
     setPassword("");
+    setShowPassword(false);
     setLoginError("");
     setLoginOpen(!window.matchMedia("(min-width: 1024px)").matches);
   }
@@ -63,6 +65,7 @@ export function LoginPortal() {
     setRole(null);
     setUsername("");
     setPassword("");
+    setShowPassword(false);
     setLoginError("");
   }
 
@@ -102,7 +105,30 @@ export function LoginPortal() {
       </div>
       <div>
         <label htmlFor="login-password" className="mb-1.5 block text-sm font-medium">Password</label>
-        <input id="login-password" name="password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy" />
+        <div className="relative">
+          <input id="login-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 pr-14 text-base focus:border-royal-navy" />
+          <button
+            type="button"
+            onClick={() => setShowPassword((visible) => !visible)}
+            aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+            aria-pressed={showPassword}
+            className="absolute right-1 top-1/2 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-lg text-descriptive hover:bg-warm-cream hover:text-royal-navy active:bg-warm-border focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-focus"
+          >
+            {showPassword ? (
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m3 3 18 18" />
+                <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5.5 0 9 7 9 7a15.7 15.7 0 0 1-3.2 3.8" />
+                <path d="M6.2 6.2A16.2 16.2 0 0 0 3 12s3.5 7 9 7a10 10 0 0 0 4-.8" />
+              </svg>
+            ) : (
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            )}
+          </button>
+        </div>
       </div>
       {loginError && <p role="alert" className="text-sm font-medium text-terracotta">{loginError}</p>}
       <button type="submit" disabled={submitting} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-royal-navy px-4 py-3 text-sm font-semibold text-white hover:bg-royal-navy-hover active:bg-royal-navy-hover disabled:opacity-60">
