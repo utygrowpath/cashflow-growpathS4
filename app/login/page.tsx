@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { LoginPortal } from "@/app/login/LoginPortal";
 
 export const metadata: Metadata = {
-  title: "Masuk | UTY Growpath Expo",
-  description: "Pilih area tenant atau admin untuk membuka dashboard demo Growpath.",
+  title: "Masuk Tenant | UTY Growpath Expo",
+  description: "Masuk ke akun Tenant UTY Growpath Expo.",
 };
 
 export default function LoginPage() {
-  return <LoginPortal />;
+  return <LoginPortal role="tenant" />;
 }

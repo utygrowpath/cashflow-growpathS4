@@ -42,15 +42,20 @@ export async function POST(request: Request) {
   if (!(tenantTypeEnum.enumValues as readonly string[]).includes(tenantType)) {
     return fail("Pilih jenis tenant terlebih dahulu.");
   }
-  if (tenantType === "kwu" && (npm.length < 2 || prodi.length < 2)) {
-    return fail("NPM dan program studi wajib diisi untuk tenant KWU.");
+  if (tenantType === "kwu" && (npm.length < 2 || !/^\d+$/.test(npm))) {
+    return fail("NPM minimal 2 digit dan hanya boleh berisi angka.");
   }
+  if (tenantType === "kwu" && prodi.length < 2) return fail("Program studi minimal 2 karakter.");
   if (name.length < 2) return fail("Nama pemilik minimal 2 karakter.");
   if (businessName.length < 2) return fail("Nama usaha minimal 2 karakter.");
   if (!phone) return fail("No. telepon wajib diisi.");
+  if (!/^\d+$/.test(phone)) return fail("No. telepon hanya boleh berisi angka.");
   if (!CATEGORY_VALUES.includes(category)) return fail("Pilih kategori usaha terlebih dahulu.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("Format email tidak valid.");
   if (username.length < 3) return fail("Username minimal 3 karakter.");
+  if (!/^[a-z0-9._-]+$/.test(username)) {
+    return fail("Username hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung tanpa spasi.");
+  }
   if (password.length < 8) return fail("Password minimal 8 karakter.");
   if (password !== confirmation) return fail("Konfirmasi password belum sama.");
 

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 type LoginRole = "tenant" | "admin";
 
@@ -12,66 +12,16 @@ const DESTINATIONS: Record<LoginRole, string> = {
   admin: "/dashboard",
 };
 
-function StoreIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 10h18l-1.5-6h-15L3 10Z" />
-      <path d="M5 10v10h14V10M9 20v-6h6v6" />
-      <path d="M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
-    </svg>
-  );
-}
-
-function AdminIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="3" width="8" height="8" rx="1.5" />
-      <rect x="13" y="3" width="8" height="5" rx="1.5" />
-      <rect x="13" y="10" width="8" height="11" rx="1.5" />
-      <rect x="3" y="13" width="8" height="8" rx="1.5" />
-    </svg>
-  );
-}
-
-export function LoginPortal() {
+export function LoginPortal({ role }: { role: LoginRole }) {
   const router = useRouter();
-  const [role, setRole] = useState<LoginRole | null>(null);
-  const [loginOpen, setLoginOpen] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const loginDialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = loginDialogRef.current;
-    if (!dialog) return;
-    if (loginOpen && !dialog.open) dialog.showModal();
-    if (!loginOpen && dialog.open) dialog.close();
-  }, [loginOpen]);
-
-  function chooseRole(nextRole: LoginRole) {
-    setRole(nextRole);
-    setUsername("");
-    setPassword("");
-    setShowPassword(false);
-    setLoginError("");
-    setLoginOpen(!window.matchMedia("(min-width: 1024px)").matches);
-  }
-
-  function closeLogin() {
-    setLoginOpen(false);
-    setRole(null);
-    setUsername("");
-    setPassword("");
-    setShowPassword(false);
-    setLoginError("");
-  }
-
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!role || !username.trim() || !password || submitting) return;
+    if (!username.trim() || !password || submitting) return;
 
     setLoginError("");
     setSubmitting(true);
@@ -157,69 +107,21 @@ export function LoginPortal() {
 
       <section className="flex flex-1 items-center justify-center px-4 py-8 sm:px-7 sm:py-10 lg:col-start-2 lg:row-start-1 lg:px-12">
         <div className="w-full max-w-md">
-          {role && !loginOpen ? (
-            <div>
-              <button type="button" onClick={() => setRole(null)} className="mb-5 min-h-11 rounded-xl px-2 text-sm font-semibold text-terracotta hover:bg-terracotta/10">← Kembali</button>
-              <h1 className="text-2xl font-semibold tracking-tight text-royal-navy sm:text-3xl">Masuk sebagai {role === "tenant" ? "Tenant" : "Admin"}</h1>
-              <p className="mt-1 text-sm text-descriptive">Isi username dan password.</p>
-              <form onSubmit={handleSubmit} className="mt-6 space-y-4 rounded-2xl border border-warm-border bg-soft-ivory p-5 sm:p-6">
-                {credentialsFields}
-              </form>
-            </div>
-          ) : (
-            <>
-          <h1 className="text-2xl font-semibold tracking-tight text-royal-navy sm:text-3xl">Area masuk</h1>
-          <p className="mt-1 text-sm text-descriptive">Pilih Tenant atau Admin.</p>
-
-          <div className="mt-5 grid gap-3 sm:mt-6 lg:grid-cols-2" role="group" aria-label="Pilih area masuk">
-            <button type="button" onClick={() => chooseRole("tenant")} className="flex min-h-28 items-center gap-4 rounded-2xl border border-warm-border bg-soft-ivory px-5 py-4 text-left transition-colors hover:border-terracotta hover:bg-terracotta/5 active:bg-terracotta/10 sm:min-h-32 lg:flex-col lg:items-start lg:justify-center">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-terracotta text-white"><StoreIcon /></span>
-              <span>
-                <span className="block font-semibold text-charcoal">Tenant</span>
-                <span className="mt-0.5 block text-sm text-descriptive">Umum/Mahasiswa</span>
-              </span>
-            </button>
-            <button type="button" onClick={() => chooseRole("admin")} className="flex min-h-28 items-center gap-4 rounded-2xl border border-warm-border bg-soft-ivory px-5 py-4 text-left transition-colors hover:border-royal-navy hover:bg-royal-navy/5 active:bg-royal-navy/10 sm:min-h-32 lg:flex-col lg:items-start lg:justify-center">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-royal-navy text-white"><AdminIcon /></span>
-              <span>
-                <span className="block font-semibold text-charcoal">Admin</span>
-                <span className="mt-0.5 block text-sm text-descriptive">Khusus Admin Growpath</span>
-              </span>
-            </button>
-          </div>
-            </>
-          )}
+          <h1 className="text-2xl font-semibold tracking-tight text-royal-navy sm:text-3xl">Masuk sebagai {role === "tenant" ? "Tenant" : "Admin"}</h1>
+          <p className="mt-1 text-sm text-descriptive">Masukkan username dan password akun {role === "tenant" ? "Tenant" : "Admin"} Anda.</p>
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4 rounded-2xl border border-warm-border bg-soft-ivory p-5 sm:p-6">
+            {credentialsFields}
+          </form>
         </div>
       </section>
 
-      <footer className="mt-auto border-t border-warm-border/80 bg-soft-ivory/70 px-4 py-4 text-center sm:py-5 lg:col-start-2 lg:row-start-2">
-        <p className="text-sm text-descriptive">
-          Belum punya akun Tenant? <Link href="/register" className="font-semibold text-terracotta underline decoration-terracotta/50 underline-offset-4 hover:text-terracotta-hover">Daftar</Link>
-        </p>
-      </footer>
-
-      <dialog
-        ref={loginDialogRef}
-        aria-labelledby="login-dialog-title"
-        onClose={closeLogin}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) closeLogin();
-        }}
-        className="m-auto max-h-[min(90dvh,42rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-warm-border bg-soft-ivory p-0 text-charcoal shadow-xl backdrop:bg-charcoal/50 lg:left-auto lg:right-8 lg:ml-0 lg:mr-0 lg:backdrop:bg-transparent"
-      >
-        <div className="flex items-start justify-between gap-4 border-b border-warm-border px-5 py-4 sm:px-6">
-          <div>
-            <p className="text-sm font-medium text-terracotta">{role === "tenant" ? "Area tenant" : "Area admin"}</p>
-            <h2 id="login-dialog-title" className="mt-1 text-xl font-semibold text-royal-navy">Masuk ke akun</h2>
-          </div>
-          <button type="button" onClick={closeLogin} aria-label="Tutup form masuk" className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-warm-border text-xl hover:border-royal-navy">
-            <span aria-hidden="true">×</span>
-          </button>
-        </div>
-        <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5 sm:px-6">
-          {credentialsFields}
-        </form>
-      </dialog>
+      {role === "tenant" && (
+        <footer className="mt-auto border-t border-warm-border/80 bg-soft-ivory/70 px-4 py-4 text-center sm:py-5 lg:col-start-2 lg:row-start-2">
+          <p className="text-sm text-descriptive">
+            Belum punya akun Tenant? <Link href="/register" className="font-semibold text-terracotta underline decoration-terracotta/50 underline-offset-4 hover:text-terracotta-hover">Daftar</Link>
+          </p>
+        </footer>
+      )}
     </main>
   );
 }
