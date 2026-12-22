@@ -3,13 +3,36 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { InvalidEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { BUSINESS_CATEGORIES } from "@/lib/tenant";
+
+function setIndonesianValidationMessage(event: InvalidEvent<HTMLInputElement>) {
+  const input = event.currentTarget;
+  const label = input.labels?.[0]?.textContent?.trim().replace(/\s+/g, " ") || "Isian ini";
+
+  if (input.validity.valueMissing) {
+    input.setCustomValidity(`${label} wajib diisi.`);
+  } else if (input.validity.typeMismatch && input.type === "email") {
+    input.setCustomValidity("Masukkan alamat email dengan format yang benar.");
+  } else if (input.validity.tooShort) {
+    input.setCustomValidity(`${label} minimal ${input.minLength} karakter.`);
+  } else if (input.validity.patternMismatch) {
+    input.setCustomValidity(input.title || `Format ${label.toLowerCase()} belum sesuai.`);
+  } else {
+    input.setCustomValidity(`Periksa kembali ${label.toLowerCase()}.`);
+  }
+}
+
+function clearValidationMessage(event: React.FormEvent<HTMLInputElement>) {
+  event.currentTarget.setCustomValidity("");
+}
 
 export function RegisterForm() {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [phone, setPhone] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [tenantType, setTenantType] = useState<"kwu" | "umum" | "">("");
@@ -132,7 +155,7 @@ export function RegisterForm() {
           prodi: tenantType === "kwu" ? prodi.trim() : "",
           name: String(formData.get("name") ?? "").trim(),
           businessName: String(formData.get("businessName") ?? "").trim(),
-          phone: String(formData.get("phone") ?? "").trim(),
+          phone: phone.trim(),
           category,
           email: String(formData.get("email") ?? "").trim(),
           username: String(formData.get("username") ?? "").trim(),
@@ -255,9 +278,12 @@ export function RegisterForm() {
                     type="text"
                     inputMode="numeric"
                     autoComplete="off"
+                    minLength={2}
                     required
                     value={npm}
-                    onChange={(event) => setNpm(event.target.value)}
+                    onInvalid={setIndonesianValidationMessage}
+                    onInput={clearValidationMessage}
+                    onChange={(event) => setNpm(event.target.value.replace(/\D/g, ""))}
                     className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy"
                   />
                 </div>
@@ -268,8 +294,11 @@ export function RegisterForm() {
                     name="prodi"
                     type="text"
                     autoComplete="organization-title"
+                    minLength={2}
                     required
                     value={prodi}
+                    onInvalid={setIndonesianValidationMessage}
+                    onInput={clearValidationMessage}
                     onChange={(event) => setProdi(event.target.value)}
                     className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy"
                   />
@@ -278,15 +307,28 @@ export function RegisterForm() {
             )}
             <div>
               <label htmlFor="register-name" className="mb-1.5 block text-sm font-medium">Nama pemilik</label>
-              <input id="register-name" name="name" type="text" autoComplete="name" required className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy" />
+              <input id="register-name" name="name" type="text" autoComplete="name" minLength={2} required onInvalid={setIndonesianValidationMessage} onInput={clearValidationMessage} className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy" />
             </div>
             <div>
               <label htmlFor="register-business" className="mb-1.5 block text-sm font-medium">Nama usaha</label>
-              <input id="register-business" name="businessName" type="text" autoComplete="organization" required className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy" />
+              <input id="register-business" name="businessName" type="text" autoComplete="organization" minLength={2} required onInvalid={setIndonesianValidationMessage} onInput={clearValidationMessage} className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy" />
             </div>
             <div>
               <label htmlFor="register-phone" className="mb-1.5 block text-sm font-medium">No. telepon</label>
-              <input id="register-phone" name="phone" type="tel" autoComplete="tel" required className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy" />
+              <input
+                id="register-phone"
+                name="phone"
+                type="tel"
+                inputMode="numeric"
+                pattern="[0-9]+"
+                autoComplete="tel"
+                required
+                value={phone}
+                onInvalid={setIndonesianValidationMessage}
+                onInput={clearValidationMessage}
+                onChange={(event) => setPhone(event.target.value.replace(/\D/g, ""))}
+                className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy"
+              />
             </div>
             <div>
               <span id="register-category-label" className="mb-1.5 block text-sm font-medium">Kategori usaha</span>
@@ -354,16 +396,16 @@ export function RegisterForm() {
             </div>
             <div>
               <label htmlFor="register-email" className="mb-1.5 block text-sm font-medium">Email</label>
-              <input id="register-email" name="email" type="email" autoComplete="email" required className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy" />
+              <input id="register-email" name="email" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="email" required onInvalid={setIndonesianValidationMessage} onInput={clearValidationMessage} className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy" />
             </div>
             <div>
               <label htmlFor="register-username" className="mb-1.5 block text-sm font-medium">Username</label>
-              <input id="register-username" name="username" type="text" autoComplete="username" required className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy" />
+              <input id="register-username" name="username" type="text" autoCapitalize="none" spellCheck={false} autoComplete="username" minLength={3} pattern="[a-zA-Z0-9._-]+" title="Gunakan huruf, angka, titik, garis bawah, atau tanda hubung tanpa spasi." required onInvalid={setIndonesianValidationMessage} onInput={clearValidationMessage} className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 text-base focus:border-royal-navy" />
             </div>
             <div>
               <label htmlFor="register-password" className="mb-1.5 block text-sm font-medium">Password</label>
               <div className="relative">
-                <input id="register-password" name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 pr-14 text-base focus:border-royal-navy" />
+                <input id="register-password" name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={8} required value={password} onInvalid={setIndonesianValidationMessage} onInput={clearValidationMessage} onChange={(event) => setPassword(event.target.value)} className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 pr-14 text-base focus:border-royal-navy" />
                 <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"} aria-pressed={showPassword} className="absolute right-1 top-1/2 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-lg text-descriptive hover:bg-warm-cream hover:text-royal-navy active:bg-warm-border">
                   <EyeIcon visible={showPassword} />
                 </button>
@@ -373,7 +415,7 @@ export function RegisterForm() {
             <div>
               <label htmlFor="register-confirmation" className="mb-1.5 block text-sm font-medium">Ulangi password</label>
               <div className="relative">
-                <input id="register-confirmation" name="confirmation" type={showConfirmation ? "text" : "password"} autoComplete="new-password" minLength={8} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 pr-14 text-base focus:border-royal-navy" />
+                <input id="register-confirmation" name="confirmation" type={showConfirmation ? "text" : "password"} autoComplete="new-password" minLength={8} required onInvalid={setIndonesianValidationMessage} onInput={clearValidationMessage} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className="min-h-12 w-full rounded-xl border border-warm-border bg-white px-4 pr-14 text-base focus:border-royal-navy" />
                 <button type="button" onClick={() => setShowConfirmation((visible) => !visible)} aria-label={showConfirmation ? "Sembunyikan ulangi password" : "Tampilkan ulangi password"} aria-pressed={showConfirmation} className="absolute right-1 top-1/2 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-lg text-descriptive hover:bg-warm-cream hover:text-royal-navy active:bg-warm-border">
                   <EyeIcon visible={showConfirmation} />
                 </button>
