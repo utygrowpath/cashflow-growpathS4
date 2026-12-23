@@ -407,7 +407,7 @@ export function TenantProducts() {
           </header>
 
           <form noValidate onSubmit={saveProduct} className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 pb-6 sm:px-5">
+            <div className="mobile-scroll-region min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 pb-6 sm:px-5">
               <div>
                 <label htmlFor="product-name" className="mb-1 block text-sm font-medium text-charcoal">Nama produk <span aria-hidden="true" className="text-terracotta">*</span></label>
                 <input id="product-name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required minLength={2} maxLength={80} autoComplete="off" placeholder="Nama produk" className="min-h-11 w-full rounded-xl border border-warm-border bg-white px-3 text-sm text-charcoal placeholder:text-descriptive/75" />
@@ -421,7 +421,7 @@ export function TenantProducts() {
                   <label htmlFor="product-price" className="mb-1 block text-sm font-medium text-charcoal">Harga (Rp) <span aria-hidden="true" className="text-terracotta">*</span></label>
                   <div className="price-input-field flex min-h-11 items-center gap-2 rounded-xl border border-warm-border bg-white px-3">
                     <span aria-hidden="true" className="shrink-0 text-sm font-medium text-descriptive">Rp</span>
-                    <input id="product-price" type="text" inputMode="numeric" pattern="[0-9.]*" maxLength={21} value={form.price} onChange={(event) => setForm({ ...form, price: formatGroupedDigits(event.target.value) })} required placeholder="15.000" className="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-charcoal placeholder:text-descriptive/75 focus-visible:outline-none" />
+                    <input id="product-price" type="text" inputMode="numeric" pattern="[0-9.]*" maxLength={21} value={form.price} onChange={(event) => setForm({ ...form, price: formatGroupedDigits(event.target.value) })} required placeholder="15.000" className="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-charcoal placeholder:text-descriptive/75" />
                   </div>
                 </div>
                 <div>
@@ -457,7 +457,7 @@ export function TenantProducts() {
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 text-descriptive transition-transform ${categoryOpen ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
                   </button>
                   {categoryOpen && (
-                    <div id="product-category-options" role="listbox" aria-labelledby="product-category-label" className="mt-1 max-h-52 overflow-y-auto overscroll-contain rounded-xl border border-warm-border bg-soft-ivory p-1">
+                    <div id="product-category-options" role="listbox" aria-labelledby="product-category-label" className="mt-1 rounded-xl border border-warm-border bg-soft-ivory p-1">
                       {PRODUCT_CATEGORIES.map((category, index) => (
                         <div
                           key={category}
@@ -504,7 +504,7 @@ export function TenantProducts() {
                       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 text-descriptive transition-transform ${statusOpen ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
                     </button>
                     {statusOpen && (
-                      <div id="product-status-options" role="listbox" aria-labelledby="product-status-label" className="mt-1 overflow-y-auto overscroll-contain rounded-xl border border-warm-border bg-soft-ivory p-1">
+                      <div id="product-status-options" role="listbox" aria-labelledby="product-status-label" className="mt-1 rounded-xl border border-warm-border bg-soft-ivory p-1">
                         {PRODUCT_STATUSES.map((status, index) => (
                           <div
                             key={status.label}

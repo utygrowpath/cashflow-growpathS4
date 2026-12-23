@@ -316,7 +316,7 @@ export function TenantOrders() {
             </div>
             <div>
               <label htmlFor="rejection-reason" className="block text-sm font-medium text-charcoal">Alasan penolakan</label>
-              <textarea id="rejection-reason" value={rejectionReason} onChange={(event) => { setRejectionReason(event.target.value); setFormError(""); }} rows={4} maxLength={240} required minLength={3} aria-invalid={Boolean(formError)} aria-describedby={formError ? "rejection-error" : undefined} className="mt-2 w-full resize-y rounded-xl border border-warm-border bg-white px-3 py-2.5 text-sm text-charcoal placeholder:text-descriptive focus:border-royal-navy" placeholder="Contoh: menu tidak tersedia" />
+              <textarea id="rejection-reason" value={rejectionReason} onChange={(event) => { setRejectionReason(event.target.value); setFormError(""); }} rows={4} maxLength={240} required minLength={3} aria-invalid={Boolean(formError)} aria-describedby={formError ? "rejection-error" : undefined} className="mt-2 w-full resize-y rounded-xl border border-warm-border bg-white px-3 py-2.5 text-sm text-charcoal placeholder:text-descriptive" placeholder="Contoh: menu tidak tersedia" />
               {formError && <p id="rejection-error" role="alert" className="mt-2 text-sm text-terracotta">{formError}</p>}
             </div>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
