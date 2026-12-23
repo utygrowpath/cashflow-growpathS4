@@ -47,7 +47,7 @@ export function TenantFeedbackDialog({
       onClick={(event) => {
         if (!isProgress && event.target === event.currentTarget) onClose();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-warm-border bg-soft-ivory p-0 text-charcoal shadow-xl backdrop:bg-charcoal/55"
+      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-warm-border bg-soft-ivory p-0 text-charcoal shadow-xl outline-none focus:outline-none focus-visible:outline-none backdrop:bg-charcoal/55"
       >
       {feedback && (
         <section
