@@ -127,7 +127,7 @@ export default function AnalyticsPage() {
   const expenseShare = totalFlow > 0 ? 100 - incomeShare : 0;
 
   if (!isLoaded) {
-    return <RoleLoadingSkeleton role="admin" layout="chart" label="Data analitik" />;
+    return <RoleLoadingSkeleton layout="chart" label="Data analitik" />;
   }
 
   return (

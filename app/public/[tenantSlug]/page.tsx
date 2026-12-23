@@ -67,7 +67,7 @@ export default function BuyerMenuPage({
 }: PageProps<"/public/[tenantSlug]">) {
   return (
     <Suspense
-      fallback={<main className="mx-auto min-h-dvh max-w-3xl p-6"><RoleLoadingSkeleton role="buyer" layout="menu" label="Menu tenant" /></main>}
+      fallback={<main className="mx-auto min-h-dvh max-w-3xl p-6"><RoleLoadingSkeleton layout="menu" label="Menu tenant" /></main>}
     >
       <BuyerMenuContent params={params} />
     </Suspense>

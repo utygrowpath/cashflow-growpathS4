@@ -6,6 +6,7 @@ import type { FormEvent } from "react";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
+import { showModalWithContainerFocus } from "@/lib/dialog-focus";
 import {
   acceptTenantOrder,
   rejectTenantOrder,
@@ -67,7 +68,7 @@ export function TenantOrders() {
   useEffect(() => {
     const dialog = detailDialogRef.current;
     if (!dialog) return;
-    if (selectedOrder && !dialog.open) dialog.showModal();
+    if (selectedOrder && !dialog.open) showModalWithContainerFocus(dialog);
     if (!selectedOrder && dialog.open) dialog.close();
   }, [selectedOrder]);
 
@@ -98,7 +99,7 @@ export function TenantOrders() {
   useEffect(() => {
     const dialog = rejectDialogRef.current;
     if (!dialog) return;
-    if (rejectingOrder && !dialog.open) dialog.showModal();
+    if (rejectingOrder && !dialog.open) showModalWithContainerFocus(dialog);
     if (!rejectingOrder && dialog.open) dialog.close();
   }, [rejectingOrder]);
 
@@ -191,7 +192,7 @@ export function TenantOrders() {
     return (
       <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
         <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:px-8 lg:py-6">
-          <RoleLoadingSkeleton role="tenant" layout="table" label="Data pesanan" />
+          <RoleLoadingSkeleton layout="table" label="Data pesanan" />
         </main>
       </div>
     );
@@ -315,7 +316,7 @@ export function TenantOrders() {
             </div>
             <div>
               <label htmlFor="rejection-reason" className="block text-sm font-medium text-charcoal">Alasan penolakan</label>
-              <textarea id="rejection-reason" value={rejectionReason} onChange={(event) => { setRejectionReason(event.target.value); setFormError(""); }} rows={4} maxLength={240} required minLength={3} aria-invalid={Boolean(formError)} aria-describedby={formError ? "rejection-error" : undefined} className="mt-2 w-full resize-y rounded-xl border border-warm-border bg-white px-3 py-2.5 text-sm text-charcoal placeholder:text-descriptive focus:border-terracotta" placeholder="Contoh: menu tidak tersedia" />
+              <textarea id="rejection-reason" value={rejectionReason} onChange={(event) => { setRejectionReason(event.target.value); setFormError(""); }} rows={4} maxLength={240} required minLength={3} aria-invalid={Boolean(formError)} aria-describedby={formError ? "rejection-error" : undefined} className="mt-2 w-full resize-y rounded-xl border border-warm-border bg-white px-3 py-2.5 text-sm text-charcoal placeholder:text-descriptive focus:border-royal-navy" placeholder="Contoh: menu tidak tersedia" />
               {formError && <p id="rejection-error" role="alert" className="mt-2 text-sm text-terracotta">{formError}</p>}
             </div>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

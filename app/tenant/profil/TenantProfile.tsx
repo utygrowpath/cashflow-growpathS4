@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { formatIDR, formatPhoneDisplay } from "@/lib/cashflow";
+import { showModalWithContainerFocus } from "@/lib/dialog-focus";
 import { formatBusinessCategory, formatTenantNumber } from "@/lib/tenant";
 import {
   changeTenantPassword,
@@ -113,14 +114,14 @@ export function TenantProfile() {
   useEffect(() => {
     const dialog = editDialogRef.current;
     if (!dialog) return;
-    if (editOpen && !dialog.open) dialog.showModal();
+    if (editOpen && !dialog.open) showModalWithContainerFocus(dialog);
     if (!editOpen && dialog.open) dialog.close();
   }, [editOpen]);
 
   useEffect(() => {
     const dialog = passwordDialogRef.current;
     if (!dialog) return;
-    if (passwordOpen && !dialog.open) dialog.showModal();
+    if (passwordOpen && !dialog.open) showModalWithContainerFocus(dialog);
     if (!passwordOpen && dialog.open) dialog.close();
   }, [passwordOpen]);
 
@@ -211,7 +212,7 @@ export function TenantProfile() {
     return (
       <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
         <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:px-8 lg:py-6">
-          <RoleLoadingSkeleton role="tenant" layout="profile" label="Profil tenant" />
+          <RoleLoadingSkeleton layout="profile" label="Profil tenant" />
         </main>
       </div>
     );

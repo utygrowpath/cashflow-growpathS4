@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
+import { showModalWithContainerFocus } from "@/lib/dialog-focus";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 import {
   addTenantProduct,
@@ -65,7 +66,7 @@ export function TenantProducts() {
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (formOpen && !dialog.open) dialog.showModal();
+    if (formOpen && !dialog.open) showModalWithContainerFocus(dialog);
     if (!formOpen && dialog.open) dialog.close();
   }, [formOpen]);
 
@@ -267,7 +268,7 @@ export function TenantProducts() {
     return (
       <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
         <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:px-8 lg:py-6">
-          <RoleLoadingSkeleton role="tenant" layout="table" label="Data produk" />
+          <RoleLoadingSkeleton layout="table" label="Data produk" />
         </main>
       </div>
     );
@@ -406,7 +407,7 @@ export function TenantProducts() {
           </header>
 
           <form noValidate onSubmit={saveProduct} className="flex min-h-0 flex-1 flex-col">
-            <div className="space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+            <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 pb-6 sm:px-5">
               <div>
                 <label htmlFor="product-name" className="mb-1 block text-sm font-medium text-charcoal">Nama produk <span aria-hidden="true" className="text-terracotta">*</span></label>
                 <input id="product-name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required minLength={2} maxLength={80} autoComplete="off" placeholder="Nama produk" className="min-h-11 w-full rounded-xl border border-warm-border bg-white px-3 text-sm text-charcoal placeholder:text-descriptive/75" />
@@ -456,7 +457,7 @@ export function TenantProducts() {
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 text-descriptive transition-transform ${categoryOpen ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
                   </button>
                   {categoryOpen && (
-                    <div id="product-category-options" role="listbox" aria-labelledby="product-category-label" className="absolute inset-x-0 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-xl border border-warm-border bg-soft-ivory p-1 shadow-lg">
+                    <div id="product-category-options" role="listbox" aria-labelledby="product-category-label" className="mt-1 max-h-52 overflow-y-auto overscroll-contain rounded-xl border border-warm-border bg-soft-ivory p-1">
                       {PRODUCT_CATEGORIES.map((category, index) => (
                         <div
                           key={category}
@@ -503,7 +504,7 @@ export function TenantProducts() {
                       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 text-descriptive transition-transform ${statusOpen ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
                     </button>
                     {statusOpen && (
-                      <div id="product-status-options" role="listbox" aria-labelledby="product-status-label" className="absolute inset-x-0 top-full z-30 mt-1 overflow-y-auto rounded-xl border border-warm-border bg-soft-ivory p-1 shadow-lg">
+                      <div id="product-status-options" role="listbox" aria-labelledby="product-status-label" className="mt-1 overflow-y-auto overscroll-contain rounded-xl border border-warm-border bg-soft-ivory p-1">
                         {PRODUCT_STATUSES.map((status, index) => (
                           <div
                             key={status.label}

@@ -11,6 +11,7 @@ import {
 } from "@/app/(admin)/lib/admin-store";
 import { errorMessage } from "@/lib/api";
 import { formatPhoneDisplay } from "@/lib/cashflow";
+import { showModalWithContainerFocus } from "@/lib/dialog-focus";
 import { CLUSTER_OPTIONS, formatTenantNumber, TENANT_TYPE_LABELS, type TenantType } from "@/lib/tenant";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
@@ -95,7 +96,7 @@ export default function TenantsPage() {
   useEffect(() => {
     const dialog = deleteDialogRef.current;
     if (!dialog) return;
-    if (tenantToDelete && !dialog.open) dialog.showModal();
+    if (tenantToDelete && !dialog.open) showModalWithContainerFocus(dialog);
     if (!tenantToDelete && dialog.open) dialog.close();
   }, [tenantToDelete]);
 
@@ -261,7 +262,7 @@ export default function TenantsPage() {
   }
 
   if (!isLoaded) {
-    return <RoleLoadingSkeleton role="admin" layout="table" label="Data tenant" />;
+    return <RoleLoadingSkeleton layout="table" label="Data tenant" />;
   }
 
   return (
@@ -563,8 +564,8 @@ export default function TenantsPage() {
           aria-labelledby="tenant-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
         >
-          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-warm-border bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-warm-border pb-3">
+          <div className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-warm-border bg-white shadow-xl">
+            <div className="flex shrink-0 items-center justify-between border-b border-warm-border px-4 py-3 sm:px-6">
               <h2
                 id="tenant-modal-title"
                 className="text-lg font-semibold text-royal-navy"
@@ -577,13 +578,15 @@ export default function TenantsPage() {
                   resetForm();
                   setIsModalOpen(false);
                 }}
-                className="rounded-lg px-2 py-1 text-sm text-descriptive hover:bg-soft-ivory"
+                aria-label="Tutup form tenant"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-sm text-descriptive hover:bg-soft-ivory"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
               {formError && (
                 <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                   {formError}
@@ -638,7 +641,7 @@ export default function TenantsPage() {
                       <div
                         role="listbox"
                         aria-labelledby="tenant-type"
-                        className="absolute inset-x-0 top-full z-30 mt-1.5 space-y-1 rounded-xl border border-warm-border bg-soft-ivory p-1.5 shadow-lg"
+                        className="mt-1.5 space-y-1 rounded-xl border border-warm-border bg-soft-ivory p-1.5"
                       >
                         {[
                           { value: "kwu" as const, label: "Tenant KWU" },
@@ -656,7 +659,7 @@ export default function TenantsPage() {
                                 setTenantType(option.value);
                                 setTenantTypeOpen(false);
                               }}
-                              className={`flex min-h-9 cursor-pointer items-center justify-between rounded-lg px-3 text-sm transition-colors ${
+                              className={`flex min-h-11 cursor-pointer items-center justify-between rounded-lg px-3 text-sm transition-colors ${
                                 isActive
                                   ? "bg-royal-navy text-white"
                                   : "text-charcoal hover:bg-warm-cream"
@@ -800,7 +803,7 @@ export default function TenantsPage() {
                       <div
                         role="listbox"
                         aria-labelledby="tenant-category"
-                        className="absolute inset-x-0 top-full z-30 mt-1.5 max-h-56 space-y-1 overflow-y-auto rounded-xl border border-warm-border bg-soft-ivory p-1.5 shadow-lg"
+                        className="mt-1.5 max-h-56 space-y-1 overflow-y-auto overscroll-contain rounded-xl border border-warm-border bg-soft-ivory p-1.5"
                       >
                         {CLUSTERS.map((option, index) => {
                           const selected = category === option;
@@ -836,7 +839,7 @@ export default function TenantsPage() {
                                   categoryButtonRef.current?.focus();
                                 }
                               }}
-                              className={`flex min-h-9 cursor-pointer items-center justify-between rounded-lg px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-amber-focus ${
+                              className={`flex min-h-11 cursor-pointer items-center justify-between rounded-lg px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-amber-focus ${
                                 active ? "bg-royal-navy text-white" : "text-charcoal hover:bg-warm-cream"
                               }`}
                             >
@@ -878,7 +881,7 @@ export default function TenantsPage() {
                       <div
                         role="listbox"
                         aria-labelledby="tenant-status"
-                        className="absolute inset-x-0 top-full z-30 mt-1.5 space-y-1 rounded-xl border border-warm-border bg-soft-ivory p-1.5 shadow-lg"
+                        className="mt-1.5 space-y-1 rounded-xl border border-warm-border bg-soft-ivory p-1.5"
                       >
                         {(
                           [
@@ -899,7 +902,7 @@ export default function TenantsPage() {
                                 setStatus(option.value);
                                 setStatusOpen(false);
                               }}
-                              className={`flex min-h-9 cursor-pointer items-center justify-between rounded-lg px-3 text-sm transition-colors ${
+                              className={`flex min-h-11 cursor-pointer items-center justify-between rounded-lg px-3 text-sm transition-colors ${
                                 isActive
                                   ? "bg-royal-navy text-white"
                                   : "text-charcoal hover:bg-warm-cream"
@@ -929,7 +932,9 @@ export default function TenantsPage() {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2.5 pt-2">
+              </div>
+
+              <div className="flex shrink-0 justify-end gap-2.5 border-t border-warm-border bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6">
                 <button
                   type="button"
                   disabled={isSaving}
@@ -937,14 +942,14 @@ export default function TenantsPage() {
                     resetForm();
                     setIsModalOpen(false);
                   }}
-                  className="rounded-xl border border-warm-border px-4 py-2 text-sm font-medium text-charcoal hover:bg-soft-ivory"
+                  className="min-h-11 rounded-xl border border-warm-border px-4 py-2 text-sm font-medium text-charcoal hover:bg-soft-ivory"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-royal-navy px-4 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover disabled:cursor-not-allowed disabled:opacity-70"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-royal-navy px-4 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {isSaving && <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" />}
                   {isSaving ? "Menyimpan…" : editingTenantId ? "Simpan Perubahan" : "Tambah Tenant"}

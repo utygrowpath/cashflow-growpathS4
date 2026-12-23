@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ChangeEvent, FormEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
+import { showModalWithContainerFocus } from "@/lib/dialog-focus";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 import {
   addTenantTransaction,
@@ -55,7 +56,7 @@ export function TenantTransactions() {
   useEffect(() => {
     const dialog = formDialogRef.current;
     if (!dialog) return;
-    if (formOpen && !dialog.open) dialog.showModal();
+    if (formOpen && !dialog.open) showModalWithContainerFocus(dialog);
     if (!formOpen && dialog.open) dialog.close();
   }, [formOpen]);
 
@@ -69,7 +70,7 @@ export function TenantTransactions() {
   useEffect(() => {
     const dialog = detailDialogRef.current;
     if (!dialog) return;
-    if (selectedTransaction && !dialog.open) dialog.showModal();
+    if (selectedTransaction && !dialog.open) showModalWithContainerFocus(dialog);
     if (!selectedTransaction && dialog.open) dialog.close();
   }, [selectedTransaction]);
 
@@ -167,7 +168,7 @@ export function TenantTransactions() {
     return (
       <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
         <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:px-8 lg:py-6">
-          <RoleLoadingSkeleton role="tenant" layout="table" label="Data transaksi" />
+          <RoleLoadingSkeleton layout="table" label="Data transaksi" />
         </main>
       </div>
     );
@@ -292,7 +293,7 @@ export function TenantTransactions() {
 
       <div className="fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-10 border-t border-warm-border bg-soft-ivory/95 px-4 py-2.5 backdrop-blur-sm lg:left-64 lg:bottom-0 lg:px-8">
         <div className="mx-auto max-w-lg">
-          <button type="button" onClick={openExpenseForm} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-royal-navy px-4 text-sm font-semibold text-white hover:bg-terracotta-hover active:bg-terracotta-hover">
+          <button type="button" onClick={openExpenseForm} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-royal-navy px-4 text-sm font-semibold text-white hover:bg-royal-navy-hover">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5"><path d="M12 5v14M5 12h14" /></svg>
             Catat pengeluaran
           </button>

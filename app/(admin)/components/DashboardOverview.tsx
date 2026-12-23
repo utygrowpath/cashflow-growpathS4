@@ -232,7 +232,7 @@ export function DashboardOverview() {
   }
 
   if (!store.isLoaded) {
-    return <RoleLoadingSkeleton role="admin" layout="overview" label="Ringkasan dashboard" />;
+    return <RoleLoadingSkeleton layout="overview" label="Ringkasan dashboard" />;
   }
 
   return (

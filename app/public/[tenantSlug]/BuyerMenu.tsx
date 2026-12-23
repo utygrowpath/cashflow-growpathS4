@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
+import { showModalWithContainerFocus } from "@/lib/dialog-focus";
 import { formatTenantNumber } from "@/lib/tenant";
 import { placePublicOrder, type TenantProduct } from "@/lib/tenant-preview";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
@@ -73,14 +74,14 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
   useEffect(() => {
     const dialog = cartDialogRef.current;
     if (!dialog) return;
-    if (cartOpen && !dialog.open) dialog.showModal();
+    if (cartOpen && !dialog.open) showModalWithContainerFocus(dialog);
     if (!cartOpen && dialog.open) dialog.close();
   }, [cartOpen]);
 
   useEffect(() => {
     const dialog = successDialogRef.current;
     if (!dialog) return;
-    if (successOpen && !dialog.open) dialog.showModal();
+    if (successOpen && !dialog.open) showModalWithContainerFocus(dialog);
     if (!successOpen && dialog.open) dialog.close();
   }, [successOpen]);
 
@@ -206,7 +207,7 @@ export function BuyerMenu({ tenantSlug }: { tenantSlug: string }) {
         </div>
 
         {!isLoaded && (
-          <RoleLoadingSkeleton role="buyer" layout="menu" label="Menu tenant" />
+          <RoleLoadingSkeleton layout="menu" label="Menu tenant" />
         )}
 
         {isLoaded && submitError && <p role="alert" className="mb-5 rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">{submitError}</p>}
