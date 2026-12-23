@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ChangeEvent, FormEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
+import { showModalWithContainerFocus } from "@/lib/dialog-focus";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 import {
   addTenantTransaction,
@@ -55,7 +56,7 @@ export function TenantTransactions() {
   useEffect(() => {
     const dialog = formDialogRef.current;
     if (!dialog) return;
-    if (formOpen && !dialog.open) dialog.showModal();
+    if (formOpen && !dialog.open) showModalWithContainerFocus(dialog);
     if (!formOpen && dialog.open) dialog.close();
   }, [formOpen]);
 
@@ -69,7 +70,7 @@ export function TenantTransactions() {
   useEffect(() => {
     const dialog = detailDialogRef.current;
     if (!dialog) return;
-    if (selectedTransaction && !dialog.open) dialog.showModal();
+    if (selectedTransaction && !dialog.open) showModalWithContainerFocus(dialog);
     if (!selectedTransaction && dialog.open) dialog.close();
   }, [selectedTransaction]);
 
@@ -167,7 +168,7 @@ export function TenantTransactions() {
     return (
       <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
         <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:px-8 lg:py-6">
-          <RoleLoadingSkeleton role="tenant" layout="table" label="Data transaksi" />
+          <RoleLoadingSkeleton layout="table" label="Data transaksi" />
         </main>
       </div>
     );

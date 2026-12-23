@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { showModalWithContainerFocus } from "@/lib/dialog-focus";
 
 export interface TenantFeedback {
   tone: "success" | "warning" | "error" | "progress";
@@ -22,7 +23,7 @@ export function TenantFeedbackDialog({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (feedback && !dialog.open) dialog.showModal();
+    if (feedback && !dialog.open) showModalWithContainerFocus(dialog);
     if (!feedback && dialog.open) dialog.close();
   }, [feedback]);
 

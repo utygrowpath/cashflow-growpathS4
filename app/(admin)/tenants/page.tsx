@@ -11,6 +11,7 @@ import {
 } from "@/app/(admin)/lib/admin-store";
 import { errorMessage } from "@/lib/api";
 import { formatPhoneDisplay } from "@/lib/cashflow";
+import { showModalWithContainerFocus } from "@/lib/dialog-focus";
 import { CLUSTER_OPTIONS, formatTenantNumber, TENANT_TYPE_LABELS, type TenantType } from "@/lib/tenant";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
@@ -95,7 +96,7 @@ export default function TenantsPage() {
   useEffect(() => {
     const dialog = deleteDialogRef.current;
     if (!dialog) return;
-    if (tenantToDelete && !dialog.open) dialog.showModal();
+    if (tenantToDelete && !dialog.open) showModalWithContainerFocus(dialog);
     if (!tenantToDelete && dialog.open) dialog.close();
   }, [tenantToDelete]);
 
@@ -261,7 +262,7 @@ export default function TenantsPage() {
   }
 
   if (!isLoaded) {
-    return <RoleLoadingSkeleton role="admin" layout="table" label="Data tenant" />;
+    return <RoleLoadingSkeleton layout="table" label="Data tenant" />;
   }
 
   return (

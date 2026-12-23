@@ -77,6 +77,10 @@ dialog[open] {
   overscroll-behavior: contain;
 }
 
+dialog[open]:focus {
+  outline: none;
+}
+
 #register-password::-ms-reveal,
 #register-confirmation::-ms-reveal {
   display: none;
@@ -88,24 +92,17 @@ dialog[open] {
   outline-offset: 2px;
 }
 
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]), select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--royal-navy);
+}
+
 .price-input-field:focus-within {
-  border-color: var(--amber-focus);
+  border-color: var(--royal-navy);
 }
 
 .expense-amount-field:focus-within {
-  border-color: var(--amber-focus);
-}
-
-#product-price:focus-visible {
-  outline: none;
-}
-
-#expense-amount:focus-visible {
-  outline: none;
-}
-
-#rejection-reason:focus-visible {
-  outline: none;
+  border-color: var(--royal-navy);
 }
 
 .success-check-path {
