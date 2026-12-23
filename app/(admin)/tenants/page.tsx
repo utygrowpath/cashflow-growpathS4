@@ -586,7 +586,7 @@ export default function TenantsPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
+              <div className="mobile-scroll-region min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
               {formError && (
                 <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                   {formError}
@@ -803,7 +803,7 @@ export default function TenantsPage() {
                       <div
                         role="listbox"
                         aria-labelledby="tenant-category"
-                        className="mt-1.5 max-h-56 space-y-1 overflow-y-auto overscroll-contain rounded-xl border border-warm-border bg-soft-ivory p-1.5"
+                        className="mt-1.5 space-y-1 rounded-xl border border-warm-border bg-soft-ivory p-1.5"
                       >
                         {CLUSTERS.map((option, index) => {
                           const selected = category === option;
