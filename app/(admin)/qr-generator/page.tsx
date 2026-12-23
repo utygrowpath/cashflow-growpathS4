@@ -128,7 +128,7 @@ export default function QrGeneratorPage() {
   }
 
   if (!isLoaded) {
-    return <RoleLoadingSkeleton role="admin" layout="form" label="Data tenant untuk QR" />;
+    return <RoleLoadingSkeleton layout="form" label="Data tenant untuk QR" />;
   }
 
   return (

@@ -91,7 +91,7 @@ export function TenantDashboard() {
     return (
       <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
         <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:px-8 lg:py-6">
-          <RoleLoadingSkeleton role="tenant" layout="overview" label="Data dashboard tenant" />
+          <RoleLoadingSkeleton layout="overview" label="Data dashboard tenant" />
         </main>
       </div>
     );

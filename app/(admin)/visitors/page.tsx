@@ -144,7 +144,7 @@ export default function VisitorsPage() {
   ];
 
   if (!isLoaded) {
-    return <RoleLoadingSkeleton role="admin" layout="chart" label="Data pengunjung" />;
+    return <RoleLoadingSkeleton layout="chart" label="Data pengunjung" />;
   }
 
   return (

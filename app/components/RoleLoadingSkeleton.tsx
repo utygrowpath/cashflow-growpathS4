@@ -1,13 +1,11 @@
 import React from "react";
 
 interface RoleLoadingSkeletonProps {
-  role?: string;
   layout?: string;
   label?: string;
 }
 
 export function RoleLoadingSkeleton({
-  role = "admin",
   layout = "table",
   label = "Memuat data...",
 }: RoleLoadingSkeletonProps) {

@@ -124,7 +124,7 @@ export default function TransactionsPage() {
   }
 
   if (!isLoaded) {
-    return <RoleLoadingSkeleton role="admin" layout="table" label="Data transaksi" />;
+    return <RoleLoadingSkeleton layout="table" label="Data transaksi" />;
   }
 
   return (
