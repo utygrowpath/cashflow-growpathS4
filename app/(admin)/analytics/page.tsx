@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAdminStore } from "@/app/(admin)/lib/admin-store";
-import { calculateSummary, formatIDR } from "@/lib/cashflow";
+import { calculateSummary, formatIDR, wibDateKey } from "@/lib/cashflow";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
 interface CategoryPerformance {
@@ -18,6 +18,7 @@ function formatShortDate(isoDate: string): string {
     weekday: "short",
     day: "2-digit",
     month: "short",
+    timeZone: "Asia/Jakarta",
   }).format(date);
 }
 
@@ -82,11 +83,14 @@ export default function AnalyticsPage() {
     [hideData, tenants]
   );
 
-  // Perbandingan Revenue 2 Hari Acara (Hari 1 & Hari 2)
+  // Perbandingan Revenue 2 Hari Acara (Hari 1 & Hari 2). Dihitung per hari WIB;
+  // Hari 1 = hari pemasukan pertama, Hari 2 = hari kalender berikutnya
+  // (tampil dengan 0 bila belum ada transaksi — bukan tanggal uji setelah acara).
   const dailyComparison = useMemo(() => {
     const byDate = new Map<string, { date: string; revenue: number; count: number }>();
     for (const tx of incomeTransactions) {
-      const key = tx.occurredAt.slice(0, 10);
+      const key = wibDateKey(tx.occurredAt);
+      if (!key) continue;
       const existing = byDate.get(key) ?? {
         date: key,
         revenue: 0,
@@ -96,10 +100,14 @@ export default function AnalyticsPage() {
       existing.count += 1;
       byDate.set(key, existing);
     }
-    const list = Array.from(byDate.values())
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(0, 2);
-    return list;
+    const first = [...byDate.keys()].sort()[0];
+    if (!first) return [];
+    const next = new Date(`${first}T00:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    const second = next.toISOString().slice(0, 10);
+    return [first, second].map(
+      (key) => byDate.get(key) ?? { date: key, revenue: 0, count: 0 },
+    );
   }, [incomeTransactions]);
 
   const maxDailyValue = useMemo(() => {

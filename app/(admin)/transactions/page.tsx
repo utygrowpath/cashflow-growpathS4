@@ -8,6 +8,7 @@ import {
 import {
   calculateSummary,
   formatIDR,
+  wibDateKey,
 } from "@/lib/cashflow";
 import { TransactionDetailModal } from "@/app/(admin)/components/TransactionDetailModal";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
@@ -28,6 +29,7 @@ function formatShortDate(iso: string): string {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Jakarta",
   }).format(date);
 }
 
@@ -82,7 +84,9 @@ export default function TransactionsPage() {
         ) {
           return false;
         }
-        const txDate = tx.occurredAt.slice(0, 10);
+        // Penyaringan tanggal ikut hari WIB agar cocok dengan tanggal yang
+        // ditampilkan (slice UTC maju/mundur 7 jam untuk transaksi dini hari).
+        const txDate = wibDateKey(tx.occurredAt);
         if (startDate && txDate < startDate) return false;
         if (endDate && txDate > endDate) return false;
         if (tQuery) {

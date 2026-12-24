@@ -193,6 +193,21 @@ export function fromWibDateTimeLocalValue(localValue: string): string {
 }
 
 /**
+ * Kunci tanggal "YYYY-MM-DD" menurut WIB (UTC+7, tanpa DST) — dipakai semua
+ * pengelompokan/penyaringan harian supaya tidak bergeser 7 jam dari UTC.
+ */
+export function wibDateKey(isoString: string): string {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
+}
+
+/**
  * Parses a raw Rupiah numeric string (strips dots/spaces) into an integer, or null if invalid.
  */
 export function parseAmountInput(raw: string): number | null {
