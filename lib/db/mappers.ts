@@ -86,6 +86,8 @@ export function toSettings(row: SettingsRow): AdminSettings {
   return {
     eventName: row.eventName,
     eventDateLabel: row.eventDateLabel,
+    eventDayOneDate: row.eventDayOneDate,
+    eventDayTwoDate: row.eventDayTwoDate,
     timezoneLabel: row.timezoneLabel,
     previewHideData: row.previewHideData,
   };

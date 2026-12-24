@@ -11,6 +11,21 @@ interface NavItem {
   icon: React.ReactNode;
 }
 
+const SETTINGS_ICON = (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 544 544"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="38"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="h-5 w-5 shrink-0"
+  >
+    <path d="M487.4 315.7l-42.6-24.6c2.8-18.7 2.8-38.4 0-57.1l42.6-24.6c4.9-2.8 6.9-8.8 4.7-14.1l-45.2-78.3c-2.4-5.2-8.4-7.5-13.9-5.7l-47.4 15.2c-14.9-12.4-31.8-22.1-50.1-28.5L328.4 48c-.7-5.8-5.7-10-11.5-10h-90.4c-5.8 0-10.8 4.2-11.5 10l-7.1 50c-18.3 6.4-35.2 16.1-50.1 28.5l-47.4-15.2c-5.5-1.8-11.5.5-13.9 5.7l-45.2 78.3c-2.2 5.3-.2 11.3 4.7 14.1l42.6 24.6c-2.8 18.7-2.8 38.4 0 57.1l-42.6 24.6c-4.9 2.8-6.9 8.8-4.7 14.1l45.2 78.3c2.4 5.2 8.4 7.5 13.9 5.7l47.4-15.2c14.9 12.4 31.8 22.1 50.1 28.5l7.1 50c.7 5.8 5.7 10 11.5 10h90.4c5.8 0 10.8-4.2 11.5-10l7.1-50c18.3-6.4 35.2-16.1 50.1-28.5l47.4 15.2c5.5 1.8 11.5-.5 13.9-5.7l45.2-78.3c2.2-5.3.2-11.3-4.7-14.1zM271.7 328c-39.8 0-72-32.2-72-72s32.2-72 72-72 72 32.2 72 72-32.2 72-72 72z" />
+  </svg>
+);
+
 const NAV_ITEMS: NavItem[] = [
   {
     href: "/dashboard",
@@ -141,6 +156,11 @@ const NAV_ITEMS: NavItem[] = [
       </svg>
     ),
   },
+  {
+    href: "/settings",
+    label: "Pengaturan",
+    icon: SETTINGS_ICON,
+  },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -239,7 +259,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           {renderNavLinks()}
         </div>
 
-        <div className="border-t border-warm-border py-4 space-y-3">
+        <div className="border-t border-warm-border py-4">
           <button
             type="button"
             onClick={() => void handleLogout()}
