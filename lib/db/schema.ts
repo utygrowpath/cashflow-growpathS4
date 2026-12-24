@@ -197,7 +197,9 @@ export const tenantTransactions = pgTable(
 export const settings = pgTable("settings", {
   id: text("id").primaryKey().default("main"),
   eventName: text("event_name").notNull().default("UTY Growpath Expo 2026"),
-  eventDateLabel: text("event_date_label").notNull().default("Jumat, 18 Desember 2026"),
+  eventDateLabel: text("event_date_label").notNull().default("7–8 Januari 2027"),
+  eventDayOneDate: text("event_day_one_date").notNull().default("2027-01-07"),
+  eventDayTwoDate: text("event_day_two_date").notNull().default("2027-01-08"),
   timezoneLabel: text("timezone_label").notNull().default("WIB (UTC+7)"),
   previewHideData: boolean("preview_hide_data").notNull().default(false),
 });

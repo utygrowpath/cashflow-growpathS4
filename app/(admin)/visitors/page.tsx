@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAdminStore } from "@/app/(admin)/lib/admin-store";
 import { formatDateTimeWIB } from "@/lib/cashflow";
+import { formatEventDate, getWibDateAndHour } from "@/lib/event-time";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
+import { EventDaySelect } from "@/app/(admin)/components/EventDaySelect";
 
 const HOURS = [
   "08:00",
@@ -26,8 +28,7 @@ export default function VisitorsPage() {
   const { isLoaded, visitors, settings } = useAdminStore();
   const hideData = settings.previewHideData;
 
-  const [selectedDateOverride, setSelectedDateOverride] = useState<string | null>(null);
-  const [todayDate, setTodayDate] = useState("");
+  const [selectedEventDay, setSelectedEventDay] = useState<1 | 2>(1);
   const [startHour, setStartHour] = useState("08:00");
   const [endHour, setEndHour] = useState("17:00");
   const [startHourOpen, setStartHourOpen] = useState(false);
@@ -37,10 +38,7 @@ export default function VisitorsPage() {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const id = window.requestAnimationFrame(() => {
-      setMounted(true);
-      setTodayDate(new Date().toISOString().slice(0, 10));
-    });
+    const id = window.requestAnimationFrame(() => setMounted(true));
     return () => window.cancelAnimationFrame(id);
   }, []);
 
@@ -60,54 +58,25 @@ export default function VisitorsPage() {
       .filter((visitor) => visitor.name.toLowerCase().includes(query));
   }, [visibleVisitors, visitorSearch]);
 
-  // Perbandingan 2 hari: hitung dari check-in nyata (UTC+7), bukan angka
-  // angkat. Tanggal diambil dari data — hari pertama = hari sebelum hari
-  // terakhir ada check-in.
+  // Perbandingan check-in memakai tanggal acara yang disimpan di pengaturan.
   const twoDayData = useMemo(() => {
-    const countsByDay = new Map<string, number>();
-    for (const visitor of visibleVisitors) {
-      const day = visitor.checkedInAt.slice(0, 10);
-      countsByDay.set(day, (countsByDay.get(day) ?? 0) + 1);
-    }
-    const days = [...countsByDay.keys()].sort();
-    const lastDay = days[days.length - 1] ?? null;
-    const firstDay = days.length > 1 ? days[days.length - 2] : null;
-
-    const labelOf = (day: string | null) =>
-      day
-        ? new Intl.DateTimeFormat("id-ID", {
-            weekday: "short",
-            day: "numeric",
-            month: "short",
-            timeZone: "UTC",
-          }).format(new Date(`${day}T00:00:00Z`))
-        : "-";
-
-    return [
-      { label: labelOf(firstDay), count: firstDay ? (countsByDay.get(firstDay) ?? 0) : 0 },
-      { label: labelOf(lastDay), count: lastDay ? (countsByDay.get(lastDay) ?? 0) : 0 },
-    ];
-  }, [visibleVisitors]);
+    return [settings.eventDayOneDate, settings.eventDayTwoDate].map((date) => ({
+      date,
+      label: formatEventDate(date, { weekday: "short", day: "numeric", month: "short" }),
+      count: hideData ? 0 : visibleVisitors.filter((visitor) => getWibDateAndHour(visitor.checkedInAt).date === date).length,
+    }));
+  }, [hideData, settings.eventDayOneDate, settings.eventDayTwoDate, visibleVisitors]);
 
   const totalScans = twoDayData[0].count + twoDayData[1].count;
-  const todayScans = twoDayData[1].count;
+  const dayTwoScans = twoDayData[1].count;
   const growthPercent =
     twoDayData[0].count > 0
-      ? Math.round(((todayScans - twoDayData[0].count) / twoDayData[0].count) * 100)
-      : todayScans > 0
+      ? Math.round(((dayTwoScans - twoDayData[0].count) / twoDayData[0].count) * 100)
+      : dayTwoScans > 0
         ? 100
         : 0;
 
-  const latestVisitorDate = useMemo(() => {
-    const latest = [...visibleVisitors]
-      .map((visitor) => visitor.checkedInAt.slice(0, 10))
-      .filter(Boolean)
-      .sort()
-      .at(-1);
-    return latest ?? todayDate;
-  }, [todayDate, visibleVisitors]);
-
-  const selectedDate = selectedDateOverride ?? latestVisitorDate;
+  const selectedDate = selectedEventDay === 1 ? settings.eventDayOneDate : settings.eventDayTwoDate;
 
   const maxTwoDay = Math.max(1, ...twoDayData.map((d) => d.count));
 
@@ -116,10 +85,9 @@ export default function VisitorsPage() {
     const counts = new Map<string, number>(HOURS.map((hour) => [hour, 0]));
     if (!hideData) {
       for (const visitor of visibleVisitors) {
-        if (visitor.checkedInAt.slice(0, 10) !== selectedDate) continue;
-        const hour = String((new Date(visitor.checkedInAt).getUTCHours() + 7) % 24).padStart(2, "0");
-        const key = `${hour}:00`;
-        if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+        const { date, hour } = getWibDateAndHour(visitor.checkedInAt);
+        if (date !== selectedDate) continue;
+        if (counts.has(hour)) counts.set(hour, (counts.get(hour) ?? 0) + 1);
       }
     }
 
@@ -183,14 +151,14 @@ export default function VisitorsPage() {
         <div className="flex items-center justify-between rounded-2xl border border-royal-navy bg-royal-navy p-5 text-white">
           <div>
             <p className="text-xs font-medium text-white/80">
-              Visitor Hari Ini
+              Pengunjung Hari 2
             </p>
             <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-white">
-              {todayScans}
+              {dayTwoScans}
             </p>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-semibold text-white">
-            ↗ {growthPercent >= 0 ? `+${growthPercent}%` : `${growthPercent}%`} vs Kemarin
+          <span className="inline-flex items-center rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-semibold text-white">
+            {growthPercent >= 0 ? `+${growthPercent}%` : `${growthPercent}%`} vs Hari 1
           </span>
         </div>
       </div>
@@ -264,12 +232,15 @@ export default function VisitorsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDateOverride(e.target.value)}
-                aria-label="Pilih tanggal trafik"
-                className="min-h-9 rounded-xl border border-warm-border bg-white px-3 text-xs font-medium text-charcoal focus:border-royal-navy focus:outline-none"
+              <EventDaySelect
+                id="visitors-event-day"
+                label="Pilih tanggal trafik"
+                value={String(selectedEventDay)}
+                onChange={(value) => setSelectedEventDay(Number(value) as 1 | 2)}
+                options={[
+                  { value: "1", label: `Hari 1` },
+                  { value: "2", label: `Hari 2` },
+                ]}
               />
               <div className="flex items-center gap-1.5">
                 {/* Custom Start Hour */}
@@ -282,7 +253,7 @@ export default function VisitorsPage() {
                       setStartHourOpen((prev) => !prev);
                       setEndHourOpen(false);
                     }}
-                    className="flex min-h-9 items-center gap-2 rounded-xl border border-warm-border bg-white pl-3 pr-2 text-xs font-medium text-charcoal transition-colors hover:border-royal-navy cursor-pointer"
+                    className="flex min-h-11 items-center gap-2 rounded-xl border border-warm-border bg-white pl-3 pr-2 text-xs font-medium text-charcoal transition-colors hover:border-royal-navy cursor-pointer"
                   >
                     <span>{startHour}</span>
                     <svg viewBox="0 0 20 20" fill="none" className="h-3.5 w-3.5 text-royal-navy" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -303,7 +274,7 @@ export default function VisitorsPage() {
                             setStartHour(h);
                             setStartHourOpen(false);
                           }}
-                          className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition-colors cursor-pointer ${
+                           className={`flex min-h-11 w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition-colors cursor-pointer ${
                             startHour === h
                               ? "bg-royal-navy text-white"
                               : "text-charcoal hover:bg-royal-navy hover:text-white"
@@ -328,7 +299,7 @@ export default function VisitorsPage() {
                       setEndHourOpen((prev) => !prev);
                       setStartHourOpen(false);
                     }}
-                    className="flex min-h-9 items-center gap-2 rounded-xl border border-warm-border bg-white pl-3 pr-2 text-xs font-medium text-charcoal transition-colors hover:border-royal-navy cursor-pointer"
+                    className="flex min-h-11 items-center gap-2 rounded-xl border border-warm-border bg-white pl-3 pr-2 text-xs font-medium text-charcoal transition-colors hover:border-royal-navy cursor-pointer"
                   >
                     <span>{endHour}</span>
                     <svg viewBox="0 0 20 20" fill="none" className="h-3.5 w-3.5 text-royal-navy" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -349,7 +320,7 @@ export default function VisitorsPage() {
                             setEndHour(h);
                             setEndHourOpen(false);
                           }}
-                          className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition-colors cursor-pointer ${
+                           className={`flex min-h-11 w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition-colors cursor-pointer ${
                             endHour === h
                               ? "bg-royal-navy text-white"
                               : "text-charcoal hover:bg-royal-navy hover:text-white"

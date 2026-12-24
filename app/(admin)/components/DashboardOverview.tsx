@@ -16,11 +16,14 @@ import {
   formatTimeWIB,
 } from "@/lib/cashflow";
 import { formatTenantNumber } from "@/lib/tenant";
+import { formatEventDate, getWibDateAndHour } from "@/lib/event-time";
 import { TransactionFormModal } from "@/app/(admin)/components/TransactionFormModal";
+import { EventDaySelect } from "@/app/(admin)/components/EventDaySelect";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
 interface HourlyBucket {
   label: string;
+  axisLabel: string;
   income: number;
   expense: number;
 }
@@ -112,6 +115,7 @@ export function DashboardOverview() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [chartMounted, setChartMounted] = useState(false);
   const [currentDate, setCurrentDate] = useState("");
+  const [selectedEventDay, setSelectedEventDay] = useState<1 | 2>(1);
 
   useEffect(() => {
     const updateDate = () => {
@@ -168,29 +172,40 @@ export function DashboardOverview() {
   const hourlyBuckets = useMemo<HourlyBucket[]>(() => {
     if (hideData) return [];
 
-    const map = new Map<string, HourlyBucket>();
-    const active = store.transactions.filter((tx) => tx.status === "tercatat");
+    const selectedDate = selectedEventDay === 1
+      ? store.settings.eventDayOneDate
+      : store.settings.eventDayTwoDate;
+    const buckets = [
+      { start: 420, end: 480, label: "07:00–08:00", axisLabel: "07", income: 0, expense: 0 },
+      ...Array.from({ length: 7 }, (_, index) => {
+        const hour = index + 8;
+        return {
+          start: hour * 60,
+          end: (hour + 1) * 60,
+          label: `${String(hour).padStart(2, "0")}:00–${String(hour + 1).padStart(2, "0")}:00`,
+          axisLabel: String(hour).padStart(2, "0"),
+          income: 0,
+          expense: 0,
+        };
+      }),
+    ];
 
-    for (const tx of active) {
-      const hourLabel = new Intl.DateTimeFormat("id-ID", {
-        hour: "2-digit",
-        hour12: false,
-        timeZone: "Asia/Jakarta",
-      }).format(new Date(tx.occurredAt));
-      const key = `${hourLabel}:00`;
-      const existing = map.get(key) ?? { label: key, income: 0, expense: 0 };
+    for (const tx of store.transactions) {
+      if (tx.status !== "tercatat") continue;
+      const { date, hour, minute } = getWibDateAndHour(tx.occurredAt);
+      if (date !== selectedDate) continue;
+      const timeInMinutes = Number(hour.slice(0, 2)) * 60 + Number(minute);
+      const existing = buckets.find((bucket) => timeInMinutes >= bucket.start && timeInMinutes < bucket.end);
+      if (!existing) continue;
       if (tx.type === "pemasukan") {
         existing.income += tx.amount;
       } else {
         existing.expense += tx.amount;
       }
-      map.set(key, existing);
     }
 
-    return Array.from(map.values()).sort((a, b) =>
-      a.label.localeCompare(b.label)
-    );
-  }, [store.transactions, hideData]);
+    return buckets;
+  }, [store.settings.eventDayOneDate, store.settings.eventDayTwoDate, store.transactions, hideData, selectedEventDay]);
 
   const maxBucketValue = useMemo(() => {
     let max = 0;
@@ -387,9 +402,19 @@ export function DashboardOverview() {
                 Tren Pendapatan &amp; Pengeluaran
               </h2>
               <p className="mt-0.5 text-xs text-descriptive">
-                Perbandingan arus kas harian secara per jam
+                Perbandingan arus kas harian, {formatEventDate(selectedEventDay === 1 ? store.settings.eventDayOneDate : store.settings.eventDayTwoDate)}
               </p>
             </div>
+            <EventDaySelect
+              id="dashboard-event-day"
+              label="Pilih hari grafik"
+              value={String(selectedEventDay)}
+              onChange={(value) => setSelectedEventDay(Number(value) as 1 | 2)}
+              options={[
+                { value: "1", label: `Hari 1` },
+                { value: "2", label: `Hari 2` },
+              ]}
+            />
           </div>
 
           {hideData ? (
@@ -402,7 +427,7 @@ export function DashboardOverview() {
                 untuk melihat tren arus kas.
               </p>
             </div>
-          ) : hourlyBuckets.length === 0 ? (
+          ) : !hourlyBuckets.some((bucket) => bucket.income > 0 || bucket.expense > 0) ? (
             <div className="mt-5 rounded-xl border border-warm-border bg-warm-cream p-8 text-center">
               <p className="text-sm font-semibold text-royal-navy">
                 Belum ada data transaksi tercatat
@@ -411,10 +436,16 @@ export function DashboardOverview() {
           ) : (
             <div className="mt-5 space-y-3">
               <div
-                role="img"
-                aria-label={`Grafik tren pemasukan dan pengeluaran untuk ${hourlyBuckets.length} rentang jam. Total pemasukan ${formatIDR(metrics.totalIncome)}, total pengeluaran ${formatIDR(metrics.totalExpense)}.`}
-                className="flex flex-1 flex-col justify-between rounded-xl border border-warm-border bg-white p-4 pt-10"
+                role="region"
+                aria-label={`Grafik tren Hari ${selectedEventDay}, ${formatEventDate(selectedEventDay === 1 ? store.settings.eventDayOneDate : store.settings.eventDayTwoDate)}. Geser untuk melihat seluruh jam.`}
+                tabIndex={0}
+                className="overflow-x-auto rounded-xl border border-warm-border bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
               >
+                <div
+                  role="img"
+                  aria-label={`Grafik pemasukan dan pengeluaran per jam. Total pemasukan ${formatIDR(hourlyBuckets.reduce((total, bucket) => total + bucket.income, 0))}, total pengeluaran ${formatIDR(hourlyBuckets.reduce((total, bucket) => total + bucket.expense, 0))}.`}
+                  className="flex min-w-[720px] flex-col justify-between p-4 pt-24"
+                >
                 <div className="flex h-72 gap-3">
                   {/* Y-Axis */}
                   <div className="relative h-full w-16 shrink-0 text-right text-[11px] font-medium text-descriptive">
@@ -441,7 +472,7 @@ export function DashboardOverview() {
                       ))}
                     </div>
 
-                    {hourlyBuckets.map((bucket) => {
+                    {hourlyBuckets.map((bucket, index) => {
                       const incomePct =
                         maxBucketValue > 0
                           ? Math.max(
@@ -456,21 +487,26 @@ export function DashboardOverview() {
                               Math.round((bucket.expense / maxBucketValue) * 100)
                             )
                           : 2;
+                      const tooltipAlignment = index < 2
+                        ? "left-0"
+                        : index >= hourlyBuckets.length - 2
+                          ? "right-0"
+                          : "left-1/2 -translate-x-1/2";
 
                       return (
                         <div
                           key={bucket.label}
-                          className="group relative z-10 flex h-full flex-1 items-end justify-center gap-1.5"
+                          className="group relative z-10 flex h-full flex-1 items-end justify-center gap-1.5 hover:z-20"
                         >
                           {/* Hover Tooltip */}
                           <div
-                            className="pointer-events-none absolute z-30 w-48 -translate-y-1 scale-95 rounded-xl border border-white/10 bg-charcoal p-2.5 text-[11px] text-white opacity-0 shadow-lg transition-all duration-150 group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100"
+                            className={`pointer-events-none absolute z-30 w-48 -translate-y-1 scale-95 rounded-xl border border-white/10 bg-charcoal p-2.5 text-[11px] text-white opacity-0 shadow-lg transition-all duration-150 group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 ${tooltipAlignment}`}
                             style={{
                               bottom: `calc(${Math.max(incomePct, expensePct)}% + 10px)`,
                             }}
                           >
                             <p className="border-b border-white/15 pb-1 font-mono font-semibold text-white">
-                              Pukul {bucket.label} WIB
+                              Rentang {bucket.label} WIB
                             </p>
                             <div className="mt-1.5 space-y-1">
                               <div className="flex items-center justify-between gap-2">
@@ -517,10 +553,11 @@ export function DashboardOverview() {
                         key={bucket.label}
                         className="flex-1 text-center font-mono text-[11px] font-medium text-descriptive"
                       >
-                        {bucket.label} WIB
+                        {bucket.axisLabel}
                       </span>
                     ))}
                   </div>
+                </div>
                 </div>
               </div>
             </div>
@@ -589,12 +626,15 @@ export function DashboardOverview() {
                               : "text-charcoal"
                           }`}
                         >
-                          {tx.category}
+                          {tx.tenantName}
                         </p>
                         <span className="shrink-0 font-mono text-[11px] tabular-nums text-descriptive">
                           {formatTimeWIB(tx.occurredAt)}
                         </span>
                       </div>
+                      <p className="mt-0.5 truncate text-xs text-descriptive">
+                        Kategori: {tx.category}
+                      </p>
                       <p className="mt-0.5 truncate text-xs text-descriptive">
                         {tx.description}
                       </p>
