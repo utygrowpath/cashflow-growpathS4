@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAdminStore } from "@/app/(admin)/lib/admin-store";
-import { calculateSummary, formatIDR, wibDateKey } from "@/lib/cashflow";
+import { calculateSummary, formatIDR } from "@/lib/cashflow";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
+import { EventDaySelect } from "@/app/(admin)/components/EventDaySelect";
+import { formatEventDayLabel, getWibDateAndHour } from "@/lib/event-time";
 
 interface CategoryPerformance {
   category: string;
@@ -11,23 +13,17 @@ interface CategoryPerformance {
   count: number;
 }
 
-function formatShortDate(isoDate: string): string {
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return isoDate;
-  return new Intl.DateTimeFormat("id-ID", {
-    weekday: "short",
-    day: "2-digit",
-    month: "short",
-    timeZone: "Asia/Jakarta",
-  }).format(date);
-}
-
 export default function AnalyticsPage() {
   const { isLoaded, transactions, tenants, settings } = useAdminStore();
   const hideData = settings.previewHideData;
   const [mounted, setMounted] = useState(false);
-  const [categoryPerformance, setCategoryPerformance] = useState<CategoryPerformance[]>([]);
-  const [categoryLoaded, setCategoryLoaded] = useState(false);
+  const [categoryResult, setCategoryResult] = useState<{
+    key: string;
+    categories: CategoryPerformance[];
+    error: boolean;
+  } | null>(null);
+  const [selectedDay, setSelectedDay] = useState<"all" | 1 | 2>("all");
+  const categoryRequestKey = `${selectedDay}:${settings.eventDayOneDate}:${settings.eventDayTwoDate}`;
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => setMounted(true));
@@ -38,29 +34,42 @@ export default function AnalyticsPage() {
   useEffect(() => {
     if (hideData) return;
     let cancelled = false;
-    fetch("/api/admin/analytics/categories", { cache: "no-store", credentials: "same-origin" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: { categories?: CategoryPerformance[] } | null) => {
+    fetch(`/api/admin/analytics/categories?day=${selectedDay}`, { cache: "no-store", credentials: "same-origin" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Gagal memuat kategori.");
+        return (await response.json()) as { categories?: CategoryPerformance[] };
+      })
+      .then((data) => {
         if (!cancelled) {
-          if (Array.isArray(data?.categories)) setCategoryPerformance(data.categories);
-          setCategoryLoaded(true);
+          setCategoryResult({
+            key: categoryRequestKey,
+            categories: Array.isArray(data.categories) ? data.categories : [],
+            error: false,
+          });
         }
       })
       .catch(() => {
-        // Biarkan grafik kosong — jangan menampilkan angka karangan.
-        if (!cancelled) setCategoryLoaded(true);
+        if (!cancelled) setCategoryResult({ key: categoryRequestKey, categories: [], error: true });
       });
     return () => {
       cancelled = true;
     };
-  }, [hideData]);
+  }, [categoryRequestKey, hideData, selectedDay]);
 
   const activeTransactions = useMemo(
     () =>
       hideData
         ? []
-        : transactions.filter((tx) => tx.status === "tercatat"),
-    [hideData, transactions]
+        : transactions.filter((tx) => {
+            if (tx.status !== "tercatat") return false;
+            if (selectedDay === "all") {
+              const date = getWibDateAndHour(tx.occurredAt).date;
+              return date === settings.eventDayOneDate || date === settings.eventDayTwoDate;
+            }
+            const selectedDate = selectedDay === 1 ? settings.eventDayOneDate : settings.eventDayTwoDate;
+            return getWibDateAndHour(tx.occurredAt).date === selectedDate;
+          }),
+    [hideData, settings.eventDayOneDate, settings.eventDayTwoDate, transactions, selectedDay]
   );
 
   const summary = useMemo(
@@ -68,10 +77,14 @@ export default function AnalyticsPage() {
     [activeTransactions]
   );
 
-  const incomeTransactions = useMemo(
-    () => activeTransactions.filter((tx) => tx.type === "pemasukan"),
-    [activeTransactions]
-  );
+  const allEventIncomeTransactions = useMemo(() => {
+    if (hideData) return [];
+    return transactions.filter((tx) => {
+      if (tx.status !== "tercatat" || tx.type !== "pemasukan") return false;
+      const date = getWibDateAndHour(tx.occurredAt).date;
+      return date === settings.eventDayOneDate || date === settings.eventDayTwoDate;
+    });
+  }, [hideData, settings.eventDayOneDate, settings.eventDayTwoDate, transactions]);
 
   const activeTenantCount = useMemo(
     () => (hideData ? 0 : tenants.filter((t) => t.status === "aktif").length),
@@ -83,32 +96,19 @@ export default function AnalyticsPage() {
     [hideData, tenants]
   );
 
-  // Perbandingan Revenue 2 Hari Acara (Hari 1 & Hari 2). Dihitung per hari WIB;
-  // Hari 1 = hari pemasukan pertama, Hari 2 = hari kalender berikutnya
-  // (tampil dengan 0 bila belum ada transaksi — bukan tanggal uji setelah acara).
+  // Filter Hari 1/Hari 2 berlaku juga pada grafik perbandingan revenue.
   const dailyComparison = useMemo(() => {
-    const byDate = new Map<string, { date: string; revenue: number; count: number }>();
-    for (const tx of incomeTransactions) {
-      const key = wibDateKey(tx.occurredAt);
-      if (!key) continue;
-      const existing = byDate.get(key) ?? {
-        date: key,
-        revenue: 0,
-        count: 0,
+    const dates = [settings.eventDayOneDate, settings.eventDayTwoDate];
+    return dates.map((date, index) => {
+      const matching = allEventIncomeTransactions.filter((tx) => getWibDateAndHour(tx.occurredAt).date === date);
+      return {
+        day: index + 1,
+        date,
+        revenue: matching.reduce((total, tx) => total + tx.amount, 0),
+        count: matching.length,
       };
-      existing.revenue += tx.amount;
-      existing.count += 1;
-      byDate.set(key, existing);
-    }
-    const first = [...byDate.keys()].sort()[0];
-    if (!first) return [];
-    const next = new Date(`${first}T00:00:00Z`);
-    next.setUTCDate(next.getUTCDate() + 1);
-    const second = next.toISOString().slice(0, 10);
-    return [first, second].map(
-      (key) => byDate.get(key) ?? { date: key, revenue: 0, count: 0 },
-    );
-  }, [incomeTransactions]);
+    }).filter((item) => selectedDay === "all" || item.day === selectedDay);
+  }, [allEventIncomeTransactions, selectedDay, settings.eventDayOneDate, settings.eventDayTwoDate]);
 
   const maxDailyValue = useMemo(() => {
     let max = 1;
@@ -119,9 +119,16 @@ export default function AnalyticsPage() {
   }, [dailyComparison]);
 
   // Performa per kategori usaha — datang dari /api/admin/analytics/categories.
+  const categoryLoadState = hideData
+    ? "hidden"
+    : categoryResult?.key !== categoryRequestKey
+      ? "loading"
+      : categoryResult.error
+        ? "error"
+        : "loaded";
   const categoryStats = useMemo(
-    () => (hideData ? [] : [...categoryPerformance].sort((a, b) => b.total - a.total)),
-    [categoryPerformance, hideData]
+    () => (categoryLoadState !== "loaded" ? [] : [...(categoryResult?.categories ?? [])].sort((a, b) => b.total - a.total)),
+    [categoryLoadState, categoryResult]
   );
 
   const maxCategoryTotal = useMemo(
@@ -149,6 +156,18 @@ export default function AnalyticsPage() {
           Evaluasi performa penjualan, kategori usaha, dan arus kas selama 2 hari acara.
         </p>
       </div>
+
+      <EventDaySelect
+        id="analytics-event-day"
+        label="Filter hari analytics"
+        value={String(selectedDay)}
+        onChange={(value) => setSelectedDay(value === "all" ? "all" : value === "1" ? 1 : 2)}
+        options={[
+          { value: "all", label: `Semua hari` },
+          { value: "1", label: `Hari 1` },
+          { value: "2", label: `Hari 2` },
+        ]}
+      />
 
       {/* 4 Summary Cards (2x2) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -236,14 +255,14 @@ export default function AnalyticsPage() {
           </p>
         ) : (
           <div className="mt-4 space-y-3">
-            {dailyComparison.map((day, idx) => (
+            {dailyComparison.map((day) => (
               <div
                 key={day.date}
                 className="rounded-xl border border-warm-border bg-white p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span className="font-semibold text-charcoal">
-                    Hari {idx + 1} · {formatShortDate(day.date)}
+                    Hari {day.day}, {formatEventDayLabel(day.date)}
                   </span>
                   <div className="flex items-center gap-3 text-xs font-semibold">
                     <span className="text-descriptive">
@@ -280,38 +299,55 @@ export default function AnalyticsPage() {
             Kontribusi pemasukan berdasarkan kategori tenant
           </p>
 
-          <div className="mt-4 space-y-3">
-            {categoryStats.length === 0 && (
-              <p className="text-xs text-descriptive">
-                {hideData
-                  ? "Mode pratinjau aktif — data disembunyikan."
-                  : categoryLoaded
-                    ? "Belum ada pemasukan tercatat."
-                    : "Memuat data kategori..."}
-              </p>
-            )}
-            {categoryStats.map((item) => (
-              <div key={item.category} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-charcoal">
-                    {item.category} ({item.count} transaksi)
-                  </span>
-                  <span className="font-semibold text-royal-navy">
-                    {formatIDR(item.total)}
-                  </span>
-                </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-warm-cream">
-                  <div
-                    className="h-full rounded-full bg-royal-navy transition-all duration-700 ease-out"
-                    style={{
-                      width: mounted
-                        ? `${Math.round((item.total / maxCategoryTotal) * 100)}%`
-                        : "0%",
-                    }}
-                  />
-                </div>
+          <div className="mt-4 space-y-3" aria-busy={categoryLoadState === "loading"}>
+            {categoryLoadState === "loading" ? (
+              <div role="status" aria-label="Memuat performa kategori" className="space-y-3">
+                <span className="sr-only">Memuat performa kategori usaha</span>
+                {Array.from({ length: 5 }, (_, index) => (
+                  <div key={index} aria-hidden="true" className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="h-3 w-28 rounded bg-warm-cream" />
+                      <span className="h-3 w-20 rounded bg-warm-cream" />
+                    </div>
+                    <div className="h-2.5 w-full rounded-full bg-warm-cream" />
+                  </div>
+                ))}
               </div>
-            ))}
+            ) : categoryLoadState === "hidden" ? (
+              <p className="text-xs text-descriptive">Mode pratinjau aktif, data disembunyikan.</p>
+            ) : categoryLoadState === "error" ? (
+              <p role="alert" className="text-xs text-terracotta">Data kategori gagal dimuat. Muat ulang halaman untuk mencoba lagi.</p>
+            ) : categoryStats.length === 0 ? (
+              <p className="text-xs text-descriptive">Belum ada pemasukan tercatat.</p>
+            ) : (
+              categoryStats.map((item, index) => (
+                <div
+                  key={item.category}
+                  className="category-row-enter space-y-1.5"
+                  style={{ animationDelay: `${Math.min(index * 55, 275)}ms` }}
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-charcoal">
+                      {item.category} ({item.count} transaksi)
+                    </span>
+                    <span className="font-semibold text-royal-navy">
+                      {formatIDR(item.total)}
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-warm-cream">
+                    <div
+                      className="category-bar-enter h-full rounded-full bg-royal-navy transition-all duration-700 ease-out"
+                      style={{
+                        width: mounted
+                          ? `${Math.round((item.total / maxCategoryTotal) * 100)}%`
+                          : "0%",
+                        animationDelay: `${Math.min(index * 55, 275) + 80}ms`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </section>
 

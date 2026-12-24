@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { requireRole } from "@/lib/auth/guard";
 import { db } from "@/lib/db/client";
-import { clusterEnum } from "@/lib/db/schema";
+import { clusterEnum, settings } from "@/lib/db/schema";
 
 interface CategoryRow {
   category: string | null;
@@ -13,9 +13,30 @@ interface CategoryRow {
  * Performa per kategori usaha (klaster tenant) untuk grafik Analytics —
  * pemasukan berstatus `tercatat` saja, dihitung di SQL, bukan di browser.
  */
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requireRole("admin");
   if (!auth.ok) return auth.response;
+
+  const requestedDay = new URL(request.url).searchParams.get("day") ?? "all";
+  if (requestedDay !== "all" && requestedDay !== "1" && requestedDay !== "2") {
+    return Response.json({ error: "Pilihan hari tidak valid." }, { status: 400 });
+  }
+  const settingRows = await db.select().from(settings).limit(1);
+  const dayOne = settingRows[0]?.eventDayOneDate ?? "2027-01-07";
+  const dayTwo = settingRows[0]?.eventDayTwoDate ?? "2027-01-08";
+  const dateFilter = requestedDay === "all"
+    ? sql`(
+        (tt.created_at >= (${dayOne}::date::timestamp AT TIME ZONE 'Asia/Jakarta')
+          AND tt.created_at < ((${dayOne}::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta'))
+        OR
+        (tt.created_at >= (${dayTwo}::date::timestamp AT TIME ZONE 'Asia/Jakarta')
+          AND tt.created_at < ((${dayTwo}::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta'))
+      )`
+    : (() => {
+        const date = requestedDay === "1" ? dayOne : dayTwo;
+        return sql`tt.created_at >= (${date}::date::timestamp AT TIME ZONE 'Asia/Jakarta')
+          AND tt.created_at < ((${date}::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta')`;
+      })();
 
   const rows = (await db.execute(sql`
     SELECT t.cluster AS category,
@@ -23,7 +44,7 @@ export async function GET() {
            CAST(COUNT(*) AS integer) AS count
     FROM tenant_transactions tt
     JOIN tenants t ON t.id = tt.tenant_id
-    WHERE tt.type = 'pemasukan' AND tt.status = 'tercatat'
+    WHERE tt.type = 'pemasukan' AND tt.status = 'tercatat' AND ${dateFilter}
     GROUP BY t.cluster
   `)) as unknown as CategoryRow[];
 

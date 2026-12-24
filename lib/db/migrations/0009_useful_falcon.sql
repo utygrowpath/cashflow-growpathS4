@@ -1,0 +1,2 @@
+ALTER TABLE "settings" ADD COLUMN "event_day_one_date" text DEFAULT '2027-01-07' NOT NULL;--> statement-breakpoint
+ALTER TABLE "settings" ADD COLUMN "event_day_two_date" text DEFAULT '2027-01-08' NOT NULL;

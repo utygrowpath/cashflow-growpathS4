@@ -81,6 +81,8 @@ export interface TopProductSummary {
 export interface AdminSettings {
   eventName: string;
   eventDateLabel: string;
+  eventDayOneDate: string;
+  eventDayTwoDate: string;
   timezoneLabel: string;
   previewHideData: boolean;
 }
@@ -98,7 +100,9 @@ export interface AdminStoreState {
 
 export const INITIAL_SETTINGS: AdminSettings = {
   eventName: "UTY Growpath Expo 2026",
-  eventDateLabel: "Jumat, 18 Desember 2026",
+  eventDateLabel: "7–8 Januari 2027",
+  eventDayOneDate: "2027-01-07",
+  eventDayTwoDate: "2027-01-08",
   timezoneLabel: "WIB (UTC+7)",
   previewHideData: false,
 };
