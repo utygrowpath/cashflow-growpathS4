@@ -21,6 +21,19 @@ type ProductRow = typeof products.$inferSelect;
 type OrderRow = typeof orders.$inferSelect;
 type OrderItemRow = typeof orderItems.$inferSelect;
 type TenantTxRow = typeof tenantTransactions.$inferSelect;
+/** Kolom transaksi yang benar-benar dipakai — select boleh dipangkas (bootstrap). */
+type TenantTxFields = Pick<
+  TenantTxRow,
+  | "id"
+  | "createdAt"
+  | "description"
+  | "type"
+  | "amount"
+  | "status"
+  | "note"
+  | "cancelledAt"
+  | "cancelReason"
+>;
 
 /**
  * Baris DB → bentuk yang dikonsumsi halaman admin. Sumbernya transaksi tenant,
@@ -31,7 +44,7 @@ type TenantTxRow = typeof tenantTransactions.$inferSelect;
  * kolom Kode adalah `tenantName`.
  */
 export function toTransaction(
-  row: TenantTxRow,
+  row: TenantTxFields,
   tenantName: string,
   tenantOwner = "-",
   category = "-",
