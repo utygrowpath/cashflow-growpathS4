@@ -1,14 +1,12 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { requireTenant } from "@/lib/auth/guard";
 import { db } from "@/lib/db/client";
-import { orders, orderStatusEnum } from "@/lib/db/schema";
+import { toTenantOrder, toTenantOrderItem } from "@/lib/db/mappers";
+import { orderItems, orders, orderStatusEnum } from "@/lib/db/schema";
+import type { TenantOrderItem } from "@/lib/tenant-preview";
 
 type Status = (typeof orderStatusEnum.enumValues)[number];
 
-/**
- * Daftar pesanan tenant. Dipakai halaman Pesanan dan juga polling notifikasi
- * (F14) — karena itu ikut mengembalikan jumlah per status.
- */
 export async function GET(request: Request) {
   const auth = await requireTenant();
   if (!auth.ok) return auth.response;
@@ -18,21 +16,39 @@ export async function GET(request: Request) {
     ? (wanted as Status)
     : null;
 
-  const rows = await db
-    .select({ id: orders.id, status: orders.status, orderNumber: orders.orderNumber })
+  const orderRows = await db
+    .select()
     .from(orders)
     .where(eq(orders.tenantId, auth.tenantId))
     .orderBy(desc(orders.createdAt));
 
+  const orderIds = orderRows.map((row) => row.id);
+  const itemRows = orderIds.length
+    ? await db.select().from(orderItems).where(inArray(orderItems.orderId, orderIds))
+    : [];
+
+  const itemsByOrder = new Map<string, TenantOrderItem[]>();
+  for (const row of itemRows) {
+    const list = itemsByOrder.get(row.orderId) ?? [];
+    list.push(toTenantOrderItem(row));
+    itemsByOrder.set(row.orderId, list);
+  }
+
+  const mappedOrders = orderRows.map((row) =>
+    toTenantOrder(row, itemsByOrder.get(row.id) ?? []),
+  );
+
   const counts = {
-    menunggu: 0,
-    berhasil: 0,
-    ditolak: 0,
+    semua: mappedOrders.length,
+    menunggu: mappedOrders.filter((o) => o.status === "menunggu").length,
+    berhasil: mappedOrders.filter((o) => o.status === "berhasil").length,
+    ditolak: mappedOrders.filter((o) => o.status === "ditolak").length,
   };
-  for (const row of rows) counts[row.status] += 1;
+
+  const filtered = status ? mappedOrders.filter((o) => o.status === status) : mappedOrders;
 
   return Response.json({
-    orders: status ? rows.filter((row) => row.status === status) : rows,
+    orders: filtered,
     counts,
   });
 }
