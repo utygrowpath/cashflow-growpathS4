@@ -1,3 +1,4 @@
+import { asc, eq } from "drizzle-orm";
 import { requireTenant } from "@/lib/auth/guard";
 import { bad, readJson, textField } from "@/lib/api";
 import { db } from "@/lib/db/client";
@@ -9,6 +10,19 @@ import { validateProduct, type ProductInput } from "@/lib/tenant-product";
 function intField(body: Record<string, unknown>, key: string): number {
   const value = body[key];
   return typeof value === "number" ? value : Number.NaN;
+}
+
+export async function GET() {
+  const auth = await requireTenant();
+  if (!auth.ok) return auth.response;
+
+  const rows = await db
+    .select()
+    .from(products)
+    .where(eq(products.tenantId, auth.tenantId))
+    .orderBy(asc(products.name));
+
+  return Response.json({ products: rows.map(toTenantProduct) });
 }
 
 export async function POST(request: Request) {
