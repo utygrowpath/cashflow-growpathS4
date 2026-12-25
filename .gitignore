@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+/k6-cashflow-growpathS4/
 
 # next.js
 /.next/

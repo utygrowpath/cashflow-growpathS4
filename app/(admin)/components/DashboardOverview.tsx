@@ -16,7 +16,7 @@ import {
   formatTimeWIB,
 } from "@/lib/cashflow";
 import { formatTenantNumber } from "@/lib/tenant";
-import { formatEventDate, getWibDateAndHour } from "@/lib/event-time";
+import { formatEventDate } from "@/lib/event-time";
 import { TransactionFormModal } from "@/app/(admin)/components/TransactionFormModal";
 import { EventDaySelect } from "@/app/(admin)/components/EventDaySelect";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
@@ -26,6 +26,13 @@ interface HourlyBucket {
   axisLabel: string;
   income: number;
   expense: number;
+}
+
+/** Entri /api/admin/analytics/overview yang dipakai grafik per jam. */
+interface OverviewDay {
+  day: number;
+  date: string;
+  hourly: HourlyBucket[];
 }
 
 function MetricIcon({
@@ -151,6 +158,28 @@ export function DashboardOverview() {
 
   const hideData = store.settings.previewHideData;
 
+  // Grafik per jam dihitung di SQL — browser hanya menarik bucket-nya.
+  const [overview, setOverview] = useState<OverviewDay[] | null>(null);
+  useEffect(() => {
+    if (hideData) return;
+    let cancelled = false;
+    fetch("/api/admin/analytics/overview", { cache: "no-store", credentials: "same-origin" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Gagal memuat grafik harian.");
+        return (await response.json()) as { days?: OverviewDay[] };
+      })
+      .then((data) => {
+        if (!cancelled) setOverview(Array.isArray(data.days) ? data.days : []);
+      })
+      .catch(() => {
+        // Gagal memuat: grafik tampil kosong, halaman tetap bisa dipakai.
+        if (!cancelled) setOverview([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hideData, store.settings.eventDayOneDate, store.settings.eventDayTwoDate]);
+
   const metrics = useMemo(() => {
     if (hideData) {
       return {
@@ -170,42 +199,9 @@ export function DashboardOverview() {
   }, [store, hideData]);
 
   const hourlyBuckets = useMemo<HourlyBucket[]>(() => {
-    if (hideData) return [];
-
-    const selectedDate = selectedEventDay === 1
-      ? store.settings.eventDayOneDate
-      : store.settings.eventDayTwoDate;
-    const buckets = [
-      { start: 420, end: 480, label: "07:00–08:00", axisLabel: "07", income: 0, expense: 0 },
-      ...Array.from({ length: 7 }, (_, index) => {
-        const hour = index + 8;
-        return {
-          start: hour * 60,
-          end: (hour + 1) * 60,
-          label: `${String(hour).padStart(2, "0")}:00–${String(hour + 1).padStart(2, "0")}:00`,
-          axisLabel: String(hour).padStart(2, "0"),
-          income: 0,
-          expense: 0,
-        };
-      }),
-    ];
-
-    for (const tx of store.transactions) {
-      if (tx.status !== "tercatat") continue;
-      const { date, hour, minute } = getWibDateAndHour(tx.occurredAt);
-      if (date !== selectedDate) continue;
-      const timeInMinutes = Number(hour.slice(0, 2)) * 60 + Number(minute);
-      const existing = buckets.find((bucket) => timeInMinutes >= bucket.start && timeInMinutes < bucket.end);
-      if (!existing) continue;
-      if (tx.type === "pemasukan") {
-        existing.income += tx.amount;
-      } else {
-        existing.expense += tx.amount;
-      }
-    }
-
-    return buckets;
-  }, [store.settings.eventDayOneDate, store.settings.eventDayTwoDate, store.transactions, hideData, selectedEventDay]);
+    if (hideData || !overview) return [];
+    return overview.find((entry) => entry.day === selectedEventDay)?.hourly ?? [];
+  }, [hideData, overview, selectedEventDay]);
 
   const maxBucketValue = useMemo(() => {
     let max = 0;
@@ -218,13 +214,9 @@ export function DashboardOverview() {
 
   const recentTransactions = useMemo(() => {
     if (hideData) return [];
-    return [...store.transactions]
-      .sort(
-        (a, b) =>
-          new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime()
-      )
-      .slice(0, 5);
-  }, [store.transactions, hideData]);
+    // Sudah diurutkan terbaru-dulu dan dibatasi 5 baris oleh server.
+    return store.recentTransactions;
+  }, [store.recentTransactions, hideData]);
 
   const topTenants = useMemo(() => {
     if (hideData) return [];
@@ -246,7 +238,9 @@ export function DashboardOverview() {
     );
   }
 
-  if (!store.isLoaded) {
+  // Tunggu juga grafik per jam (bukan saat mode sembunyikan data) supaya
+  // chart tidak berkedip dari kosong ke terisi.
+  if (!store.isLoaded || (!hideData && overview === null)) {
     return <RoleLoadingSkeleton layout="overview" label="Ringkasan dashboard" />;
   }
 

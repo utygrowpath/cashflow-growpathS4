@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { Transaction, TransactionFormValues } from "@/lib/cashflow";
+import type { CashflowSummary, Transaction, TransactionFormValues } from "@/lib/cashflow";
 import { calculateSummary } from "@/lib/cashflow";
 import type { TenantType } from "@/lib/tenant";
 
@@ -89,7 +89,11 @@ export interface AdminSettings {
 
 export interface AdminStoreState {
   isLoaded: boolean;
-  transactions: Transaction[];
+  // Ringkasan cashflow global (agregat SQL dari bootstrap) — bukan daftar baris,
+  // jadi ukurannya tidak ikut tumbuh seiring banyaknya transaksi.
+  summary: CashflowSummary;
+  // 5 transaksi terbaru untuk dashboard ("Transaksi Terakhir").
+  recentTransactions: Transaction[];
   tenants: Tenant[];
   visitors: VisitorLog[];
   // Rekap penjualan dari /api/admin/bootstrap (aggregate pesanan berhasil).
@@ -109,7 +113,8 @@ export const INITIAL_SETTINGS: AdminSettings = {
 
 const EMPTY_STATE: AdminStoreState = {
   isLoaded: false,
-  transactions: [],
+  summary: calculateSummary([]),
+  recentTransactions: [],
   tenants: [],
   visitors: [],
   productSales: [],
@@ -147,7 +152,8 @@ async function load(): Promise<void> {
     const data = (await response.json()) as Partial<AdminStoreState>;
     publish({
       isLoaded: true,
-      transactions: data.transactions ?? [],
+      summary: data.summary ?? calculateSummary([]),
+      recentTransactions: data.recentTransactions ?? [],
       tenants: data.tenants ?? [],
       visitors: data.visitors ?? [],
       productSales: data.productSales ?? [],
@@ -201,7 +207,9 @@ export async function addAdminTransaction(
     method: "POST",
     body: JSON.stringify(values),
   });
-  commit({ transactions: [transaction, ...snapshot.transactions] });
+  // Bootstrap kini ringan (tanpa daftar transaksi), jadi muat ulang snapshot
+  // adalah cara paling sederhana untuk memperbarui summary + terbaru.
+  await load();
   return transaction;
 }
 
@@ -209,16 +217,11 @@ export async function cancelAdminTransaction(
   id: string,
   reason: string
 ): Promise<Transaction | null> {
-  const target = snapshot.transactions.find((tx) => tx.id === id) ?? null;
-  if (!target || target.status === "dibatalkan") return null;
-
   const updated = await mutate<Transaction>(
     `/api/admin/transactions/${encodeURIComponent(id)}/cancel`,
     { method: "POST", body: JSON.stringify({ reason }) }
   );
-  commit({
-    transactions: snapshot.transactions.map((tx) => (tx.id === id ? updated : tx)),
-  });
+  await load();
   return updated;
 }
 
@@ -295,7 +298,7 @@ export async function resetAdminDemoData(): Promise<void> {
 }
 
 export function getAdminMetrics(state: AdminStoreState) {
-  const cashflow = calculateSummary(state.transactions);
+  const cashflow = state.summary;
   const activeTenantCount = state.tenants.filter(
     (t) => t.status === "aktif"
   ).length;

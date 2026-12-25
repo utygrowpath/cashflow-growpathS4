@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAdminStore } from "@/app/(admin)/lib/admin-store";
-import { calculateSummary, formatIDR } from "@/lib/cashflow";
+import { calculateSummary, formatIDR, type CashflowSummary } from "@/lib/cashflow";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 import { EventDaySelect } from "@/app/(admin)/components/EventDaySelect";
-import { formatEventDayLabel, getWibDateAndHour } from "@/lib/event-time";
+import { formatEventDayLabel } from "@/lib/event-time";
 
 interface CategoryPerformance {
   category: string;
@@ -13,8 +13,17 @@ interface CategoryPerformance {
   count: number;
 }
 
+/** Entri /api/admin/analytics/overview — agregat per hari acara. */
+interface OverviewDay {
+  day: number;
+  date: string;
+  revenue: number;
+  count: number;
+  summary: CashflowSummary;
+}
+
 export default function AnalyticsPage() {
-  const { isLoaded, transactions, tenants, settings } = useAdminStore();
+  const { isLoaded, tenants, settings } = useAdminStore();
   const hideData = settings.previewHideData;
   const [mounted, setMounted] = useState(false);
   const [categoryResult, setCategoryResult] = useState<{
@@ -56,35 +65,46 @@ export default function AnalyticsPage() {
     };
   }, [categoryRequestKey, hideData, selectedDay]);
 
-  const activeTransactions = useMemo(
-    () =>
-      hideData
-        ? []
-        : transactions.filter((tx) => {
-            if (tx.status !== "tercatat") return false;
-            if (selectedDay === "all") {
-              const date = getWibDateAndHour(tx.occurredAt).date;
-              return date === settings.eventDayOneDate || date === settings.eventDayTwoDate;
-            }
-            const selectedDate = selectedDay === 1 ? settings.eventDayOneDate : settings.eventDayTwoDate;
-            return getWibDateAndHour(tx.occurredAt).date === selectedDate;
-          }),
-    [hideData, settings.eventDayOneDate, settings.eventDayTwoDate, transactions, selectedDay]
-  );
+  // Ringkasan & perbandingan harian juga dihitung di server (SQL) — browser
+  // tidak lagi menyaring ribuan transaksi untuk angka-angka ini.
+  const [overview, setOverview] = useState<OverviewDay[] | null>(null);
+  useEffect(() => {
+    if (hideData) return;
+    let cancelled = false;
+    fetch("/api/admin/analytics/overview", { cache: "no-store", credentials: "same-origin" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Gagal memuat ringkasan harian.");
+        return (await response.json()) as { days?: OverviewDay[] };
+      })
+      .then((data) => {
+        if (!cancelled) setOverview(Array.isArray(data.days) ? data.days : []);
+      })
+      .catch(() => {
+        if (!cancelled) setOverview([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hideData, settings.eventDayOneDate, settings.eventDayTwoDate]);
 
-  const summary = useMemo(
-    () => calculateSummary(activeTransactions),
-    [activeTransactions]
-  );
-
-  const allEventIncomeTransactions = useMemo(() => {
-    if (hideData) return [];
-    return transactions.filter((tx) => {
-      if (tx.status !== "tercatat" || tx.type !== "pemasukan") return false;
-      const date = getWibDateAndHour(tx.occurredAt).date;
-      return date === settings.eventDayOneDate || date === settings.eventDayTwoDate;
-    });
-  }, [hideData, settings.eventDayOneDate, settings.eventDayTwoDate, transactions]);
+  const summary = useMemo(() => {
+    const zero = calculateSummary([]);
+    if (hideData || !overview) return zero;
+    return overview
+      .filter((entry) => selectedDay === "all" || entry.day === selectedDay)
+      .reduce((acc, entry) => {
+        const s = entry.summary;
+        return {
+          currentBalance: acc.currentBalance + s.currentBalance,
+          totalIncome: acc.totalIncome + s.totalIncome,
+          totalExpense: acc.totalExpense + s.totalExpense,
+          recordedCount: acc.recordedCount + s.recordedCount,
+          cancelledCount: acc.cancelledCount + s.cancelledCount,
+          incomeCount: acc.incomeCount + s.incomeCount,
+          expenseCount: acc.expenseCount + s.expenseCount,
+        };
+      }, zero);
+  }, [hideData, overview, selectedDay]);
 
   const activeTenantCount = useMemo(
     () => (hideData ? 0 : tenants.filter((t) => t.status === "aktif").length),
@@ -98,17 +118,16 @@ export default function AnalyticsPage() {
 
   // Filter Hari 1/Hari 2 berlaku juga pada grafik perbandingan revenue.
   const dailyComparison = useMemo(() => {
-    const dates = [settings.eventDayOneDate, settings.eventDayTwoDate];
-    return dates.map((date, index) => {
-      const matching = allEventIncomeTransactions.filter((tx) => getWibDateAndHour(tx.occurredAt).date === date);
-      return {
-        day: index + 1,
-        date,
-        revenue: matching.reduce((total, tx) => total + tx.amount, 0),
-        count: matching.length,
-      };
-    }).filter((item) => selectedDay === "all" || item.day === selectedDay);
-  }, [allEventIncomeTransactions, selectedDay, settings.eventDayOneDate, settings.eventDayTwoDate]);
+    if (hideData || !overview) return [];
+    return overview
+      .map((entry) => ({
+        day: entry.day,
+        date: entry.date,
+        revenue: entry.revenue,
+        count: entry.count,
+      }))
+      .filter((item) => selectedDay === "all" || item.day === selectedDay);
+  }, [hideData, overview, selectedDay]);
 
   const maxDailyValue = useMemo(() => {
     let max = 1;
@@ -141,7 +160,8 @@ export default function AnalyticsPage() {
     totalFlow > 0 ? Math.round((summary.totalIncome / totalFlow) * 100) : 0;
   const expenseShare = totalFlow > 0 ? 100 - incomeShare : 0;
 
-  if (!isLoaded) {
+  // Tunggu juga ringkasan dari server supaya kartu tidak berkedip ke nol.
+  if (!isLoaded || (!hideData && overview === null)) {
     return <RoleLoadingSkeleton layout="chart" label="Data analitik" />;
   }
 
@@ -191,7 +211,7 @@ export default function AnalyticsPage() {
           <div>
             <p className="text-xs font-medium text-white/80">Total Transaksi</p>
             <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-white">
-              {activeTransactions.length}
+              {summary.recordedCount}
             </p>
           </div>
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white">

@@ -1,5 +1,13 @@
+import { eq } from "drizzle-orm";
 import { NextResponse, type NextRequest } from "next/server";
-import { decodeSession, SESSION_COOKIE, type SessionRole } from "@/lib/auth/session";
+import { db } from "@/lib/db/client";
+import { tenants, users } from "@/lib/db/schema";
+import {
+  decodeSession,
+  SESSION_COOKIE,
+  type Session,
+  type SessionRole,
+} from "@/lib/auth/session";
 
 const ADMIN_PATHS = [
   "/",
@@ -19,15 +27,42 @@ function requiredRole(pathname: string): SessionRole {
 }
 
 /**
- * Pemeriksaan cepat di depan pintu: cukup baca cookie yang ditandatangani,
- * tanpa query DB. Route handler tetap wajib memanggil requireRole() sendiri
- * (lihat lib/auth/guard.ts) — proxy bukan satu-satunya lapisan keamanan.
+ * Cookie yang masih valid secara kriptografis bisa berasal dari tenant yang
+ * sudah dihapus admin — proxy ikut memastikan akun & tenant-nya masih ada.
+ * Kegagalan query dianggap lolos (fail-open): halaman hanya cangkang, semua
+ * data tetap dijaga route handler lewat requireRole().
  */
-export function proxy(request: NextRequest) {
+async function sessionStillValid(session: Session): Promise<boolean> {
+  try {
+    const rows = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, session.userId))
+      .limit(1);
+    if (!rows[0]) return false;
+    if (session.role !== "tenant") return true;
+
+    const linked = await db
+      .select({ id: tenants.id })
+      .from(tenants)
+      .where(eq(tenants.userId, session.userId))
+      .limit(1);
+    return Boolean(linked[0]);
+  } catch {
+    return true;
+  }
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const session = decodeSession(request.cookies.get(SESSION_COOKIE)?.value);
 
   if (!session) return NextResponse.redirect(new URL("/login", request.url));
+  if (!(await sessionStillValid(session))) {
+    const response = NextResponse.redirect(new URL("/login", request.url));
+    response.cookies.delete(SESSION_COOKIE);
+    return response;
+  }
   if (session.role === requiredRole(pathname)) return NextResponse.next();
 
   // Sudah masuk tapi salah area — antarkan ke area miliknya, bukan ke login.

@@ -2,7 +2,13 @@ import { asc, desc, eq, sql } from "drizzle-orm";
 import type { ProductSaleRecord, VisitorLog } from "@/app/(admin)/lib/admin-store";
 import { requireRole } from "@/lib/auth/guard";
 import { db } from "@/lib/db/client";
-import { toSettings, toTenant, toTransaction } from "@/lib/db/mappers";
+import {
+  toCashflowSummary,
+  toSettings,
+  toTenant,
+  toTransaction,
+  type CashflowSummaryRow,
+} from "@/lib/db/mappers";
 import { products, settings, tenantTransactions, tenants, users } from "@/lib/db/schema";
 import { formatBusinessCategory } from "@/lib/tenant";
 
@@ -64,49 +70,100 @@ async function fetchProductSales(): Promise<ProductSaleRecord[]> {
  * Daftar peserta dibaca langsung dari aplikasi pendaftaran (bukan DB lokal).
  * Instansi ← status (mahasiswa/umum); Sesi tidak ada padanannya → "-";
  * semua baris dianggap check-in lewat aplikasi, jadi Metode = "QR Check-in".
- * Aplikasi lain mati → daftar kosong, bukan 500.
+ *
+ * Panggilan ini yang paling mahal (timeout 5s ke domain lain), jadi hasilnya
+ * dibagi lewat cache pendek + satu fetch saja yang boleh jalan bersamaan:
+ * tanpa ini, tiap request bootstrap menambah antrean di bawah beban. Gagal =
+ * pakai data terakhir (atau [] sekali), bukan daftar kosong mendadak tiap
+ * request. shortcut: kalau daftar harus selalu live, turunkan VISITOR_TTL_MS
+ * atau pindahkan ke push/webhook dari aplikasi pendaftaran.
  */
+const VISITOR_TTL_MS = 15_000;
+let visitorCache: { at: number; data: VisitorLog[] } | null = null;
+let visitorInFlight: Promise<VisitorLog[]> | null = null;
+
 async function fetchVisitors(): Promise<VisitorLog[]> {
-  const base = process.env.UTYGROWPATH_APP_URL?.replace(/\/$/, "");
-  if (!base) return [];
-  try {
-    const res = await fetch(`${base}/api/peserta?limit=500`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) return [];
-    const body = (await res.json()) as { ok?: boolean; data?: PesertaRow[] };
-    if (!body.ok || !Array.isArray(body.data)) return [];
-    return body.data.map((p) => ({
-      id: String(p.id),
-      name: p.name,
-      gender: p.gender || "-",
-      affiliation: p.status || "-",
-      session: "-",
-      checkedInAt: p.createdAt,
-      method: "QR Check-in",
-    }));
-  } catch {
-    return [];
+  if (visitorCache && Date.now() - visitorCache.at < VISITOR_TTL_MS) {
+    return visitorCache.data;
   }
+  if (visitorInFlight) return visitorInFlight;
+
+  visitorInFlight = (async () => {
+    let next = visitorCache?.data ?? [];
+    try {
+      const base = process.env.UTYGROWPATH_APP_URL?.replace(/\/$/, "");
+      if (base) {
+        const res = await fetch(`${base}/api/peserta?limit=500`, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(5000),
+        });
+        if (res.ok) {
+          const body = (await res.json()) as { ok?: boolean; data?: PesertaRow[] };
+          if (body.ok && Array.isArray(body.data)) {
+            next = body.data.map((p) => ({
+              id: String(p.id),
+              name: p.name,
+              gender: p.gender || "-",
+              affiliation: p.status || "-",
+              session: "-",
+              checkedInAt: p.createdAt,
+              method: "QR Check-in" as const,
+            }));
+          }
+        }
+      }
+    } catch {
+      // Aplikasi pendaftaran mati — pertahankan data terakhir.
+    }
+    visitorCache = { at: Date.now(), data: next };
+    return next;
+  })().finally(() => {
+    visitorInFlight = null;
+  });
+  return visitorInFlight;
 }
 
 /**
- * Satu pintu untuk memuat seluruh data admin. Halaman mana pun hanya butuh
- * snapshot ini sekali, jadi tidak perlu empat round-trip terpisah.
+ * Satu pintu untuk memuat data admin yang ukurannya terbatas: tenant,
+ * pengunjung, rekap produk, pengaturan, ringkasan (agregat SQL) dan 5
+ * transaksi terbaru untuk dashboard.
  *
- * `transactions` kini = seluruh transaksi tenant (pemasukan & pengeluaran),
- * dipakai halaman /transactions untuk monitoring.
+ * Daftar transaksi lengkap TIDAK lagi dikirim di sini — jumlah barisnya tumbuh
+ * tanpa batas dan akan memperlambat setiap halaman admin. Halaman Transaksi
+ * menarik datanya sendiri lewat GET /api/admin/transactions (filter + paginasi),
+ * dan Analytics/Dashboard memakai agregat dari /api/admin/analytics/overview.
  */
 export async function GET() {
   const auth = await requireRole("admin");
   if (!auth.ok) return auth.response;
 
-  const [transactionRows, tenantRows, productTenantRows, settingRows, visitors, productSales] =
+  const [summaryRows, recentRows, tenantRows, productTenantRows, settingRows, visitors, productSales] =
     await Promise.all([
+      // Ringkasan dihitung di SQL — satu baris hasil, berapa pun panjang tabel.
+      db.execute(sql`
+        SELECT
+          CAST(COALESCE(SUM(tt.amount) FILTER (WHERE tt.status = 'tercatat' AND tt.type = 'pemasukan'), 0) AS bigint) AS income,
+          CAST(COALESCE(SUM(tt.amount) FILTER (WHERE tt.status = 'tercatat' AND tt.type = 'pengeluaran'), 0) AS bigint) AS expense,
+          CAST(COUNT(*) FILTER (WHERE tt.status = 'tercatat') AS integer) AS recorded,
+          CAST(COUNT(*) FILTER (WHERE tt.status = 'dibatalkan') AS integer) AS cancelled,
+          CAST(COUNT(*) FILTER (WHERE tt.status = 'tercatat' AND tt.type = 'pemasukan') AS integer) AS income_count,
+          CAST(COUNT(*) FILTER (WHERE tt.status = 'tercatat' AND tt.type = 'pengeluaran') AS integer) AS expense_count
+        FROM tenant_transactions tt
+      `),
+      // Hanya kolom yang dipakai toTransaction + LIMIT 5 (Transaksi Terakhir).
       db
         .select({
-          tx: tenantTransactions,
+          tx: {
+            id: tenantTransactions.id,
+            createdAt: tenantTransactions.createdAt,
+            description: tenantTransactions.description,
+            type: tenantTransactions.type,
+            amount: tenantTransactions.amount,
+            status: tenantTransactions.status,
+            note: tenantTransactions.note,
+            cancelledAt: tenantTransactions.cancelledAt,
+            cancelReason: tenantTransactions.cancelReason,
+          },
           tenantName: tenants.name,
           tenantOwner: tenants.ownerName,
           tenantCluster: tenants.cluster,
@@ -114,7 +171,8 @@ export async function GET() {
         })
         .from(tenantTransactions)
         .leftJoin(tenants, eq(tenants.id, tenantTransactions.tenantId))
-        .orderBy(desc(tenantTransactions.createdAt), desc(tenantTransactions.id)),
+        .orderBy(desc(tenantTransactions.createdAt), desc(tenantTransactions.id))
+        .limit(5),
       db
         .select({ tenant: tenants, username: users.username })
         .from(tenants)
@@ -127,9 +185,13 @@ export async function GET() {
     ]);
 
   const tenantsWithProducts = new Set(productTenantRows.map((row) => row.tenantId));
+  const summary = toCashflowSummary(
+    (summaryRows as unknown as CashflowSummaryRow[])[0],
+  );
 
   return Response.json({
-    transactions: transactionRows.map((row) =>
+    summary,
+    recentTransactions: recentRows.map((row) =>
       toTransaction(
         row.tx,
         row.tenantName ?? "-",
