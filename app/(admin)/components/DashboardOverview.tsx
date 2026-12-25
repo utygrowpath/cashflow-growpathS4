@@ -5,12 +5,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   addAdminTransaction,
+  type AdminStoreState,
   getAdminMetrics,
   getTopProducts,
   getTopTenants,
   useAdminStore,
 } from "@/app/(admin)/lib/admin-store";
 import {
+  type CashflowSummary,
   TransactionFormValues,
   formatIDR,
   formatTimeWIB,
@@ -32,7 +34,17 @@ interface HourlyBucket {
 interface OverviewDay {
   day: number;
   date: string;
+  summary: CashflowSummary;
   hourly: HourlyBucket[];
+}
+
+function getJakartaDate(value: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(value));
 }
 
 function MetricIcon({
@@ -122,7 +134,7 @@ export function DashboardOverview() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [chartMounted, setChartMounted] = useState(false);
   const [currentDate, setCurrentDate] = useState("");
-  const [selectedEventDay, setSelectedEventDay] = useState<1 | 2>(1);
+  const [selectedEventDay, setSelectedEventDay] = useState<"all" | 1 | 2>("all");
 
   useEffect(() => {
     const updateDate = () => {
@@ -180,7 +192,7 @@ export function DashboardOverview() {
     };
   }, [hideData, store.settings.eventDayOneDate, store.settings.eventDayTwoDate]);
 
-  const metrics = useMemo(() => {
+  const baseMetrics = useMemo(() => {
     if (hideData) {
       return {
         currentBalance: 0,
@@ -198,8 +210,40 @@ export function DashboardOverview() {
     return getAdminMetrics(store);
   }, [store, hideData]);
 
+  const selectedDays = useMemo(() => selectedEventDay === "all"
+    ? overview ?? []
+    : (overview ?? []).filter((entry) => entry.day === selectedEventDay), [overview, selectedEventDay]);
+
+  const metrics = useMemo(() => {
+    if (hideData) return baseMetrics;
+    const summaries = selectedDays.map((entry) => entry.summary);
+    const totalIncome = summaries.reduce((total, summary) => total + summary.totalIncome, 0);
+    const totalExpense = summaries.reduce((total, summary) => total + summary.totalExpense, 0);
+    return {
+      ...baseMetrics,
+      currentBalance: totalIncome - totalExpense,
+      totalIncome,
+      totalExpense,
+      recordedCount: summaries.reduce((total, summary) => total + summary.recordedCount, 0),
+      cancelledCount: summaries.reduce((total, summary) => total + summary.cancelledCount, 0),
+      incomeCount: summaries.reduce((total, summary) => total + summary.incomeCount, 0),
+      expenseCount: summaries.reduce((total, summary) => total + summary.expenseCount, 0),
+      totalVisitorCount: store.visitors.filter((visitor) => {
+        const day = selectedDays.find((entry) => entry.date === getJakartaDate(visitor.checkedInAt));
+        return Boolean(day);
+      }).length,
+    };
+  }, [baseMetrics, hideData, selectedDays, store.visitors]);
+
   const hourlyBuckets = useMemo<HourlyBucket[]>(() => {
     if (hideData || !overview) return [];
+    if (selectedEventDay === "all") {
+      return overview.flatMap((entry) => entry.hourly.map((bucket) => ({
+        ...bucket,
+        label: `Hari ${entry.day} · ${bucket.label}`,
+        axisLabel: `H${entry.day} ${bucket.axisLabel}`,
+      })));
+    }
     return overview.find((entry) => entry.day === selectedEventDay)?.hourly ?? [];
   }, [hideData, overview, selectedEventDay]);
 
@@ -214,19 +258,43 @@ export function DashboardOverview() {
 
   const recentTransactions = useMemo(() => {
     if (hideData) return [];
-    // Sudah diurutkan terbaru-dulu dan dibatasi 5 baris oleh server.
-    return store.recentTransactions;
-  }, [store.recentTransactions, hideData]);
+    return store.recentTransactions
+      .filter((transaction) => selectedDays.some((entry) => entry.date === getJakartaDate(transaction.occurredAt)))
+      .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+      .slice(0, 5);
+  }, [store.recentTransactions, hideData, selectedDays]);
+
+  const dayProductSales = useMemo(() => {
+    if (selectedEventDay !== "all") {
+      const selectedDate = selectedEventDay === 1
+        ? store.settings.eventDayOneDate
+        : store.settings.eventDayTwoDate;
+      return store.productSales.filter((sale) => sale.eventDate === selectedDate);
+    }
+    const grouped = new Map<string, AdminStoreState["productSales"][number]>();
+    for (const sale of store.productSales) {
+      const existing = grouped.get(sale.id);
+      if (existing) {
+        existing.quantitySold += sale.quantitySold;
+        existing.orderCount += sale.orderCount;
+      } else grouped.set(sale.id, { ...sale });
+    }
+    return [...grouped.values()];
+  }, [store.productSales, store.settings.eventDayOneDate, store.settings.eventDayTwoDate, selectedEventDay]);
+
+  const rankedStore = useMemo(() => ({ ...store, productSales: dayProductSales }), [store, dayProductSales]);
 
   const topTenants = useMemo(() => {
     if (hideData) return [];
-    return getTopTenants(store).slice(0, 5);
-  }, [store, hideData]);
+    return getTopTenants(rankedStore)
+      .filter((tenant) => tenant.transactionCount > 0)
+      .slice(0, 5);
+  }, [rankedStore, hideData]);
 
   const topProducts = useMemo(() => {
     if (hideData) return [];
-    return getTopProducts(store);
-  }, [store, hideData]);
+    return getTopProducts(rankedStore);
+  }, [rankedStore, hideData]);
 
   const topProduct = topProducts[0] ?? null;
 
@@ -255,6 +323,19 @@ export function DashboardOverview() {
           <p className="mt-1 text-sm text-descriptive">
             Ringkasan performa dan aktivitas terkini {store.settings.eventName}.
           </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <EventDaySelect
+              id="dashboard-event-day"
+              label="Pilih periode dashboard"
+              value={String(selectedEventDay)}
+              onChange={(value) => setSelectedEventDay(value === "all" ? "all" : Number(value) as 1 | 2)}
+              options={[
+                { value: "all", label: "Semua Hari" },
+                { value: "1", label: `Hari 1` },
+                { value: "2", label: `Hari 2` },
+              ]}
+            />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -396,19 +477,9 @@ export function DashboardOverview() {
                 Tren Pendapatan &amp; Pengeluaran
               </h2>
               <p className="mt-0.5 text-xs text-descriptive">
-                Perbandingan arus kas harian, {formatEventDate(selectedEventDay === 1 ? store.settings.eventDayOneDate : store.settings.eventDayTwoDate)}
+                {selectedEventDay === "all" ? "Perbandingan arus kas per jam pada semua hari acara." : `Perbandingan arus kas per jam, ${formatEventDate(selectedEventDay === 1 ? store.settings.eventDayOneDate : store.settings.eventDayTwoDate)}.`}
               </p>
             </div>
-            <EventDaySelect
-              id="dashboard-event-day"
-              label="Pilih hari grafik"
-              value={String(selectedEventDay)}
-              onChange={(value) => setSelectedEventDay(Number(value) as 1 | 2)}
-              options={[
-                { value: "1", label: `Hari 1` },
-                { value: "2", label: `Hari 2` },
-              ]}
-            />
           </div>
 
           {hideData ? (
@@ -431,14 +502,14 @@ export function DashboardOverview() {
             <div className="mt-5 space-y-3">
               <div
                 role="region"
-                aria-label={`Grafik tren Hari ${selectedEventDay}, ${formatEventDate(selectedEventDay === 1 ? store.settings.eventDayOneDate : store.settings.eventDayTwoDate)}. Geser untuk melihat seluruh jam.`}
+                aria-label={`Grafik tren ${selectedEventDay === "all" ? "semua hari" : `Hari ${selectedEventDay}`}. Geser untuk melihat seluruh jam.`}
                 tabIndex={0}
                 className="overflow-x-auto rounded-xl border border-warm-border bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
               >
                 <div
                   role="img"
                   aria-label={`Grafik pemasukan dan pengeluaran per jam. Total pemasukan ${formatIDR(hourlyBuckets.reduce((total, bucket) => total + bucket.income, 0))}, total pengeluaran ${formatIDR(hourlyBuckets.reduce((total, bucket) => total + bucket.expense, 0))}.`}
-                  className="flex min-w-[720px] flex-col justify-between p-4 pt-24"
+                  className={`flex ${selectedEventDay === "all" ? "min-w-[1200px]" : "min-w-[720px]"} flex-col justify-between p-4 pt-24`}
                 >
                 <div className="flex h-72 gap-3">
                   {/* Y-Axis */}
@@ -496,11 +567,11 @@ export function DashboardOverview() {
                           <div
                             className={`pointer-events-none absolute z-30 w-48 -translate-y-1 scale-95 rounded-xl border border-white/10 bg-charcoal p-2.5 text-[11px] text-white opacity-0 shadow-lg transition-all duration-150 group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 ${tooltipAlignment}`}
                             style={{
-                              bottom: `calc(${Math.max(incomePct, expensePct)}% + 10px)`,
+                              bottom: `calc(${Math.min(Math.max(incomePct, expensePct), 62)}% + 10px)`,
                             }}
                           >
                             <p className="border-b border-white/15 pb-1 font-mono font-semibold text-white">
-                              Rentang {bucket.label} WIB
+                              {bucket.label} WIB
                             </p>
                             <div className="mt-1.5 space-y-1">
                               <div className="flex items-center justify-between gap-2">
@@ -689,7 +760,7 @@ export function DashboardOverview() {
             </div>
           ) : topTenants.length === 0 ? (
             <div className="mt-4 rounded-xl border border-warm-border bg-warm-cream p-6 text-center text-sm text-descriptive">
-              Belum ada data transaksi tenant.
+              Belum ada tenant yang bertransaksi pada periode ini.
             </div>
           ) : (
             <>

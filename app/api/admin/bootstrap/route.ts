@@ -31,6 +31,7 @@ interface ProductSaleRow {
   unit_price: string | number;
   quantity_sold: number;
   order_count: number;
+  event_date: string;
 }
 
 /**
@@ -43,12 +44,17 @@ async function fetchProductSales(): Promise<ProductSaleRecord[]> {
     SELECT p.id, p.name, t.code AS tenant_code, t.name AS tenant_name, t.tenant_number, t.booth_code, p.category,
            p.price AS unit_price,
            CAST(SUM(oi.quantity) AS integer) AS quantity_sold,
-           CAST(COUNT(DISTINCT o.id) AS integer) AS order_count
+           CAST(COUNT(DISTINCT o.id) AS integer) AS order_count,
+           to_char((o.created_at AT TIME ZONE 'Asia/Jakarta')::date, 'YYYY-MM-DD') AS event_date
     FROM order_items oi
     JOIN orders o ON o.id = oi.order_id AND o.status = 'berhasil'
     JOIN products p ON p.id = oi.product_id
     JOIN tenants t ON t.id = p.tenant_id
-    GROUP BY p.id, t.id
+    WHERE (o.created_at AT TIME ZONE 'Asia/Jakarta')::date IN (
+      COALESCE((SELECT event_day_one_date FROM settings WHERE id = 'main'), '2027-01-07')::date,
+      COALESCE((SELECT event_day_two_date FROM settings WHERE id = 'main'), '2027-01-08')::date
+    )
+    GROUP BY p.id, t.id, (o.created_at AT TIME ZONE 'Asia/Jakarta')::date
   `)) as unknown as ProductSaleRow[];
 
   return rows.map((row) => ({
@@ -63,6 +69,7 @@ async function fetchProductSales(): Promise<ProductSaleRecord[]> {
     quantitySold: Number(row.quantity_sold),
     orderCount: Number(row.order_count),
     costAmount: 0,
+    eventDate: row.event_date,
   }));
 }
 
@@ -151,28 +158,31 @@ export async function GET() {
         FROM tenant_transactions tt
       `),
       // Hanya kolom yang dipakai toTransaction + LIMIT 5 (Transaksi Terakhir).
-      db
-        .select({
-          tx: {
-            id: tenantTransactions.id,
-            createdAt: tenantTransactions.createdAt,
-            description: tenantTransactions.description,
-            type: tenantTransactions.type,
-            amount: tenantTransactions.amount,
-            status: tenantTransactions.status,
-            note: tenantTransactions.note,
-            cancelledAt: tenantTransactions.cancelledAt,
-            cancelReason: tenantTransactions.cancelReason,
-          },
-          tenantName: tenants.name,
-          tenantOwner: tenants.ownerName,
-          tenantCluster: tenants.cluster,
-          tenantBusinessCategory: tenants.businessCategory,
-        })
-        .from(tenantTransactions)
-        .leftJoin(tenants, eq(tenants.id, tenantTransactions.tenantId))
-        .orderBy(desc(tenantTransactions.createdAt), desc(tenantTransactions.id))
-        .limit(5),
+      Promise.all([1, 2].map((day) =>
+        db
+          .select({
+            tx: {
+              id: tenantTransactions.id,
+              createdAt: tenantTransactions.createdAt,
+              description: tenantTransactions.description,
+              type: tenantTransactions.type,
+              amount: tenantTransactions.amount,
+              status: tenantTransactions.status,
+              note: tenantTransactions.note,
+              cancelledAt: tenantTransactions.cancelledAt,
+              cancelReason: tenantTransactions.cancelReason,
+            },
+            tenantName: tenants.name,
+            tenantOwner: tenants.ownerName,
+            tenantCluster: tenants.cluster,
+            tenantBusinessCategory: tenants.businessCategory,
+          })
+          .from(tenantTransactions)
+          .leftJoin(tenants, eq(tenants.id, tenantTransactions.tenantId))
+          .where(sql`((${tenantTransactions.createdAt} AT TIME ZONE 'Asia/Jakarta')::date) = COALESCE((SELECT ${day === 1 ? sql.identifier("event_day_one_date") : sql.identifier("event_day_two_date")} FROM settings WHERE id = 'main'), ${day === 1 ? "2027-01-07" : "2027-01-08"})::date`)
+          .orderBy(desc(tenantTransactions.createdAt), desc(tenantTransactions.id))
+          .limit(5),
+      )).then((rowsByDay) => rowsByDay.flat()),
       db
         .select({ tenant: tenants, username: users.username })
         .from(tenants)

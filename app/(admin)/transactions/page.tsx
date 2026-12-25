@@ -25,6 +25,13 @@ interface FeedbackBanner {
   detail: string;
 }
 
+interface DateRangeSummary {
+  rangeKey: string;
+  total: number;
+  income: number;
+  expense: number;
+}
+
 function formatShortDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "-";
@@ -68,6 +75,8 @@ export default function TransactionsPage() {
   const [rows, setRows] = useState<Transaction[]>([]);
   const [filteredTotal, setFilteredTotal] = useState(0);
   const [rowsLoaded, setRowsLoaded] = useState(false);
+  const [loadedRequestKey, setLoadedRequestKey] = useState<string | null>(null);
+  const [dateRangeSummary, setDateRangeSummary] = useState<DateRangeSummary | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   // Kembali ke halaman 1 setiap kali salah satu filter berubah (render-phase adjustment).
@@ -85,6 +94,30 @@ export default function TransactionsPage() {
   const displayRowsLoaded = useMemo(() => (hideData ? true : rowsLoaded), [hideData, rowsLoaded]);
 
   const totalPages = Math.max(1, Math.ceil(displayFilteredTotal / PAGE_SIZE));
+  const requestKey = `${filterKey}:${page}:${reloadKey}`;
+  const isLoadingRows = !hideData && loadedRequestKey !== requestKey;
+  const dateRangeKey = `${startDate}:${endDate}`;
+  const hasDateRange = Boolean(startDate || endDate);
+  const activeDateRangeSummary = dateRangeSummary?.rangeKey === dateRangeKey ? dateRangeSummary : null;
+  const isLoadingDateSummary = hasDateRange && !activeDateRangeSummary && !hideData;
+  const displayedTransactionTotal = hideData
+    ? 0
+    : hasDateRange
+      ? activeDateRangeSummary?.total ?? 0
+      : allTotal;
+  const displayedIncome = hideData
+    ? 0
+    : hasDateRange
+      ? activeDateRangeSummary?.income ?? 0
+      : summary.totalIncome;
+  const displayedExpense = hideData
+    ? 0
+    : hasDateRange
+      ? activeDateRangeSummary?.expense ?? 0
+      : summary.totalExpense;
+  const resultDenominator = hasDateRange
+    ? activeDateRangeSummary?.total ?? 0
+    : allTotal;
 
   useEffect(() => {
     if (hideData) {
@@ -106,20 +139,33 @@ export default function TransactionsPage() {
       })
         .then(async (response) => {
           if (!response.ok) throw new Error("Gagal memuat transaksi.");
-          return (await response.json()) as { rows?: Transaction[]; total?: number };
+          return (await response.json()) as {
+            rows?: Transaction[];
+            total?: number;
+            dateSummary?: { total?: number; income?: number; expense?: number };
+          };
         })
         .then((data) => {
           if (cancelled) return;
           setRows(Array.isArray(data.rows) ? data.rows : []);
           setFilteredTotal(Number(data.total ?? 0));
+          setDateRangeSummary({
+            rangeKey: dateRangeKey,
+            total: Number(data.dateSummary?.total ?? 0),
+            income: Number(data.dateSummary?.income ?? 0),
+            expense: Number(data.dateSummary?.expense ?? 0),
+          });
           setRowsLoaded(true);
+          setLoadedRequestKey(requestKey);
         })
         .catch(() => {
           // Tampilkan keadaan kosong daripada daftar usang diam-diam.
           if (!cancelled) {
             setRows([]);
             setFilteredTotal(0);
+            setDateRangeSummary({ rangeKey: dateRangeKey, total: 0, income: 0, expense: 0 });
             setRowsLoaded(true);
+            setLoadedRequestKey(requestKey);
           }
         });
     }, 300);
@@ -137,6 +183,8 @@ export default function TransactionsPage() {
     endDate,
     tenantSearch,
     noteSearch,
+    requestKey,
+    dateRangeKey,
   ]);
 
   const activeTenantCount = useMemo(
@@ -228,7 +276,7 @@ export default function TransactionsPage() {
           <div>
             <p className="text-xs text-descriptive">Total Transaksi</p>
             <p className="mt-0.5 text-lg font-bold text-charcoal">
-              {allTotal}
+              {isLoadingDateSummary ? <span aria-label="Memuat total transaksi" className="inline-block h-6 w-12 animate-pulse rounded bg-warm-cream motion-reduce:animate-none" /> : displayedTransactionTotal}
             </p>
           </div>
         </div>
@@ -242,7 +290,7 @@ export default function TransactionsPage() {
           <div>
             <p className="text-xs text-white/80">Total Pemasukan</p>
             <p className="mt-0.5 text-lg font-bold text-white">
-              {formatIDR(summary.totalIncome)}
+              {isLoadingDateSummary ? <span aria-label="Memuat total pemasukan" className="inline-block h-6 w-32 animate-pulse rounded bg-white/20 motion-reduce:animate-none" /> : formatIDR(displayedIncome)}
             </p>
           </div>
         </div>
@@ -256,7 +304,7 @@ export default function TransactionsPage() {
           <div>
             <p className="text-xs text-white/80">Total Pengeluaran</p>
             <p className="mt-0.5 text-lg font-bold text-white">
-              {formatIDR(summary.totalExpense)}
+              {isLoadingDateSummary ? <span aria-label="Memuat total pengeluaran" className="inline-block h-6 w-32 animate-pulse rounded bg-white/20 motion-reduce:animate-none" /> : formatIDR(displayedExpense)}
             </p>
           </div>
         </div>
@@ -445,6 +493,7 @@ export default function TransactionsPage() {
               id="tx-start-date"
               type="date"
               value={startDate}
+              max={endDate || undefined}
               onChange={(e) => setStartDate(e.target.value)}
               className="min-h-10 w-full rounded-xl border border-warm-border bg-white px-3.5 text-sm text-charcoal shadow-xs transition-colors hover:border-royal-navy focus:border-royal-navy focus:outline-none"
             />
@@ -458,6 +507,7 @@ export default function TransactionsPage() {
               id="tx-end-date"
               type="date"
               value={endDate}
+              min={startDate || undefined}
               onChange={(e) => setEndDate(e.target.value)}
               className="min-h-10 w-full rounded-xl border border-warm-border bg-white px-3.5 text-sm text-charcoal shadow-xs transition-colors hover:border-royal-navy focus:border-royal-navy focus:outline-none"
             />
@@ -490,7 +540,9 @@ export default function TransactionsPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-descriptive">
-          Menampilkan {displayFilteredTotal} dari {allTotal} transaksi
+          {hasDateRange
+            ? `Menampilkan ${displayFilteredTotal} transaksi dari ${resultDenominator} transaksi pada rentang tanggal yang dipilih`
+            : `Menampilkan ${displayFilteredTotal} dari ${allTotal} transaksi`}
         </p>
         {totalPages > 1 && (
           <div className="flex items-center gap-2">
@@ -518,7 +570,8 @@ export default function TransactionsPage() {
       </div>
 
       {/* Tabel Transaksi */}
-      <div className="overflow-x-auto rounded-2xl border border-warm-border bg-soft-ivory">
+      <div className="overflow-x-auto rounded-2xl border border-warm-border bg-soft-ivory" aria-busy={isLoadingRows && !hideData}>
+        {isLoadingRows && !hideData && <p role="status" className="sr-only">Memuat transaksi sesuai filter.</p>}
         <table className="w-full min-w-[900px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-warm-border bg-warm-cream/60 text-[11px] font-semibold uppercase tracking-wider text-descriptive">
@@ -532,7 +585,19 @@ export default function TransactionsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-warm-border/70">
-            {displayRows.length === 0 ? (
+            {isLoadingRows && !hideData ? (
+              Array.from({ length: 5 }, (_, index) => (
+                <tr key={`transaction-loading-${index}`} aria-hidden="true" className="animate-pulse motion-reduce:animate-none">
+                  <td className="px-4 py-3.5"><div className="h-4 w-24 rounded bg-warm-cream" /></td>
+                  <td className="px-4 py-3.5"><div className="h-4 w-32 rounded bg-warm-cream" /><div className="mt-2 h-3 w-20 rounded bg-warm-cream" /></td>
+                  <td className="px-4 py-3.5"><div className="h-4 w-28 rounded bg-warm-cream" /></td>
+                  <td className="px-4 py-3.5"><div className="h-6 w-24 rounded-full bg-warm-cream" /></td>
+                  <td className="px-4 py-3.5"><div className="h-4 w-24 rounded bg-warm-cream" /></td>
+                  <td className="px-4 py-3.5"><div className="h-4 w-36 rounded bg-warm-cream" /></td>
+                  <td className="px-4 py-3.5"><div className="ml-auto h-8 w-16 rounded-lg bg-warm-cream" /></td>
+                </tr>
+              ))
+            ) : displayRows.length === 0 ? (
               displayRowsLoaded ? (
                 <tr>
                   <td
