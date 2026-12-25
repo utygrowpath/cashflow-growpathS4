@@ -48,7 +48,10 @@ function formatGroupedDigits(value: string) {
 }
 
 export function TenantProducts() {
-  const { data, isLoaded, storageError } = useTenantPreview();
+  const { data: tenantData, isLoaded: tenantLoaded, storageError: tenantError } = useTenantPreview();
+  const [products, setProducts] = useState<TenantProduct[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [storageError, setStorageError] = useState(false);
   const [productFilter, setProductFilter] = useState<"all" | "active" | "outOfStock">("all");
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -59,9 +62,33 @@ export function TenantProducts() {
   const [activeCategoryIndex, setActiveCategoryIndex] = useState(0);
   const [statusOpen, setStatusOpen] = useState(false);
   const [activeStatusIndex, setActiveStatusIndex] = useState(0);
+  const [refreshKey, setRefreshKey] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const categoryRef = useRef<HTMLDivElement>(null);
   const statusRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchProducts() {
+      try {
+        const response = await fetch("/api/tenant/products", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (!response.ok) throw new Error("Gagal memuat produk.");
+        const body = (await response.json()) as { products?: TenantProduct[] };
+        if (cancelled) return;
+
+        setProducts(Array.isArray(body.products) ? body.products : []);
+        setIsLoaded(true);
+        setStorageError(false);
+      } catch {
+        if (!cancelled) setStorageError(true);
+      }
+    }
+    void fetchProducts();
+    return () => { cancelled = true; };
+  }, [refreshKey]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -81,16 +108,16 @@ export function TenantProducts() {
   }, [categoryOpen, statusOpen]);
 
   const counts = useMemo(() => ({
-    total: data.products.length,
-    active: data.products.filter((product) => product.active && product.stock > 0).length,
-    outOfStock: data.products.filter((product) => product.stock === 0).length,
-  }), [data.products]);
+    total: products.length,
+    active: products.filter((product) => product.active && product.stock > 0).length,
+    outOfStock: products.filter((product) => product.stock === 0).length,
+  }), [products]);
 
-  const filteredProducts = useMemo(() => data.products.filter((product) => {
+  const filteredProducts = useMemo(() => products.filter((product) => {
     if (productFilter === "active") return product.active && product.stock > 0;
     if (productFilter === "outOfStock") return product.stock === 0;
     return true;
-  }), [data.products, productFilter]);
+  }), [products, productFilter]);
 
   function openAddForm() {
     setEditingId(null);
@@ -211,7 +238,7 @@ export function TenantProducts() {
       active: form.active,
     };
 
-    const existing = editingId ? data.products.find((item) => item.id === editingId) : undefined;
+    const existing = editingId ? products.find((item) => item.id === editingId) : undefined;
     const error = validateProduct(input, existing);
     if (error) {
       setFormError(error);
@@ -226,6 +253,7 @@ export function TenantProducts() {
     try {
       if (editingId) await updateTenantProduct(editingId, input);
       else await addTenantProduct(input);
+      setRefreshKey((k) => k + 1);
     } catch (saveError) {
       const message = saveError instanceof Error ? saveError.message : "Perubahan gagal disimpan.";
       setFormError(message);
@@ -251,6 +279,7 @@ export function TenantProducts() {
         setFeedback({ tone: "progress", title: "Menghapus produk…", message: "Produk sedang dihapus dari katalog." });
         try {
           await deleteTenantProduct(product.id);
+          setRefreshKey((k) => k + 1);
         } catch (deleteError) {
           setFeedback({
             tone: "error",
@@ -264,7 +293,7 @@ export function TenantProducts() {
     });
   }
 
-  if (!isLoaded) {
+  if (!isLoaded || !tenantLoaded) {
     return (
       <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
         <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:px-8 lg:py-6">
@@ -293,7 +322,7 @@ export function TenantProducts() {
       </header>
 
       <main id="products-main" className="mx-auto w-full max-w-7xl space-y-5 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-6 md:px-6 lg:px-8 lg:pb-8">
-        {storageError && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">{STORAGE_ERROR_COPY}</p>}
+        {(storageError || tenantError) && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">{STORAGE_ERROR_COPY}</p>}
         <section aria-labelledby="products-title" className="relative isolate w-full overflow-hidden rounded-2xl bg-terracotta p-5 text-white sm:p-6">
           <Image src="/motif/motif2.png" alt="" width={200} height={200} className="pointer-events-none absolute -right-8 -top-8 -z-10 h-36 w-36 object-contain opacity-20" />
           <div className="relative">
@@ -335,7 +364,7 @@ export function TenantProducts() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 id="catalog-title" className="text-base font-semibold text-royal-navy">Daftar produk</h2>
-              <p className="mt-0.5 text-xs text-descriptive">{productFilter === "all" ? `Katalog ${data.tenantName}` : productFilter === "active" ? "Produk yang siap dijual" : "Produk tanpa stok tersedia"}</p>
+              <p className="mt-0.5 text-xs text-descriptive">{productFilter === "all" ? `Katalog ${tenantData.tenantName}` : productFilter === "active" ? "Produk yang siap dijual" : "Produk tanpa stok tersedia"}</p>
             </div>
             <button type="button" onClick={openAddForm} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-terracotta px-3 text-sm font-medium text-white hover:bg-terracotta-hover">
               <span aria-hidden="true" className="text-lg leading-none">+</span>Tambah produk
@@ -371,14 +400,14 @@ export function TenantProducts() {
             ))}
             {filteredProducts.length === 0 && (
               <li className="rounded-2xl border border-dashed border-warm-border bg-soft-ivory px-4 py-8 text-center md:col-span-2 xl:col-span-3">
-                {data.products.length === 0 && (
+                {products.length === 0 && (
                   <span aria-hidden="true" className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-terracotta/10 text-terracotta">
                     <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="M12 12v9m7.5-13.2L12 12 4.5 7.8" /></svg>
                   </span>
                 )}
-                <p className="text-sm font-medium text-royal-navy">{data.products.length === 0 ? "Katalog produk masih kosong" : productFilter === "active" ? "Belum ada produk siap dijual" : "Tidak ada produk yang stoknya habis"}</p>
-                <p className="mt-1 text-sm text-descriptive">{data.products.length === 0 ? "Tambahkan menu agar pembeli dapat mulai memesan." : "Coba filter lain untuk melihat produk di katalog."}</p>
-                {data.products.length === 0 ? (
+                <p className="text-sm font-medium text-royal-navy">{products.length === 0 ? "Katalog produk masih kosong" : productFilter === "active" ? "Belum ada produk siap dijual" : "Tidak ada produk yang stoknya habis"}</p>
+                <p className="mt-1 text-sm text-descriptive">{products.length === 0 ? "Tambahkan menu agar pembeli dapat mulai memesan." : "Coba filter lain untuk melihat produk di katalog."}</p>
+                {products.length === 0 ? (
                   <button type="button" onClick={openAddForm} className="mt-4 min-h-11 rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover">Tambah produk pertama</button>
                 ) : (
                   <button type="button" onClick={() => setProductFilter("all")} className="mt-3 min-h-11 rounded-xl px-3 text-sm font-semibold text-terracotta hover:bg-terracotta/10 active:bg-terracotta/15">Tampilkan semua produk</button>

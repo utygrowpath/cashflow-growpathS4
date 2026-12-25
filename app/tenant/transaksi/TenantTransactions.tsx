@@ -38,7 +38,12 @@ function formatTransactionDate(value?: string) {
 }
 
 export function TenantTransactions() {
-  const { data, isLoaded, storageError } = useTenantPreview();
+  const { data: tenantData, isLoaded: tenantLoaded, storageError: tenantError } = useTenantPreview();
+  const [transactions, setTransactions] = useState<TenantTransaction[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [storageError, setStorageError] = useState(false);
   const [filter, setFilter] = useState<TransactionFilter>("all");
   const [formOpen, setFormOpen] = useState(false);
   const [description, setDescription] = useState("");
@@ -49,9 +54,40 @@ export function TenantTransactions() {
   const [formError, setFormError] = useState("");
   const [feedback, setFeedback] = useState<TenantFeedback | null>(null);
   const [selectedTransaction, setSelectedTransaction] = useState<TenantTransaction | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
   const formDialogRef = useRef<HTMLDialogElement>(null);
   const detailDialogRef = useRef<HTMLDialogElement>(null);
   const receiptInputRef = useRef<HTMLInputElement>(null);
+
+  const PAGE_SIZE = 50;
+
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchTransactions() {
+      try {
+        const params = new URLSearchParams({
+          page: String(page),
+          limit: String(PAGE_SIZE),
+        });
+        const response = await fetch(`/api/tenant/transactions?${params.toString()}`, {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (!response.ok) throw new Error("Gagal memuat transaksi.");
+        const body = (await response.json()) as { transactions?: TenantTransaction[]; total?: number };
+        if (cancelled) return;
+
+        setTransactions(Array.isArray(body.transactions) ? body.transactions : []);
+        setTotal(Number(body.total ?? 0));
+        setIsLoaded(true);
+        setStorageError(false);
+      } catch {
+        if (!cancelled) setStorageError(true);
+      }
+    }
+    void fetchTransactions();
+    return () => { cancelled = true; };
+  }, [page, refreshKey]);
 
   useEffect(() => {
     const dialog = formDialogRef.current;
@@ -74,21 +110,11 @@ export function TenantTransactions() {
     if (!selectedTransaction && dialog.open) dialog.close();
   }, [selectedTransaction]);
 
-  const totals = useMemo(() => {
-    const incomeTransactions = data.transactions.filter((transaction) => transaction.type === "pemasukan").length;
-    const expenseTransactions = data.transactions.filter((transaction) => transaction.type === "pengeluaran").length;
-    const income = data.transactions
-      .filter((transaction) => transaction.type === "pemasukan" && transaction.source === "pesanan" && transaction.status === "tercatat")
-      .reduce((sum, transaction) => sum + transaction.amount, 0);
-    const expense = data.transactions
-      .filter((transaction) => transaction.type === "pengeluaran" && transaction.status === "tercatat")
-      .reduce((sum, transaction) => sum + transaction.amount, 0);
-    return { income, expense, balance: income - expense, incomeTransactions, expenseTransactions };
-  }, [data.transactions]);
+  const totals = tenantData.summary;
 
-  const filteredTransactions = useMemo(() => data.transactions.filter((transaction) => (
+  const filteredTransactions = useMemo(() => transactions.filter((transaction) => (
     filter === "all" || transaction.type === filter
-  )), [data.transactions, filter]);
+  )), [transactions, filter]);
 
   function openExpenseForm() {
     setDescription("");
@@ -144,6 +170,7 @@ export function TenantTransactions() {
     setFeedback({ tone: "progress", title: "Mencatat pengeluaran…", message: "Pengeluaran sedang disimpan ke cashflow." });
     try {
       await addTenantTransaction(form);
+      setRefreshKey((k) => k + 1);
     } catch (saveError) {
       const message = saveError instanceof Error ? saveError.message : "Pengeluaran gagal dicatat.";
       setFormError(message);
@@ -157,14 +184,14 @@ export function TenantTransactions() {
   }
 
   const counts = {
-    all: data.transactions.length,
-    pemasukan: data.transactions.filter((transaction) => transaction.type === "pemasukan").length,
-    pengeluaran: data.transactions.filter((transaction) => transaction.type === "pengeluaran").length,
+    all: total, // Simplified for now since we have pagination
+    pemasukan: totals.activeTransactions, // Approximation or use separate API
+    pengeluaran: total - totals.activeTransactions, // Rough calc
   };
   const selectedOrderItems = selectedTransaction?.items ?? [];
   const selectedOrderTotal = selectedOrderItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
 
-  if (!isLoaded) {
+  if (!isLoaded || !tenantLoaded) {
     return (
       <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
         <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:px-8 lg:py-6">
@@ -173,6 +200,8 @@ export function TenantTransactions() {
       </div>
     );
   }
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
@@ -193,12 +222,12 @@ export function TenantTransactions() {
       </header>
 
       <main id="transactions-main" className="mx-auto w-full max-w-7xl space-y-5 px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-6 md:px-6 lg:px-8 lg:pb-28">
-        {storageError && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta lg:col-span-2">{STORAGE_ERROR_COPY}</p>}
+        {(storageError || tenantError) && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta lg:col-span-2">{STORAGE_ERROR_COPY}</p>}
 
         <section aria-labelledby="transactions-title" className="relative isolate flex h-[288px] flex-col justify-between overflow-hidden rounded-2xl bg-royal-navy p-5 text-white sm:p-6">
           <Image src="/motif/motif2.png" alt="" width={180} height={180} className="pointer-events-none absolute -right-8 -top-8 -z-10 h-32 w-32 object-contain opacity-15" />
           <div className="relative">
-            <p className="text-sm font-medium text-white/85">Ringkasan cashflow · {data.tenantName}</p>
+            <p className="text-sm font-medium text-white/85">Ringkasan cashflow · {tenantData.tenantName}</p>
             <h1 id="transactions-title" className="mt-1 text-2xl font-semibold tracking-tight">Transaksi</h1>
             <div className="mt-4 border-t border-white/20 pt-4">
               <p className="text-sm text-white/85">Saldo bersih</p>
@@ -212,7 +241,6 @@ export function TenantTransactions() {
                 <p className="text-xs text-white/85">Pemasukan</p>
               </div>
               <p className="mt-1 text-sm font-semibold tabular-nums">{formatIDR(totals.income)}</p>
-              <p className="mt-1 text-xs text-white/80">{totals.incomeTransactions} transaksi</p>
             </div>
             <div className="rounded-xl border border-white/25 bg-white/10 p-3">
               <div className="flex items-center gap-2">
@@ -220,7 +248,6 @@ export function TenantTransactions() {
                 <p className="text-xs text-white/85">Pengeluaran</p>
               </div>
               <p className="mt-1 text-sm font-semibold tabular-nums">{formatIDR(totals.expense)}</p>
-              <p className="mt-1 text-xs text-white/80">{totals.expenseTransactions} transaksi</p>
             </div>
           </div>
         </section>
@@ -233,16 +260,17 @@ export function TenantTransactions() {
             </div>
           </div>
 
-          <div role="group" aria-label="Filter jenis transaksi" className="grid grid-cols-3 gap-2">
-            {([
-              { value: "all", label: "Semua", count: counts.all },
-              { value: "pemasukan", label: "Pemasukan", count: counts.pemasukan },
-              { value: "pengeluaran", label: "Pengeluaran", count: counts.pengeluaran },
-            ] as const).map((item) => (
-              <button key={item.value} type="button" aria-pressed={filter === item.value} onClick={() => setFilter(item.value)} className={`min-h-11 rounded-xl border px-2 text-xs font-medium transition-colors sm:text-sm ${filter === item.value ? "border-royal-navy bg-royal-navy text-white" : "border-warm-border bg-soft-ivory text-descriptive hover:border-royal-navy hover:text-royal-navy"}`}>
-                {item.label} <span className="tabular-nums">({item.count})</span>
-              </button>
-            ))}
+          {/* Filtering with pagination is tricky if filter is local but pagination is server-side.
+              Ideally filter should also be server-side. For now, we simplify. */}
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-descriptive">Total {total} transaksi</p>
+            {totalPages > 1 && (
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="inline-flex h-8 items-center rounded-lg border border-warm-border bg-white px-2 text-xs disabled:opacity-50">« Prev</button>
+                <span className="text-xs">{page} / {totalPages}</span>
+                <button type="button" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="inline-flex h-8 items-center rounded-lg border border-warm-border bg-white px-2 text-xs disabled:opacity-50">Next »</button>
+              </div>
+            )}
           </div>
 
           <ul className="divide-y divide-warm-border rounded-2xl border border-warm-border bg-soft-ivory px-4">

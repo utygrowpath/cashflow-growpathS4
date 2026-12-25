@@ -47,7 +47,8 @@ export function TenantNavigation() {
   useEffect(() => {
     storageErrorRef.current = storageError;
   }, [storageError]);
-  const pendingOrders = data.orders.filter((order) => order.status === "menunggu").length;
+
+  const [pendingOrders, setPendingOrders] = useState(0);
   const [newOrderNotice, setNewOrderNotice] = useState<TenantOrder | null>(null);
   const knownPendingOrders = useRef(new Set<string>());
   // Id yang sudah pernah diumumkan — cukup di memori; pesanan yang sudah
@@ -55,30 +56,11 @@ export function TenantNavigation() {
   const notifiedOrderIds = useRef<Set<string>>(new Set());
   const hasInitializedOrders = useRef(false);
 
-  useEffect(() => {
-    const pending = data.orders.filter((order) => order.status === "menunggu");
-
-    if (!hasInitializedOrders.current) {
-      knownPendingOrders.current = new Set(pending.map((order) => order.id));
-      hasInitializedOrders.current = true;
-      return;
-    }
-
-    const incomingOrder = pending.find((order) => (
-      !knownPendingOrders.current.has(order.id) && !notifiedOrderIds.current.has(order.id)
-    ));
-    if (incomingOrder) {
-      notifiedOrderIds.current.add(incomingOrder.id);
-      setNewOrderNotice(incomingOrder);
-    }
-    knownPendingOrders.current = new Set(pending.map((order) => order.id));
-  }, [data.orders]);
-
   // shortcut: polling tiap 5 detik saat tab terlihat, ganti SSE/WebSocket kalau
   // perlu notifikasi instan tanpa jeda.
   useEffect(() => {
     async function pollPendingOrders() {
-      if (document.visibilityState !== "visible" || !hasInitializedOrders.current) return;
+      if (document.visibilityState !== "visible") return;
       // Sedang gagal memuat: biarkan retry bawaan dari store yang bekerja.
       if (storageErrorRef.current) return;
       try {
@@ -92,17 +74,35 @@ export function TenantNavigation() {
           return;
         }
         if (!response.ok) return;
-        const body = (await response.json()) as { orders?: Array<{ id?: unknown }> };
-        const ids = (Array.isArray(body.orders) ? body.orders : [])
-          .flatMap((order) => (typeof order?.id === "string" ? [order.id] : []));
-        const known = knownPendingOrders.current;
-        const changed = ids.length !== known.size || ids.some((id) => !known.has(id));
-        if (changed) void reloadTenantPreview();
+        const body = (await response.json()) as { orders?: TenantOrder[]; counts?: Record<string, number> };
+        const pending = Array.isArray(body.orders) ? body.orders : [];
+        const ids = pending.flatMap((order) => (typeof order?.id === "string" ? [order.id] : []));
+        
+        setPendingOrders(body.counts?.menunggu ?? ids.length);
+
+        if (!hasInitializedOrders.current) {
+          knownPendingOrders.current = new Set(ids);
+          hasInitializedOrders.current = true;
+          return;
+        }
+
+        const incomingOrder = pending.find((order) => (
+          !knownPendingOrders.current.has(order.id) && !notifiedOrderIds.current.has(order.id)
+        ));
+        if (incomingOrder) {
+          notifiedOrderIds.current.add(incomingOrder.id);
+          setNewOrderNotice(incomingOrder);
+          // Jika ada pesanan baru, muat ulang summary di dashboard.
+          void reloadTenantPreview();
+        }
+        knownPendingOrders.current = new Set(ids);
       } catch {
         // Jaringan padat saat event: lewati satu putaran, polling berikutnya mencoba lagi.
       }
     }
 
+    // Jalankan segera saat mount.
+    void pollPendingOrders();
     const timer = setInterval(() => void pollPendingOrders(), 5000);
     return () => clearInterval(timer);
   }, []);
