@@ -1,4 +1,4 @@
-import type { Transaction } from "@/lib/cashflow";
+import type { CashflowSummary, Transaction } from "@/lib/cashflow";
 import type { AdminSettings, Tenant } from "@/app/(admin)/lib/admin-store";
 import type {
   TenantOrder,
@@ -21,6 +21,30 @@ type ProductRow = typeof products.$inferSelect;
 type OrderRow = typeof orders.$inferSelect;
 type OrderItemRow = typeof orderItems.$inferSelect;
 type TenantTxRow = typeof tenantTransactions.$inferSelect;
+
+/** Baris agregat SQL (SUM/COUNT per status & tipe) → ringkasan cashflow. */
+export interface CashflowSummaryRow {
+  income: string | number;
+  expense: string | number;
+  recorded: string | number;
+  cancelled: string | number;
+  income_count: string | number;
+  expense_count: string | number;
+}
+
+export function toCashflowSummary(row: CashflowSummaryRow | undefined): CashflowSummary {
+  const totalIncome = Number(row?.income ?? 0);
+  const totalExpense = Number(row?.expense ?? 0);
+  return {
+    currentBalance: totalIncome - totalExpense,
+    totalIncome,
+    totalExpense,
+    recordedCount: Number(row?.recorded ?? 0),
+    cancelledCount: Number(row?.cancelled ?? 0),
+    incomeCount: Number(row?.income_count ?? 0),
+    expenseCount: Number(row?.expense_count ?? 0),
+  };
+}
 /** Kolom transaksi yang benar-benar dipakai — select boleh dipangkas (bootstrap). */
 type TenantTxFields = Pick<
   TenantTxRow,

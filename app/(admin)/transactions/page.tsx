@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   cancelAdminTransaction,
   useAdminStore,
@@ -8,13 +8,16 @@ import {
 import {
   calculateSummary,
   formatIDR,
-  wibDateKey,
+  type Transaction,
 } from "@/lib/cashflow";
 import { TransactionDetailModal } from "@/app/(admin)/components/TransactionDetailModal";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 import { CLUSTER_OPTIONS } from "@/lib/tenant";
 
 const REGISTER_CATEGORIES = CLUSTER_OPTIONS;
+
+/** Jumlah baris per halaman daftar transaksi (paginasi di server). */
+const PAGE_SIZE = 50;
 
 interface FeedbackBanner {
   tone: "info" | "warning";
@@ -34,7 +37,7 @@ function formatShortDate(iso: string): string {
 }
 
 export default function TransactionsPage() {
-  const { isLoaded, transactions, tenants, settings } = useAdminStore();
+  const { isLoaded, summary: allSummary, tenants, settings } = useAdminStore();
 
   const [tenantSearch, setTenantSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("semua");
@@ -51,71 +54,101 @@ export default function TransactionsPage() {
   const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
 
   const hideData = settings.previewHideData;
-  const visibleTransactions = useMemo(
-    () => (hideData ? [] : transactions),
-    [hideData, transactions]
+  const summary = useMemo(
+    () => (hideData ? calculateSummary([]) : allSummary),
+    [hideData, allSummary]
   );
+  // Total baris tanpa filter = tercatat + dibatalkan (kartu "Total Transaksi").
+  const allTotal = summary.recordedCount + summary.cancelledCount;
+
+  // Daftar baris datang dari SQL (filter + paginasi di server) — tidak pernah
+  // menarik seluruh tabel ke browser, jadi tetap ringan walau datanya puluhan
+  // ribu. Halaman berubah lewat tombol di bawah tabel.
+  const [page, setPage] = useState(1);
+  const [rows, setRows] = useState<Transaction[]>([]);
+  const [filteredTotal, setFilteredTotal] = useState(0);
+  const [rowsLoaded, setRowsLoaded] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const totalPages = Math.max(1, Math.ceil(filteredTotal / PAGE_SIZE));
+
+  // Kembali ke halaman 1 setiap kali salah satu filter berubah.
+  useEffect(() => {
+    setPage(1);
+  }, [tenantSearch, categoryFilter, typeFilter, startDate, endDate, noteSearch]);
+
+  useEffect(() => {
+    if (hideData) {
+      setRows([]);
+      setFilteredTotal(0);
+      setRowsLoaded(true);
+      return;
+    }
+    let cancelled = false;
+    // Debounce 300ms supaya mengetik pencahan tidak membanjiri server.
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
+      if (typeFilter !== "semua") params.set("type", typeFilter);
+      if (categoryFilter !== "semua") params.set("category", categoryFilter);
+      if (startDate) params.set("from", startDate);
+      if (endDate) params.set("to", endDate);
+      if (tenantSearch.trim()) params.set("q", tenantSearch.trim());
+      if (noteSearch.trim()) params.set("note", noteSearch.trim());
+      fetch(`/api/admin/transactions?${params.toString()}`, {
+        cache: "no-store",
+        credentials: "same-origin",
+      })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("Gagal memuat transaksi.");
+          return (await response.json()) as { rows?: Transaction[]; total?: number };
+        })
+        .then((data) => {
+          if (cancelled) return;
+          setRows(Array.isArray(data.rows) ? data.rows : []);
+          setFilteredTotal(Number(data.total ?? 0));
+          setRowsLoaded(true);
+        })
+        .catch(() => {
+          // Tampilkan keadaan kosong daripada daftar usang diam-diam.
+          if (!cancelled) {
+            setRows([]);
+            setFilteredTotal(0);
+            setRowsLoaded(true);
+          }
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    page,
+    reloadKey,
+    hideData,
+    typeFilter,
+    categoryFilter,
+    startDate,
+    endDate,
+    tenantSearch,
+    noteSearch,
+  ]);
 
   const activeTenantCount = useMemo(
     () => (hideData ? 0 : tenants.filter((t) => t.status === "aktif").length),
     [hideData, tenants]
   );
 
-  const summary = useMemo(
-    () => calculateSummary(visibleTransactions),
-    [visibleTransactions]
-  );
-
-  const filteredTransactions = useMemo(() => {
-    const tQuery = tenantSearch.trim().toLowerCase();
-    const nQuery = noteSearch.trim().toLowerCase();
-
-    return [...visibleTransactions]
-      .sort(
-        (a, b) =>
-          new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime() ||
-          b.id.localeCompare(a.id)
-      )
-      .filter((tx) => {
-        if (typeFilter !== "semua" && tx.type !== typeFilter) return false;
-        if (
-          categoryFilter !== "semua" &&
-          tx.category.toLowerCase() !== categoryFilter.toLowerCase()
-        ) {
-          return false;
-        }
-        // Penyaringan tanggal ikut hari WIB agar cocok dengan tanggal yang
-        // ditampilkan (slice UTC maju/mundur 7 jam untuk transaksi dini hari).
-        const txDate = wibDateKey(tx.occurredAt);
-        if (startDate && txDate < startDate) return false;
-        if (endDate && txDate > endDate) return false;
-        if (tQuery) {
-          const tenantHay = `${tx.tenantName} ${tx.officer} ${tx.description}`.toLowerCase();
-          if (!tenantHay.includes(tQuery)) return false;
-        }
-        if (nQuery) {
-          const noteHay = `${tx.description} ${tx.note ?? ""}`.toLowerCase();
-          if (!noteHay.includes(nQuery)) return false;
-        }
-        return true;
-      });
-  }, [
-    visibleTransactions,
-    tenantSearch,
-    categoryFilter,
-    typeFilter,
-    startDate,
-    endDate,
-    noteSearch,
-  ]);
-
   const selectedTransaction = useMemo(
-    () =>
-      visibleTransactions.find((tx) => tx.id === selectedTransactionId) ?? null,
-    [visibleTransactions, selectedTransactionId]
+    () => rows.find((tx) => tx.id === selectedTransactionId) ?? null,
+    [rows, selectedTransactionId]
   );
 
   async function handleCancelTransaction(id: string, reason: string) {
+    // Baris yang tampil di tabel adalah sumber kebenarannya (daftar kini dari
+    // server, bukan seluruh isi store).
+    const current = rows.find((tx) => tx.id === id) ?? null;
+    if (!current || current.status === "dibatalkan") return;
+
     const target = await cancelAdminTransaction(id, reason);
     if (!target) return;
 
@@ -125,6 +158,8 @@ export default function TransactionsPage() {
       title: `Transaksi ${target.tenantName} telah dibatalkan`,
       detail: `Nominal ${formatIDR(target.amount)} dikeluarkan dari Saldo Saat Ini. Status transaksi menjadi Dibatalkan.`,
     });
+    // Tarik ulang halaman ini; summary di store sudah ikut dimuat ulang.
+    setReloadKey((key) => key + 1);
   }
 
   if (!isLoaded) {
@@ -187,7 +222,7 @@ export default function TransactionsPage() {
           <div>
             <p className="text-xs text-descriptive">Total Transaksi</p>
             <p className="mt-0.5 text-lg font-bold text-charcoal">
-              {visibleTransactions.length}
+              {allTotal}
             </p>
           </div>
         </div>
@@ -447,9 +482,34 @@ export default function TransactionsPage() {
         />
       </div>
 
-      <p className="text-xs text-descriptive">
-        Menampilkan {filteredTransactions.length} dari {visibleTransactions.length} transaksi
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-descriptive">
+          Menampilkan {filteredTotal} dari {allTotal} transaksi
+        </p>
+        {totalPages > 1 && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              disabled={page <= 1}
+              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-warm-border bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            >
+              Sebelumnya
+            </button>
+            <span className="text-xs text-descriptive">
+              Halaman {page} dari {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+              disabled={page >= totalPages}
+              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-warm-border bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            >
+              Berikutnya
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* Tabel Transaksi */}
       <div className="overflow-x-auto rounded-2xl border border-warm-border bg-soft-ivory">
@@ -466,17 +526,19 @@ export default function TransactionsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-warm-border/70">
-            {filteredTransactions.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={7}
-                  className="px-4 py-10 text-center text-sm text-descriptive"
-                >
-                  Belum ada transaksi yang sesuai dengan filter.
-                </td>
-              </tr>
+            {rows.length === 0 ? (
+              rowsLoaded ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-4 py-10 text-center text-sm text-descriptive"
+                  >
+                    Belum ada transaksi yang sesuai dengan filter.
+                  </td>
+                </tr>
+              ) : null
             ) : (
-              filteredTransactions.map((tx) => {
+              rows.map((tx) => {
                 // Nama tenant & pemilik datang langsung dari API — tidak ada
                 // tebakan dari keterangan transaksi.
                 const tenantBusiness = tx.tenantName || "-";

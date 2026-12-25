@@ -2,7 +2,13 @@ import { asc, desc, eq, sql } from "drizzle-orm";
 import type { ProductSaleRecord, VisitorLog } from "@/app/(admin)/lib/admin-store";
 import { requireRole } from "@/lib/auth/guard";
 import { db } from "@/lib/db/client";
-import { toSettings, toTenant, toTransaction } from "@/lib/db/mappers";
+import {
+  toCashflowSummary,
+  toSettings,
+  toTenant,
+  toTransaction,
+  type CashflowSummaryRow,
+} from "@/lib/db/mappers";
 import { products, settings, tenantTransactions, tenants, users } from "@/lib/db/schema";
 import { formatBusinessCategory } from "@/lib/tenant";
 
@@ -118,20 +124,33 @@ async function fetchVisitors(): Promise<VisitorLog[]> {
 }
 
 /**
- * Satu pintu untuk memuat seluruh data admin. Halaman mana pun hanya butuh
- * snapshot ini sekali, jadi tidak perlu empat round-trip terpisah.
+ * Satu pintu untuk memuat data admin yang ukurannya terbatas: tenant,
+ * pengunjung, rekap produk, pengaturan, ringkasan (agregat SQL) dan 5
+ * transaksi terbaru untuk dashboard.
  *
- * `transactions` kini = seluruh transaksi tenant (pemasukan & pengeluaran),
- * dipakai halaman /transactions untuk monitoring.
+ * Daftar transaksi lengkap TIDAK lagi dikirim di sini — jumlah barisnya tumbuh
+ * tanpa batas dan akan memperlambat setiap halaman admin. Halaman Transaksi
+ * menarik datanya sendiri lewat GET /api/admin/transactions (filter + paginasi),
+ * dan Analytics/Dashboard memakai agregat dari /api/admin/analytics/overview.
  */
 export async function GET() {
   const auth = await requireRole("admin");
   if (!auth.ok) return auth.response;
 
-  const [transactionRows, tenantRows, productTenantRows, settingRows, visitors, productSales] =
+  const [summaryRows, recentRows, tenantRows, productTenantRows, settingRows, visitors, productSales] =
     await Promise.all([
-      // Hanya kolom yang dipakai toTransaction — payload menyusut seiring
-      // bertambahnya transaksi (kolom receipt_*/order_id tidak pernah dikirim).
+      // Ringkasan dihitung di SQL — satu baris hasil, berapa pun panjang tabel.
+      db.execute(sql`
+        SELECT
+          CAST(COALESCE(SUM(tt.amount) FILTER (WHERE tt.status = 'tercatat' AND tt.type = 'pemasukan'), 0) AS bigint) AS income,
+          CAST(COALESCE(SUM(tt.amount) FILTER (WHERE tt.status = 'tercatat' AND tt.type = 'pengeluaran'), 0) AS bigint) AS expense,
+          CAST(COUNT(*) FILTER (WHERE tt.status = 'tercatat') AS integer) AS recorded,
+          CAST(COUNT(*) FILTER (WHERE tt.status = 'dibatalkan') AS integer) AS cancelled,
+          CAST(COUNT(*) FILTER (WHERE tt.status = 'tercatat' AND tt.type = 'pemasukan') AS integer) AS income_count,
+          CAST(COUNT(*) FILTER (WHERE tt.status = 'tercatat' AND tt.type = 'pengeluaran') AS integer) AS expense_count
+        FROM tenant_transactions tt
+      `),
+      // Hanya kolom yang dipakai toTransaction + LIMIT 5 (Transaksi Terakhir).
       db
         .select({
           tx: {
@@ -152,7 +171,8 @@ export async function GET() {
         })
         .from(tenantTransactions)
         .leftJoin(tenants, eq(tenants.id, tenantTransactions.tenantId))
-        .orderBy(desc(tenantTransactions.createdAt), desc(tenantTransactions.id)),
+        .orderBy(desc(tenantTransactions.createdAt), desc(tenantTransactions.id))
+        .limit(5),
       db
         .select({ tenant: tenants, username: users.username })
         .from(tenants)
@@ -165,9 +185,13 @@ export async function GET() {
     ]);
 
   const tenantsWithProducts = new Set(productTenantRows.map((row) => row.tenantId));
+  const summary = toCashflowSummary(
+    (summaryRows as unknown as CashflowSummaryRow[])[0],
+  );
 
   return Response.json({
-    transactions: transactionRows.map((row) =>
+    summary,
+    recentTransactions: recentRows.map((row) =>
       toTransaction(
         row.tx,
         row.tenantName ?? "-",
