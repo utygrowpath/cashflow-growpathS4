@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -18,14 +19,14 @@ interface PublicTenant {
  */
 export const instant = false;
 
-async function findTenant(slug: string): Promise<PublicTenant | null> {
+const findTenant = cache(async (slug: string): Promise<PublicTenant | null> => {
   const rows = await db
     .select({ name: tenants.name, status: tenants.status })
     .from(tenants)
     .where(eq(tenants.slug, slug))
     .limit(1);
   return rows[0] ?? null;
-}
+});
 
 export async function generateMetadata({
   params,
