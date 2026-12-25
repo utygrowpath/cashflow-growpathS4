@@ -52,6 +52,7 @@ export interface ProductSaleRecord {
   quantitySold: number;
   orderCount: number;
   costAmount: number;
+  eventDate?: string;
 }
 
 export interface TopTenantRow {
