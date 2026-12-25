@@ -70,18 +70,24 @@ export default function TransactionsPage() {
   const [rowsLoaded, setRowsLoaded] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const totalPages = Math.max(1, Math.ceil(filteredTotal / PAGE_SIZE));
-
-  // Kembali ke halaman 1 setiap kali salah satu filter berubah.
-  useEffect(() => {
+  // Kembali ke halaman 1 setiap kali salah satu filter berubah (render-phase adjustment).
+  const [prevFilterKey, setPrevFilterKey] = useState(
+    `${tenantSearch}:${categoryFilter}:${typeFilter}:${startDate}:${endDate}:${noteSearch}`
+  );
+  const filterKey = `${tenantSearch}:${categoryFilter}:${typeFilter}:${startDate}:${endDate}:${noteSearch}`;
+  if (filterKey !== prevFilterKey) {
+    setPrevFilterKey(filterKey);
     setPage(1);
-  }, [tenantSearch, categoryFilter, typeFilter, startDate, endDate, noteSearch]);
+  }
+
+  const displayRows = useMemo(() => (hideData ? [] : rows), [hideData, rows]);
+  const displayFilteredTotal = useMemo(() => (hideData ? 0 : filteredTotal), [hideData, filteredTotal]);
+  const displayRowsLoaded = useMemo(() => (hideData ? true : rowsLoaded), [hideData, rowsLoaded]);
+
+  const totalPages = Math.max(1, Math.ceil(displayFilteredTotal / PAGE_SIZE));
 
   useEffect(() => {
     if (hideData) {
-      setRows([]);
-      setFilteredTotal(0);
-      setRowsLoaded(true);
       return;
     }
     let cancelled = false;
@@ -139,14 +145,14 @@ export default function TransactionsPage() {
   );
 
   const selectedTransaction = useMemo(
-    () => rows.find((tx) => tx.id === selectedTransactionId) ?? null,
-    [rows, selectedTransactionId]
+    () => displayRows.find((tx) => tx.id === selectedTransactionId) ?? null,
+    [displayRows, selectedTransactionId]
   );
 
   async function handleCancelTransaction(id: string, reason: string) {
     // Baris yang tampil di tabel adalah sumber kebenarannya (daftar kini dari
     // server, bukan seluruh isi store).
-    const current = rows.find((tx) => tx.id === id) ?? null;
+    const current = displayRows.find((tx) => tx.id === id) ?? null;
     if (!current || current.status === "dibatalkan") return;
 
     const target = await cancelAdminTransaction(id, reason);
@@ -484,7 +490,7 @@ export default function TransactionsPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-descriptive">
-          Menampilkan {filteredTotal} dari {allTotal} transaksi
+          Menampilkan {displayFilteredTotal} dari {allTotal} transaksi
         </p>
         {totalPages > 1 && (
           <div className="flex items-center gap-2">
@@ -526,8 +532,8 @@ export default function TransactionsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-warm-border/70">
-            {rows.length === 0 ? (
-              rowsLoaded ? (
+            {displayRows.length === 0 ? (
+              displayRowsLoaded ? (
                 <tr>
                   <td
                     colSpan={7}
@@ -538,7 +544,7 @@ export default function TransactionsPage() {
                 </tr>
               ) : null
             ) : (
-              rows.map((tx) => {
+              displayRows.map((tx) => {
                 // Nama tenant & pemilik datang langsung dari API — tidak ada
                 // tebakan dari keterangan transaksi.
                 const tenantBusiness = tx.tenantName || "-";
