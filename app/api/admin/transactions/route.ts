@@ -36,6 +36,9 @@ export async function GET(request: Request) {
   if ((from && !DATE_RE.test(from)) || (to && !DATE_RE.test(to))) {
     return bad("Format tanggal tidak valid.");
   }
+  if (from && to && from > to) {
+    return bad("Tanggal selesai tidak boleh sebelum tanggal mulai.");
+  }
 
   const page = Math.max(1, Number.parseInt(params.get("page") ?? "", 10) || 1);
   const limit = Math.min(
@@ -47,39 +50,45 @@ export async function GET(request: Request) {
   const noteQuery = (params.get("note") ?? "").trim().toLowerCase();
 
   const conditions: SQL[] = [];
-  if (type) conditions.push(sql`tt.type = ${type}`);
+  const dateConditions: SQL[] = [];
+  if (type) conditions.push(sql`${tenantTransactions.type} = ${type}`);
   if (category) {
     // tx.category = cluster tenant, atau label business_category bila klaster
     // kosong — filter memakai padanan dua sisi agar cocok dengan klien.
     const businessKey = (LABEL_TO_BUSINESS_CATEGORY as Record<string, string>)[category];
     conditions.push(
       businessKey
-        ? sql`(lower(t.cluster::text) = lower(${category}) OR (t.cluster IS NULL AND lower(t.business_category::text) = lower(${businessKey})))`
-        : sql`lower(t.cluster::text) = lower(${category})`,
+        ? sql`(lower(${tenants.cluster}::text) = lower(${category}) OR (${tenants.cluster} IS NULL AND lower(${tenants.businessCategory}::text) = lower(${businessKey})))`
+        : sql`lower(${tenants.cluster}::text) = lower(${category})`,
     );
   }
   // Penyaringan tanggal ikut hari WIB, sama dengan klien.
   if (from) {
-    conditions.push(sql`(tt.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${from}::date`);
+    const condition = sql`(${tenantTransactions.createdAt} AT TIME ZONE 'Asia/Jakarta')::date >= ${from}::date`;
+    conditions.push(condition);
+    dateConditions.push(condition);
   }
   if (to) {
-    conditions.push(sql`(tt.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${to}::date`);
+    const condition = sql`(${tenantTransactions.createdAt} AT TIME ZONE 'Asia/Jakarta')::date <= ${to}::date`;
+    conditions.push(condition);
+    dateConditions.push(condition);
   }
   if (tenantQuery) {
     const pattern = `%${tenantQuery}%`;
     conditions.push(
-      sql`lower(t.name || ' ' || t.owner_name || ' ' || tt.description) LIKE ${pattern}`,
+      sql`lower(${tenants.name} || ' ' || ${tenants.ownerName} || ' ' || ${tenantTransactions.description}) LIKE ${pattern}`,
     );
   }
   if (noteQuery) {
     const pattern = `%${noteQuery}%`;
     conditions.push(
-      sql`lower(tt.description || ' ' || COALESCE(tt.note, '')) LIKE ${pattern}`,
+      sql`lower(${tenantTransactions.description} || ' ' || COALESCE(${tenantTransactions.note}, '')) LIKE ${pattern}`,
     );
   }
   const where = and(...conditions);
+  const dateWhere = and(...dateConditions);
 
-  const [totalRows, rows] = await Promise.all([
+  const [totalRows, rows, dateSummaryRows] = await Promise.all([
     db
       .select({ total: count() })
       .from(tenantTransactions)
@@ -109,7 +118,17 @@ export async function GET(request: Request) {
       .orderBy(desc(tenantTransactions.createdAt), desc(tenantTransactions.id))
       .limit(limit)
       .offset((page - 1) * limit),
+    db
+      .select({
+        total: count(),
+        income: sql<number>`COALESCE(SUM(${tenantTransactions.amount}) FILTER (WHERE ${tenantTransactions.status} = 'tercatat' AND ${tenantTransactions.type} = 'pemasukan'), 0)`,
+        expense: sql<number>`COALESCE(SUM(${tenantTransactions.amount}) FILTER (WHERE ${tenantTransactions.status} = 'tercatat' AND ${tenantTransactions.type} = 'pengeluaran'), 0)`,
+      })
+      .from(tenantTransactions)
+      .where(dateWhere),
   ]);
+
+  const dateSummary = dateSummaryRows[0];
 
   return Response.json({
     rows: rows.map((row) =>
@@ -121,6 +140,11 @@ export async function GET(request: Request) {
       ),
     ),
     total: totalRows[0]?.total ?? 0,
+    dateSummary: {
+      total: Number(dateSummary?.total ?? 0),
+      income: Number(dateSummary?.income ?? 0),
+      expense: Number(dateSummary?.expense ?? 0),
+    },
     page,
     limit,
   });
