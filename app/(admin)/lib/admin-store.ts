@@ -332,8 +332,8 @@ export function getTopTenants(state: AdminStoreState): TopTenantRow[] {
 
   return Array.from(byTenant.values()).sort(
     (a, b) =>
-      b.transactionCount - a.transactionCount ||
       b.netRevenue - a.netRevenue ||
+      b.transactionCount - a.transactionCount ||
       a.tenantName.localeCompare(b.tenantName)
   );
 }
