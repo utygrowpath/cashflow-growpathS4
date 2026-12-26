@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAdminStore, type VisitorLog } from "@/app/(admin)/lib/admin-store";
 import { formatDateTimeWIB } from "@/lib/cashflow";
-import { formatEventDate, getWibDateAndHour } from "@/lib/event-time";
+import { formatEventDate } from "@/lib/event-time";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 import { EventDaySelect } from "@/app/(admin)/components/EventDaySelect";
 
@@ -28,39 +28,8 @@ function capitalize(value: string): string {
 }
 
 export default function VisitorsPage() {
-  const { isLoaded, settings } = useAdminStore();
+  const { isLoaded, settings, metrics } = useAdminStore();
   const hideData = settings.previewHideData;
-
-  // Daftar check-in diambil sendiri saat halaman dibuka (bukan lewat
-  // bootstrap) supaya dashboard tidak ikut memuatnya.
-  const [visitors, setVisitors] = useState<VisitorLog[]>([]);
-  const [visitorsLoaded, setVisitorsLoaded] = useState(false);
-
-  useEffect(() => {
-    // Tunggu bootstrap supaya fetch jalan sekali setelah settings final
-    // (mount efek dua kali di dev Strict Mode tidak lagi memicu request).
-    if (!isLoaded || hideData) return;
-    let cancelled = false;
-    fetch("/api/admin/visitors", { cache: "no-store", credentials: "same-origin" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Gagal memuat data pengunjung.");
-        return (await response.json()) as { visitors?: VisitorLog[] };
-      })
-      .then((data) => {
-        if (cancelled) return;
-        setVisitors(Array.isArray(data.visitors) ? data.visitors : []);
-        setVisitorsLoaded(true);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setVisitors([]);
-          setVisitorsLoaded(true);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isLoaded, hideData]);
 
   const [selectedEventDay, setSelectedEventDay] = useState<1 | 2>(1);
   const [startHour, setStartHour] = useState("08:00");
@@ -71,30 +40,21 @@ export default function VisitorsPage() {
   const [visitorSearch, setVisitorSearch] = useState("");
   const [mounted, setMounted] = useState(false);
 
-  // Paginasi daftar pengunjung — default 10 baris, bisa 30/50.
+  // Paginasi di server: limit + offset diteruskan ke API :3001, jadi yang
+  // sampai ke browser hanya satu halaman (10/30/50 baris sesuai pilihan).
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [visitors, setVisitors] = useState<VisitorLog[]>([]);
+  const [visitorsTotal, setVisitorsTotal] = useState(0);
+  const [visitorsTotalAll, setVisitorsTotalAll] = useState(0);
+  const [hourlyByDate, setHourlyByDate] = useState<Record<string, Record<string, number>>>({});
+  const [visitorsLoaded, setVisitorsLoaded] = useState(false);
+  const [loadedRequestKey, setLoadedRequestKey] = useState<string | null>(null);
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => setMounted(true));
     return () => window.cancelAnimationFrame(id);
   }, []);
-
-  const visibleVisitors = useMemo(
-    () => (hideData ? [] : visitors),
-    [hideData, visitors]
-  );
-
-  // Daftar check-in: data asli dari aplikasi pendaftaran (:3001).
-  const tableVisitors = useMemo(() => {
-    const query = visitorSearch.trim().toLowerCase();
-    return [...visibleVisitors]
-      .sort(
-        (a, b) =>
-          new Date(b.checkedInAt).getTime() - new Date(a.checkedInAt).getTime()
-      )
-      .filter((visitor) => visitor.name.toLowerCase().includes(query));
-  }, [visibleVisitors, visitorSearch]);
 
   // Kembali ke halaman 1 setiap kali pencarian/ukuran halaman berubah
   // (render-phase adjustment, sama seperti halaman Transaksi).
@@ -105,18 +65,75 @@ export default function VisitorsPage() {
     setPage(1);
   }
 
-  const totalPages = Math.max(1, Math.ceil(tableVisitors.length / pageSize));
-  const pageStart = (page - 1) * pageSize;
-  const pagedVisitors = tableVisitors.slice(pageStart, pageStart + pageSize);
+  const requestKey = `${visitorSearch}:${page}:${pageSize}`;
+  const isLoadingRows = !hideData && loadedRequestKey !== requestKey;
+  const totalPages = Math.max(1, Math.ceil(visitorsTotal / pageSize));
 
-  // Perbandingan check-in memakai tanggal acara yang disimpan di pengaturan.
-  const twoDayData = useMemo(() => {
-    return [settings.eventDayOneDate, settings.eventDayTwoDate].map((date) => ({
-      date,
-      label: formatEventDate(date, { weekday: "short", day: "numeric", month: "short" }),
-      count: hideData ? 0 : visibleVisitors.filter((visitor) => getWibDateAndHour(visitor.checkedInAt).date === date).length,
-    }));
-  }, [hideData, settings.eventDayOneDate, settings.eventDayTwoDate, visibleVisitors]);
+  // Tarik satu halaman dari server (debounce 300ms supaya mengetik tidak
+  // membanjiri API :3001).
+  useEffect(() => {
+    if (!isLoaded || hideData) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({
+        limit: String(pageSize),
+        offset: String((page - 1) * pageSize),
+      });
+      if (visitorSearch.trim()) params.set("q", visitorSearch.trim());
+      fetch(`/api/admin/visitors?${params.toString()}`, {
+        cache: "no-store",
+        credentials: "same-origin",
+      })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("Gagal memuat data pengunjung.");
+          return (await response.json()) as {
+            visitors?: VisitorLog[];
+            total?: number;
+            totalAll?: number;
+            hourly?: Record<string, Record<string, number>>;
+          };
+        })
+        .then((data) => {
+          if (cancelled) return;
+          setVisitors(Array.isArray(data.visitors) ? data.visitors : []);
+          setVisitorsTotal(Number(data.total ?? 0));
+          setVisitorsTotalAll(Number(data.totalAll ?? 0));
+          setHourlyByDate(
+            data.hourly && typeof data.hourly === "object" ? data.hourly : {}
+          );
+          setVisitorsLoaded(true);
+          setLoadedRequestKey(requestKey);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setVisitors([]);
+            setVisitorsTotal(0);
+            setVisitorsTotalAll(0);
+            setHourlyByDate({});
+            setVisitorsLoaded(true);
+            setLoadedRequestKey(requestKey);
+          }
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isLoaded, hideData, page, pageSize, visitorSearch, requestKey]);
+
+  // Kartu & grafik 2 hari dari angka backend (metrics) — tidak terpengaruh
+  // paginasi tabel.
+  const dayOneCount = hideData ? 0 : (metrics.visitorCounts[settings.eventDayOneDate] ?? 0);
+  const dayTwoCount = hideData ? 0 : (metrics.visitorCounts[settings.eventDayTwoDate] ?? 0);
+  const twoDayData = useMemo(
+    () =>
+      [settings.eventDayOneDate, settings.eventDayTwoDate].map((date, index) => ({
+        date,
+        label: formatEventDate(date, { weekday: "short", day: "numeric", month: "short" }),
+        count: index === 0 ? dayOneCount : dayTwoCount,
+      })),
+    [dayOneCount, dayTwoCount, settings.eventDayOneDate, settings.eventDayTwoDate]
+  );
 
   const totalScans = twoDayData[0].count + twoDayData[1].count;
   const dayTwoScans = twoDayData[1].count;
@@ -131,16 +148,10 @@ export default function VisitorsPage() {
 
   const maxTwoDay = Math.max(1, ...twoDayData.map((d) => d.count));
 
-  // Trafik per jam pada tanggal terpilih — dihitung dari jam check-in (WIB).
+  // Trafik per jam dari agregat server (dihitung untuk kedua tanggal acara)
+  // — di sini hanya irisan jam yang dipilih yang ditampilkan.
   const hourlyData = useMemo(() => {
-    const counts = new Map<string, number>(HOURS.map((hour) => [hour, 0]));
-    if (!hideData) {
-      for (const visitor of visibleVisitors) {
-        const { date, hour } = getWibDateAndHour(visitor.checkedInAt);
-        if (date !== selectedDate) continue;
-        if (counts.has(hour)) counts.set(hour, (counts.get(hour) ?? 0) + 1);
-      }
-    }
+    const counts = (hideData ? undefined : hourlyByDate[selectedDate]) ?? {};
 
     const startIdx = HOURS.indexOf(startHour as (typeof HOURS)[number]);
     const endIdx = HOURS.indexOf(endHour as (typeof HOURS)[number]);
@@ -149,9 +160,9 @@ export default function VisitorsPage() {
 
     return HOURS.slice(from, to + 1).map((hour) => ({
       hour,
-      count: counts.get(hour) ?? 0,
+      count: counts[hour] ?? 0,
     }));
-  }, [endHour, hideData, selectedDate, startHour, visibleVisitors]);
+  }, [endHour, hideData, hourlyByDate, selectedDate, startHour]);
 
   const maxHourly = Math.max(12, ...hourlyData.map((h) => h.count));
   const yTicks = [
@@ -501,7 +512,10 @@ export default function VisitorsPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-warm-border bg-white">
+        <div
+          aria-busy={isLoadingRows}
+          className="overflow-x-auto rounded-xl border border-warm-border bg-white"
+        >
           <table className="w-full min-w-[640px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-warm-border bg-warm-cream/60 text-[11px] font-semibold uppercase tracking-wider text-descriptive">
@@ -512,16 +526,20 @@ export default function VisitorsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-warm-border/70">
-              {tableVisitors.length === 0 ? (
+              {visitors.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="px-4 py-10 text-center text-sm text-descriptive">
                     {hideData
                       ? "Mode pratinjau aktif — data disembunyikan."
-                      : "Belum ada pengunjung yang tercatat."}
+                      : isLoadingRows
+                        ? "Memuat data pengunjung…"
+                        : visitorSearch.trim()
+                          ? "Pengunjung tidak ditemukan."
+                          : "Belum ada pengunjung yang tercatat."}
                   </td>
                 </tr>
               ) : (
-                pagedVisitors.map((visitor) => (
+                visitors.map((visitor) => (
                   <tr
                     key={visitor.id}
                     className="transition-colors hover:bg-warm-cream/40"
@@ -558,7 +576,7 @@ export default function VisitorsPage() {
           <p className="text-xs text-descriptive">
             {hideData
               ? "Mode pratinjau aktif — data disembunyikan."
-              : `Menampilkan ${tableVisitors.length} dari ${visibleVisitors.length} pengunjung`}
+              : `Menampilkan ${visitors.length} dari ${visitorsTotalAll} pengunjung`}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             {totalPages > 1 && (
