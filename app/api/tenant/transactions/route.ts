@@ -17,7 +17,7 @@ export async function GET(request: Request) {
 
   const params = new URL(request.url).searchParams;
   const page = Math.max(1, Number.parseInt(params.get("page") ?? "", 10) || 1);
-  const limit = Math.min(100, Math.max(1, Number.parseInt(params.get("limit") ?? "", 10) || 50));
+  const limit = Math.min(100, Math.max(1, Number.parseInt(params.get("limit") ?? "", 10) || 10));
 
   const [totalRows, rows] = await Promise.all([
     db

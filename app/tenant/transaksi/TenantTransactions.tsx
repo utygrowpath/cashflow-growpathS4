@@ -17,6 +17,9 @@ import { TenantFeedbackDialog, type TenantFeedback } from "@/app/tenant/componen
 
 type TransactionFilter = "all" | "pemasukan" | "pengeluaran";
 
+/** Opsi jumlah baris per halaman riwayat transaksi. */
+const PAGE_SIZE_OPTIONS = [10, 30, 50] as const;
+
 const MAX_RECEIPT_BYTES = 1_000_000;
 
 function formatGroupedDigits(value: string) {
@@ -57,11 +60,11 @@ export function TenantTransactions() {
   const [feedback, setFeedback] = useState<TenantFeedback | null>(null);
   const [selectedTransaction, setSelectedTransaction] = useState<TenantTransaction | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  // Ukuran halaman: default 10 baris (pilihan 10/30/50) — paginasi di server.
+  const [pageSize, setPageSize] = useState(10);
   const formDialogRef = useRef<HTMLDialogElement>(null);
   const detailDialogRef = useRef<HTMLDialogElement>(null);
   const receiptInputRef = useRef<HTMLInputElement>(null);
-
-  const PAGE_SIZE = 50;
 
   useEffect(() => {
     let cancelled = false;
@@ -69,7 +72,7 @@ export function TenantTransactions() {
       try {
         const params = new URLSearchParams({
           page: String(page),
-          limit: String(PAGE_SIZE),
+          limit: String(pageSize),
         });
         const response = await fetch(`/api/tenant/transactions?${params.toString()}`, {
           cache: "no-store",
@@ -89,7 +92,7 @@ export function TenantTransactions() {
     }
     void fetchTransactions();
     return () => { cancelled = true; };
-  }, [page, refreshKey]);
+  }, [page, pageSize, refreshKey]);
 
   useEffect(() => {
     const dialog = formDialogRef.current;
@@ -117,6 +120,15 @@ export function TenantTransactions() {
   const filteredTransactions = useMemo(() => transactions.filter((transaction) => (
     filter === "all" || transaction.type === filter
   )), [transactions, filter]);
+
+  // Kembali ke halaman 1 setiap kali ukuran halaman berubah
+  // (render-phase adjustment, sama seperti halaman admin).
+  const listKey = String(pageSize);
+  const [prevListKey, setPrevListKey] = useState(listKey);
+  if (listKey !== prevListKey) {
+    setPrevListKey(listKey);
+    setPage(1);
+  }
 
   function openExpenseForm() {
     setDescription("");
@@ -198,7 +210,7 @@ export function TenantTransactions() {
     );
   }
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
@@ -259,15 +271,23 @@ export function TenantTransactions() {
 
           {/* Filtering with pagination is tricky if filter is local but pagination is server-side.
               Ideally filter should also be server-side. For now, we simplify. */}
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-descriptive">Total {total} transaksi</p>
-            {totalPages > 1 && (
-              <div className="flex items-center gap-2">
-                <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="inline-flex h-8 items-center rounded-lg border border-warm-border bg-white px-2 text-xs disabled:opacity-50">« Prev</button>
-                <span className="text-xs">{page} / {totalPages}</span>
-                <button type="button" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="inline-flex h-8 items-center rounded-lg border border-warm-border bg-white px-2 text-xs disabled:opacity-50">Next »</button>
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {totalPages > 1 && (
+                <>
+                  <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="inline-flex h-8 items-center rounded-lg border border-warm-border bg-white px-2 text-xs disabled:opacity-50">« Prev</button>
+                  <span className="text-xs">{page} / {totalPages}</span>
+                  <button type="button" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="inline-flex h-8 items-center rounded-lg border border-warm-border bg-white px-2 text-xs disabled:opacity-50">Next »</button>
+                </>
+              )}
+              <label htmlFor="tx-page-size" className="text-xs text-descriptive">Baris/halaman</label>
+              <select id="tx-page-size" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="h-8 cursor-pointer rounded-lg border border-warm-border bg-white px-2 text-xs">
+                {PAGE_SIZE_OPTIONS.map((size) => (
+                  <option key={size} value={size}>{size}</option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <ul className="divide-y divide-warm-border rounded-2xl border border-warm-border bg-soft-ivory px-4">

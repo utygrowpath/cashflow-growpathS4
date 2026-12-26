@@ -7,14 +7,23 @@ import type { TenantOrderItem } from "@/lib/tenant-preview";
 
 type Status = (typeof orderStatusEnum.enumValues)[number];
 
+/**
+ * Daftar pesanan tenant untuk halaman /tenant/pesanan — dipanggil saat
+ * halaman dibuka dan di-poll tiap 10 detik. Paginasi (limit + offset) dan
+ * filter status dihitung server; counts selalu dari SELURUH baris supaya
+ * angka tab filter tetap utuh walau tabel hanya memuat satu halaman.
+ */
 export async function GET(request: Request) {
   const auth = await requireTenant();
   if (!auth.ok) return auth.response;
 
-  const wanted = new URL(request.url).searchParams.get("status");
+  const params = new URL(request.url).searchParams;
+  const wanted = params.get("status");
   const status = (orderStatusEnum.enumValues as readonly string[]).includes(wanted ?? "")
     ? (wanted as Status)
     : null;
+  const limit = Math.min(100, Math.max(1, Number.parseInt(params.get("limit") ?? "", 10) || 10));
+  const offset = Math.max(0, Number.parseInt(params.get("offset") ?? "", 10) || 0);
 
   // Satu query untuk orders + itemnya (LEFT JOIN) — RTT ke pooler ±200-400ms
   // per query, jadi memisahnya jadi dua query berurutan menggandakan latency.
@@ -53,8 +62,11 @@ export async function GET(request: Request) {
 
   const filtered = status ? mappedOrders.filter((o) => o.status === status) : mappedOrders;
 
+  // shortcut: seluruh baris pesanan tenant diambil lalu dipaginasi di sini —
+  // naikkan ke LIMIT/OFFSET SQL kalau satu tenant bisa punya ribuan pesanan.
   return Response.json({
-    orders: filtered,
+    orders: filtered.slice(offset, offset + limit),
     counts,
+    total: filtered.length,
   });
 }
