@@ -74,6 +74,9 @@ export function TenantOrders() {
   // berisi tepat baris yang cocok dengan tab yang dipilih.
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [loadedRequestKey, setLoadedRequestKey] = useState<string | null>(null);
+  const requestKey = `${filter}:${page}:${pageSize}:${refreshKey}`;
+  const isLoadingPage = loadedRequestKey !== requestKey;
   const outcomeInFlight = useRef(false);
   const detailDialogRef = useRef<HTMLDialogElement>(null);
   const rejectDialogRef = useRef<HTMLDialogElement>(null);
@@ -106,6 +109,7 @@ export function TenantOrders() {
         };
         setOrders(rows);
         setCounts(nextCounts);
+        setLoadedRequestKey(requestKey);
         // Baris terakhir di halaman bisa hilang (pesanan diterima/ditolak) —
         // jepit halaman ke rentang yang masih ada, bukan menampilkan kosong.
         const totalCount = filter === "semua" ? nextCounts.semua : nextCounts[filter];
@@ -115,13 +119,15 @@ export function TenantOrders() {
         setStorageError(false);
       } catch {
         setStorageError(true);
+        setLoadedRequestKey(requestKey);
+        setIsLoaded(true);
       }
     }
 
     void fetchOrders();
     const timer = setInterval(() => void fetchOrders(), 10000);
     return () => clearInterval(timer);
-  }, [refreshKey, page, pageSize, filter]);
+  }, [refreshKey, page, pageSize, filter, requestKey]);
 
   useEffect(() => {
     const dialog = detailDialogRef.current;
@@ -298,6 +304,61 @@ export function TenantOrders() {
             ))}
           </div>
 
+          {counts.semua > 0 && (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2">
+                <p className="text-xs text-descriptive">
+                  Menampilkan {orders.length} dari {totalCount} pesanan
+                </p>
+                {isLoadingPage && (
+                  <span role="status" aria-label="Memuat pesanan" className="inline-flex h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-warm-border border-t-royal-navy motion-reduce:animate-none" />
+                )}
+              </div>
+              <div className="flex w-full flex-nowrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
+                {totalPages > 1 && (
+                  <div className="flex items-center gap-1.5 sm:gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPage((current) => Math.max(1, current - 1))}
+                      disabled={page === 1}
+                      aria-label="Sebelumnya"
+                      className="inline-flex min-h-11 min-w-11 flex-none items-center justify-center rounded-lg border border-warm-border bg-white text-base font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {"<"}
+                    </button>
+                    <span className="min-w-9 text-center text-xs tabular-nums text-descriptive">
+                      {page} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                      disabled={page === totalPages}
+                      aria-label="Berikutnya"
+                      className="inline-flex min-h-11 min-w-11 flex-none items-center justify-center rounded-lg border border-warm-border bg-white text-base font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {">"}
+                    </button>
+                  </div>
+                )}
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <label htmlFor="order-page-size" className="whitespace-nowrap text-[11px] text-descriptive sm:text-xs">
+                    Baris/halaman
+                  </label>
+                  <select
+                    id="order-page-size"
+                    value={pageSize}
+                    onChange={(event) => setPageSize(Number(event.target.value))}
+                    className="min-h-11 cursor-pointer rounded-lg border border-warm-border bg-white px-2 text-xs text-charcoal"
+                  >
+                    {PAGE_SIZE_OPTIONS.map((size) => (
+                      <option key={size} value={size}>{size}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+
           {orders.length === 0 ? (
             <div className="rounded-2xl border border-warm-border bg-soft-ivory px-5 py-8 text-center">
               <h3 className="text-sm font-semibold text-royal-navy">{counts.semua === 0 ? "Belum ada pesanan" : `Tidak ada pesanan ${filter}`}</h3>
@@ -328,29 +389,6 @@ export function TenantOrders() {
             </ul>
           )}
 
-          {/* Paginasi daftar pesanan — sama gayanya dengan halaman Transaksi. */}
-          {counts.semua > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-descriptive">
-                Menampilkan {orders.length} dari {totalCount} pesanan
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                {totalPages > 1 && (
-                  <>
-                    <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="inline-flex h-8 items-center rounded-lg border border-warm-border bg-white px-2 text-xs disabled:opacity-50">« Prev</button>
-                    <span className="text-xs">{page} / {totalPages}</span>
-                    <button type="button" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="inline-flex h-8 items-center rounded-lg border border-warm-border bg-white px-2 text-xs disabled:opacity-50">Next »</button>
-                  </>
-                )}
-                <label htmlFor="order-page-size" className="text-xs text-descriptive">Baris/halaman</label>
-                <select id="order-page-size" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="h-8 cursor-pointer rounded-lg border border-warm-border bg-white px-2 text-xs">
-                  {PAGE_SIZE_OPTIONS.map((size) => (
-                    <option key={size} value={size}>{size}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          )}
         </section>
       </main>
 

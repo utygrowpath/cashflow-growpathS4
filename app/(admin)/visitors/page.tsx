@@ -227,9 +227,9 @@ export default function VisitorsPage() {
       </div>
 
       {/* Charts Grid */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {/* Perbandingan 2 Hari */}
-        <section className="rounded-2xl border border-warm-border bg-soft-ivory p-5">
+        <section className="rounded-2xl border border-warm-border bg-soft-ivory p-4 sm:p-5">
           <div className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-warm-cream text-royal-navy">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
@@ -244,7 +244,7 @@ export default function VisitorsPage() {
             </h2>
           </div>
 
-          <div className="relative mt-6 flex h-72 items-end justify-around gap-6 rounded-xl border border-warm-border bg-white px-6 pb-4 pt-8">
+          <div className="relative mt-6 flex h-64 items-end justify-around gap-5 rounded-xl border border-warm-border bg-white px-4 pb-4 pt-8 sm:h-72 sm:gap-6 sm:px-6">
             {/* Subtle background gridlines */}
             <div className="pointer-events-none absolute inset-x-6 top-8 bottom-12 flex flex-col justify-between">
               <div className="border-b border-dashed border-warm-border/70" />
@@ -280,7 +280,7 @@ export default function VisitorsPage() {
         </section>
 
         {/* Trafik Per Jam */}
-        <section className="rounded-2xl border border-warm-border bg-soft-ivory p-5 lg:col-span-2">
+        <section className="rounded-2xl border border-warm-border bg-soft-ivory p-4 sm:p-5 md:col-span-2 lg:col-span-2">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-warm-cream text-royal-navy">
@@ -294,7 +294,7 @@ export default function VisitorsPage() {
               </h2>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
               <EventDaySelect
                 id="visitors-event-day"
                 label="Pilih tanggal trafik"
@@ -399,8 +399,14 @@ export default function VisitorsPage() {
             </div>
           </div>
 
-          <div className="relative mt-6 rounded-xl border border-warm-border bg-white px-4 pb-4 pt-10">
-            <div className="flex h-60 gap-3">
+          <div
+            role="region"
+            aria-label="Grafik trafik per jam. Geser secara horizontal untuk melihat semua jam."
+            tabIndex={0}
+            className="relative mt-6 overflow-x-auto rounded-xl border border-warm-border bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+          >
+            <div className="min-w-[560px] px-4 pb-4 pt-10">
+            <div className="flex h-52 gap-3 sm:h-60">
               {/* Y-Axis Labels (0, 3, 6, 9, 12) */}
               <div className="relative h-full w-6 shrink-0 text-right text-[11px] font-medium text-descriptive">
                 {yTicks.map((tick) => (
@@ -474,11 +480,12 @@ export default function VisitorsPage() {
                 ))}
               </div>
             </div>
+            </div>
           </div>
         </section>
       </div>
       {/* Daftar Pengunjung / Peserta */}
-      <section className="space-y-4 rounded-2xl border border-warm-border bg-soft-ivory p-5">
+      <section className="space-y-4 rounded-2xl border border-warm-border bg-soft-ivory p-3 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-base font-semibold text-royal-navy">
@@ -489,7 +496,7 @@ export default function VisitorsPage() {
             </p>
           </div>
 
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -507,15 +514,69 @@ export default function VisitorsPage() {
               onChange={(e) => setVisitorSearch(e.target.value)}
               placeholder="Cari nama pengunjung..."
               aria-label="Cari nama pengunjung"
-              className="min-h-10 w-60 rounded-xl border border-warm-border bg-white pl-9 pr-3 text-sm text-charcoal placeholder:text-descriptive focus:border-royal-navy focus:outline-none"
+              className="min-h-11 w-full rounded-xl border border-warm-border bg-white pl-9 pr-3 text-sm text-charcoal placeholder:text-descriptive focus:border-royal-navy focus:outline-none sm:w-60"
             />
           </div>
         </div>
 
-        <div
-          aria-busy={isLoadingRows}
-          className="overflow-x-auto rounded-xl border border-warm-border bg-white"
-        >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <p className="text-xs text-descriptive">
+              {hideData
+                ? "Mode pratinjau aktif, data disembunyikan."
+                : `Menampilkan ${visitors.length} dari ${visitorsTotalAll} pengunjung`}
+            </p>
+            {isLoadingRows && (
+              <span role="status" aria-label="Memuat pengunjung" className="inline-flex h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-warm-border border-t-royal-navy motion-reduce:animate-none" />
+            )}
+          </div>
+          <div className="flex w-full flex-nowrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  disabled={page <= 1}
+                  aria-label="Sebelumnya"
+                  className="inline-flex min-h-11 min-w-11 flex-none items-center justify-center rounded-lg border border-warm-border bg-white text-base font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                >
+                  {"<"}
+                </button>
+                <span className="min-w-9 text-center text-xs tabular-nums text-descriptive">
+                  {page} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                  disabled={page >= totalPages}
+                  aria-label="Berikutnya"
+                  className="inline-flex min-h-11 min-w-11 flex-none items-center justify-center rounded-lg border border-warm-border bg-white text-base font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                >
+                  {">"}
+                </button>
+              </div>
+            )}
+            <div className="flex items-center gap-1.5 sm:gap-2">
+            <label htmlFor="visitor-page-size" className="whitespace-nowrap text-[11px] text-descriptive sm:text-xs">
+              Baris/halaman
+            </label>
+            <select
+              id="visitor-page-size"
+              value={pageSize}
+              onChange={(event) => setPageSize(Number(event.target.value))}
+              className="min-h-11 cursor-pointer rounded-lg border border-warm-border bg-white px-2 py-1.5 text-xs font-medium text-charcoal"
+            >
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+            </div>
+          </div>
+        </div>
+
+        <div aria-busy={isLoadingRows} className="hidden overflow-x-auto rounded-xl border border-warm-border bg-white md:block">
           <table className="w-full min-w-[640px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-warm-border bg-warm-cream/60 text-[11px] font-semibold uppercase tracking-wider text-descriptive">
@@ -571,54 +632,47 @@ export default function VisitorsPage() {
           </table>
         </div>
 
-        {/* Paginasi daftar pengunjung */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-descriptive">
-            {hideData
-              ? "Mode pratinjau aktif — data disembunyikan."
-              : `Menampilkan ${visitors.length} dari ${visitorsTotalAll} pengunjung`}
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            {totalPages > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setPage((current) => Math.max(1, current - 1))}
-                  disabled={page <= 1}
-                  className="inline-flex min-h-9 items-center justify-center rounded-lg border border-warm-border bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                >
-                  Sebelumnya
-                </button>
-                <span className="text-xs text-descriptive">
-                  Halaman {page} dari {totalPages}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                  disabled={page >= totalPages}
-                  className="inline-flex min-h-9 items-center justify-center rounded-lg border border-warm-border bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                >
-                  Berikutnya
-                </button>
-              </>
-            )}
-            <label htmlFor="visitor-page-size" className="text-xs text-descriptive">
-              Baris/halaman
-            </label>
-            <select
-              id="visitor-page-size"
-              value={pageSize}
-              onChange={(event) => setPageSize(Number(event.target.value))}
-              className="min-h-9 cursor-pointer rounded-lg border border-warm-border bg-white px-2 py-1.5 text-xs font-medium text-charcoal"
-            >
-              {PAGE_SIZE_OPTIONS.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+        <ul aria-busy={isLoadingRows} className="divide-y divide-warm-border rounded-xl border border-warm-border bg-white md:hidden">
+          {visitors.length === 0 ? (
+            <li className="px-4 py-10 text-center text-sm text-descriptive">
+              {hideData
+                ? "Mode pratinjau aktif, data disembunyikan."
+                : isLoadingRows
+                  ? "Memuat data pengunjung…"
+                  : visitorSearch.trim()
+                    ? "Pengunjung tidak ditemukan."
+                    : "Belum ada pengunjung yang tercatat."}
+            </li>
+          ) : (
+            visitors.map((visitor) => (
+              <li key={visitor.id} className="space-y-2 px-4 py-3.5 last:rounded-b-xl">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="min-w-0 break-words text-sm font-semibold text-charcoal">{visitor.name}</p>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${
+                      visitor.affiliation.toLowerCase() === "mahasiswa"
+                        ? "bg-royal-navy/10 text-royal-navy"
+                        : "bg-terracotta/10 text-terracotta"
+                    }`}
+                  >
+                    {capitalize(visitor.affiliation)}
+                  </span>
+                </div>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                  <div>
+                    <dt className="text-descriptive">Waktu check-in</dt>
+                    <dd className="mt-0.5 font-medium text-charcoal">{formatDateTimeWIB(visitor.checkedInAt)}</dd>
+                  </div>
+                  <div className="text-right">
+                    <dt className="text-descriptive">Jenis kelamin</dt>
+                    <dd className="mt-0.5 font-medium text-charcoal">{capitalize(visitor.gender ?? "")}</dd>
+                  </div>
+                </dl>
+              </li>
+            ))
+          )}
+        </ul>
+
       </section>
     </div>
   );

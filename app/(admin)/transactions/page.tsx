@@ -541,51 +541,60 @@ export default function TransactionsPage() {
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-descriptive">
-          {hasDateRange
-            ? `Menampilkan ${displayFilteredTotal} transaksi dari ${resultDenominator} transaksi pada rentang tanggal yang dipilih`
-            : `Menampilkan ${displayFilteredTotal} dari ${allTotal} transaksi`}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2">
+          <p className="text-xs text-descriptive">
+            {hasDateRange
+              ? `Menampilkan ${displayFilteredTotal} transaksi dari ${resultDenominator} transaksi pada rentang tanggal yang dipilih`
+              : `Menampilkan ${displayFilteredTotal} dari ${allTotal} transaksi`}
+          </p>
+          {isLoadingRows && !hideData && (
+            <span role="status" aria-label="Memuat transaksi" className="inline-flex h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-warm-border border-t-royal-navy motion-reduce:animate-none" />
+          )}
+        </div>
+        <div className="flex w-full flex-nowrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
           {totalPages > 1 && (
-            <>
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => setPage((current) => Math.max(1, current - 1))}
                 disabled={page <= 1}
-                className="inline-flex min-h-9 items-center justify-center rounded-lg border border-warm-border bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                aria-label="Sebelumnya"
+                className="inline-flex min-h-11 min-w-11 flex-none items-center justify-center rounded-lg border border-warm-border bg-white text-base font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
-                Sebelumnya
+                {"<"}
               </button>
-              <span className="text-xs text-descriptive">
-                Halaman {page} dari {totalPages}
+              <span className="min-w-9 text-center text-xs tabular-nums text-descriptive">
+                {page} / {totalPages}
               </span>
               <button
                 type="button"
                 onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
                 disabled={page >= totalPages}
-                className="inline-flex min-h-9 items-center justify-center rounded-lg border border-warm-border bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                aria-label="Berikutnya"
+                className="inline-flex min-h-11 min-w-11 flex-none items-center justify-center rounded-lg border border-warm-border bg-white text-base font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
-                Berikutnya
+                {">"}
               </button>
-            </>
+            </div>
           )}
-          <label htmlFor="tx-page-size" className="text-xs text-descriptive">
-            Baris/halaman
-          </label>
-          <select
-            id="tx-page-size"
-            value={pageSize}
-            onChange={(event) => setPageSize(Number(event.target.value))}
-            className="min-h-9 cursor-pointer rounded-lg border border-warm-border bg-white px-2 py-1.5 text-xs font-medium text-charcoal"
-          >
-            {PAGE_SIZE_OPTIONS.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <label htmlFor="tx-page-size" className="whitespace-nowrap text-[11px] text-descriptive sm:text-xs">
+              Baris/halaman
+            </label>
+            <select
+              id="tx-page-size"
+              value={pageSize}
+              onChange={(event) => setPageSize(Number(event.target.value))}
+              className="min-h-11 cursor-pointer rounded-lg border border-warm-border bg-white px-2 text-xs font-medium text-charcoal"
+            >
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
