@@ -11,9 +11,14 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 function createDb(): Db {
   // prepare:false supaya tetap jalan kalau DATABASE_URL dipindah ke pooler
   // transaction mode (port 6543) yang tidak mendukung prepared statement.
+  // max_pipeline:1 — di pooler transaction, query paralel (Promise.all) pada
+  // satu koneksi harus merebut sesi server bersama (±15) dan menunggu lama
+  // sampai kena statement timeout atau menggantung; dengan pipeline serial,
+  // tiap koneksi hanya memakai satu sesi saat berjalan. Terukur: burst 7
+  // query gagal dengan pipeline bawaan (100), jalan dengan ini.
   // Vercel dapat menjalankan beberapa instance serverless sekaligus. Pool kecil
   // per instance mencegah seluruh instance menghabiskan batas koneksi Supabase.
-  const sql = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false });
+  const sql = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false, max_pipeline: 1 });
   return drizzle(sql, { schema });
 }
 
