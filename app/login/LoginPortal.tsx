@@ -109,7 +109,7 @@ export function LoginPortal({ role }: { role: LoginRole }) {
         <div className="w-full max-w-md">
           <h1 className="text-2xl font-semibold tracking-tight text-royal-navy sm:text-3xl">Masuk sebagai {role === "tenant" ? "Tenant" : "Admin"}</h1>
           <p className="mt-1 text-sm text-descriptive">Masukkan username dan password akun {role === "tenant" ? "Tenant" : "Admin"} Anda.</p>
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4 rounded-2xl border border-warm-border bg-soft-ivory p-5 sm:p-6">
+          <form method="post" onSubmit={handleSubmit} className="mt-6 space-y-4 rounded-2xl border border-warm-border bg-soft-ivory p-5 sm:p-6">
             {credentialsFields}
           </form>
         </div>
