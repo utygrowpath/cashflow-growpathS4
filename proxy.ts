@@ -31,23 +31,21 @@ function requiredRole(pathname: string): SessionRole {
  * sudah dihapus admin — proxy ikut memastikan akun & tenant-nya masih ada.
  * Kegagalan query dianggap lolos (fail-open): halaman hanya cangkang, semua
  * data tetap dijaga route handler lewat requireRole().
+ *
+ * Satu query LEFT JOIN untuk kedua cek (user + tenant terhubung): tiap RTT ke
+ * pooler ±200-400ms dan proxy jalan di setiap navigasi halaman.
  */
 async function sessionStillValid(session: Session): Promise<boolean> {
   try {
     const rows = await db
-      .select({ id: users.id })
+      .select({ userId: users.id, tenantId: tenants.id })
       .from(users)
+      .leftJoin(tenants, eq(tenants.userId, users.id))
       .where(eq(users.id, session.userId))
       .limit(1);
     if (!rows[0]) return false;
     if (session.role !== "tenant") return true;
-
-    const linked = await db
-      .select({ id: tenants.id })
-      .from(tenants)
-      .where(eq(tenants.userId, session.userId))
-      .limit(1);
-    return Boolean(linked[0]);
+    return Boolean(rows[0].tenantId);
   } catch {
     return true;
   }

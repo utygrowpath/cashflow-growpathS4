@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { requireTenant } from "@/lib/auth/guard";
 import { db } from "@/lib/db/client";
 import { toTenantOrder, toTenantOrderItem } from "@/lib/db/mappers";
@@ -16,22 +16,28 @@ export async function GET(request: Request) {
     ? (wanted as Status)
     : null;
 
-  const orderRows = await db
-    .select()
+  // Satu query untuk orders + itemnya (LEFT JOIN) — RTT ke pooler ±200-400ms
+  // per query, jadi memisahnya jadi dua query berurutan menggandakan latency.
+  const joinedRows = await db
+    .select({ order: orders, item: orderItems })
     .from(orders)
+    .leftJoin(orderItems, eq(orderItems.orderId, orders.id))
     .where(eq(orders.tenantId, auth.tenantId))
     .orderBy(desc(orders.createdAt));
 
-  const orderIds = orderRows.map((row) => row.id);
-  const itemRows = orderIds.length
-    ? await db.select().from(orderItems).where(inArray(orderItems.orderId, orderIds))
-    : [];
-
+  const orderRows: (typeof orders.$inferSelect)[] = [];
+  const seenOrderIds = new Set<string>();
   const itemsByOrder = new Map<string, TenantOrderItem[]>();
-  for (const row of itemRows) {
-    const list = itemsByOrder.get(row.orderId) ?? [];
-    list.push(toTenantOrderItem(row));
-    itemsByOrder.set(row.orderId, list);
+  for (const row of joinedRows) {
+    if (!seenOrderIds.has(row.order.id)) {
+      seenOrderIds.add(row.order.id);
+      orderRows.push(row.order);
+    }
+    if (row.item) {
+      const list = itemsByOrder.get(row.order.id) ?? [];
+      list.push(toTenantOrderItem(row.item));
+      itemsByOrder.set(row.order.id, list);
+    }
   }
 
   const mappedOrders = orderRows.map((row) =>
