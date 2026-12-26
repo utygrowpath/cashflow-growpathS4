@@ -200,7 +200,7 @@ export function RegisterForm() {
             <p className="mt-1 text-sm text-white/85">Isi data untuk menyiapkan akun tenant.</p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5 sm:px-7 sm:py-6">
+          <form method="post" onSubmit={handleSubmit} className="space-y-4 px-5 py-5 sm:px-7 sm:py-6">
             <div ref={tenantTypeRef} className="relative">
               <label htmlFor="register-tenant-type" className="mb-1.5 block text-sm font-medium">Jenis tenant</label>
               <button

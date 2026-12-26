@@ -47,6 +47,35 @@ function getJakartaDate(value: string): string {
   }).format(new Date(value));
 }
 
+function formatEventDatePart(
+  date: string,
+  options: Pick<Intl.DateTimeFormatOptions, "day" | "month">,
+): string {
+  return new Intl.DateTimeFormat("id-ID", { ...options, timeZone: "UTC" }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+}
+
+function formatDashboardEventDate(
+  selectedDay: "all" | 1 | 2,
+  dayOneDate: string,
+  dayTwoDate: string,
+): string {
+  if (selectedDay === 1) return formatEventDate(dayOneDate, { weekday: "long" });
+  if (selectedDay === 2) return formatEventDate(dayTwoDate, { weekday: "long" });
+  if (dayOneDate === dayTwoDate) return formatEventDate(dayOneDate);
+
+  const [dayOneYear, dayOneMonth] = dayOneDate.split("-");
+  const [dayTwoYear, dayTwoMonth] = dayTwoDate.split("-");
+  if (dayOneYear === dayTwoYear && dayOneMonth === dayTwoMonth) {
+    return `${formatEventDatePart(dayOneDate, { day: "numeric" })}-${formatEventDate(dayTwoDate)}`;
+  }
+  if (dayOneYear === dayTwoYear) {
+    return `${formatEventDatePart(dayOneDate, { day: "numeric", month: "long" })}-${formatEventDate(dayTwoDate)}`;
+  }
+  return `${formatEventDate(dayOneDate)}-${formatEventDate(dayTwoDate)}`;
+}
+
 function MetricIcon({
   name,
 }: {
@@ -133,24 +162,7 @@ export function DashboardOverview() {
   const [isTopProductsOpen, setIsTopProductsOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [chartMounted, setChartMounted] = useState(false);
-  const [currentDate, setCurrentDate] = useState("");
   const [selectedEventDay, setSelectedEventDay] = useState<"all" | 1 | 2>("all");
-
-  useEffect(() => {
-    const updateDate = () => {
-      setCurrentDate(new Intl.DateTimeFormat("id-ID", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        timeZone: "Asia/Jakarta",
-      }).format(new Date()));
-    };
-
-    updateDate();
-    const intervalId = window.setInterval(updateDate, 60_000);
-    return () => window.clearInterval(intervalId);
-  }, []);
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => setChartMounted(true));
@@ -345,7 +357,11 @@ export function DashboardOverview() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="inline-flex min-h-11 items-center rounded-xl border border-warm-border bg-soft-ivory px-3.5 text-xs font-medium text-descriptive">
-            {currentDate}
+            {formatDashboardEventDate(
+              selectedEventDay,
+              store.settings.eventDayOneDate,
+              store.settings.eventDayTwoDate,
+            )}
           </span>
         </div>
       </div>

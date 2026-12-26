@@ -46,6 +46,7 @@ export function TenantTransactions() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [loadedRequestKey, setLoadedRequestKey] = useState<string | null>(null);
   const [storageError, setStorageError] = useState(false);
   // Filter selalu "all": penyaringan per jenis dipindah ke server (paginasi),
   // jadi pengendali UI-nya tidak lagi dipakai di halaman ini.
@@ -62,6 +63,8 @@ export function TenantTransactions() {
   const [refreshKey, setRefreshKey] = useState(0);
   // Ukuran halaman: default 10 baris (pilihan 10/30/50) — paginasi di server.
   const [pageSize, setPageSize] = useState(10);
+  const requestKey = `${page}:${pageSize}`;
+  const isLoadingPage = loadedRequestKey !== requestKey;
   const formDialogRef = useRef<HTMLDialogElement>(null);
   const detailDialogRef = useRef<HTMLDialogElement>(null);
   const receiptInputRef = useRef<HTMLInputElement>(null);
@@ -84,15 +87,20 @@ export function TenantTransactions() {
 
         setTransactions(Array.isArray(body.transactions) ? body.transactions : []);
         setTotal(Number(body.total ?? 0));
+        setLoadedRequestKey(requestKey);
         setIsLoaded(true);
         setStorageError(false);
       } catch {
-        if (!cancelled) setStorageError(true);
+        if (!cancelled) {
+          setStorageError(true);
+          setLoadedRequestKey(requestKey);
+          setIsLoaded(true);
+        }
       }
     }
     void fetchTransactions();
     return () => { cancelled = true; };
-  }, [page, pageSize, refreshKey]);
+  }, [page, pageSize, refreshKey, requestKey]);
 
   useEffect(() => {
     const dialog = formDialogRef.current;
@@ -271,26 +279,33 @@ export function TenantTransactions() {
 
           {/* Filtering with pagination is tricky if filter is local but pagination is server-side.
               Ideally filter should also be server-side. For now, we simplify. */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-descriptive">Total {total} transaksi</p>
-            <div className="flex flex-wrap items-center gap-2">
-              {totalPages > 1 && (
-                <>
-                  <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="inline-flex h-8 items-center rounded-lg border border-warm-border bg-white px-2 text-xs disabled:opacity-50">« Prev</button>
-                  <span className="text-xs">{page} / {totalPages}</span>
-                  <button type="button" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="inline-flex h-8 items-center rounded-lg border border-warm-border bg-white px-2 text-xs disabled:opacity-50">Next »</button>
-                </>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <p className="text-xs text-descriptive">Total {total} transaksi</p>
+              {isLoadingPage && (
+                <span role="status" aria-label="Memuat transaksi" className="inline-flex h-4 w-4 animate-spin rounded-full border-2 border-warm-border border-t-royal-navy motion-reduce:animate-none" />
               )}
-              <label htmlFor="tx-page-size" className="text-xs text-descriptive">Baris/halaman</label>
-              <select id="tx-page-size" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="h-8 cursor-pointer rounded-lg border border-warm-border bg-white px-2 text-xs">
-                {PAGE_SIZE_OPTIONS.map((size) => (
-                  <option key={size} value={size}>{size}</option>
-                ))}
-              </select>
+            </div>
+            <div className="flex w-full flex-nowrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page === 1} aria-label="Sebelumnya" className="inline-flex min-h-11 min-w-11 flex-none items-center justify-center rounded-lg border border-warm-border bg-white text-base font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50">{"<"}</button>
+                  <span className="min-w-9 text-center text-xs tabular-nums text-descriptive">{page} / {totalPages}</span>
+                  <button type="button" onClick={() => setPage((current) => Math.min(totalPages, current + 1))} disabled={page === totalPages} aria-label="Berikutnya" className="inline-flex min-h-11 min-w-11 flex-none items-center justify-center rounded-lg border border-warm-border bg-white text-base font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50">{">"}</button>
+                </div>
+              )}
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <label htmlFor="tx-page-size" className="whitespace-nowrap text-[11px] text-descriptive sm:text-xs">Baris/halaman</label>
+                <select id="tx-page-size" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="min-h-11 cursor-pointer rounded-lg border border-warm-border bg-white px-2 text-xs text-charcoal">
+                  {PAGE_SIZE_OPTIONS.map((size) => (
+                    <option key={size} value={size}>{size}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 
-          <ul className="divide-y divide-warm-border rounded-2xl border border-warm-border bg-soft-ivory px-4">
+          <ul aria-busy={isLoadingPage} className="divide-y divide-warm-border rounded-2xl border border-warm-border bg-soft-ivory px-4">
             {filteredTransactions.map((transaction) => (
               <li key={transaction.id} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 py-4 first:pt-4 last:pb-4">
                 <span aria-hidden="true" className={`row-span-2 mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${transaction.type === "pemasukan" ? "bg-royal-navy/10 text-royal-navy" : "bg-terracotta/10 text-terracotta"}`}>
