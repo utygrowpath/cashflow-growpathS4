@@ -63,9 +63,15 @@ export interface TenantPreviewData {
   phone: string;
   businessCategory: string;
   joinedAt: string;
+  summary: {
+    income: number;
+    expense: number;
+    balance: number;
+    activeProducts: number;
+    activeTransactions: number;
+  };
   products: TenantProduct[];
-  orders: TenantOrder[];
-  transactions: TenantTransaction[];
+  latestTransactions: TenantTransaction[];
 }
 
 export interface TenantSnapshot {
@@ -102,9 +108,15 @@ const EMPTY: TenantPreviewData = {
   phone: "",
   businessCategory: "",
   joinedAt: "",
+  summary: {
+    income: 0,
+    expense: 0,
+    balance: 0,
+    activeProducts: 0,
+    activeTransactions: 0,
+  },
   products: [],
-  orders: [],
-  transactions: [],
+  latestTransactions: [],
 };
 
 const INITIAL: TenantSnapshot = { data: EMPTY, isLoaded: false, storageError: false };

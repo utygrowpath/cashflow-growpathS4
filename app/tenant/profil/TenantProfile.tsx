@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { formatIDR, formatPhoneDisplay } from "@/lib/cashflow";
 import { showModalWithContainerFocus } from "@/lib/dialog-focus";
@@ -125,15 +125,13 @@ export function TenantProfile() {
     if (!passwordOpen && dialog.open) dialog.close();
   }, [passwordOpen]);
 
-  const totals = useMemo(() => {
-    const income = data.transactions
-      .filter((transaction) => transaction.type === "pemasukan" && transaction.source === "pesanan" && transaction.status === "tercatat")
-      .reduce((sum, transaction) => sum + transaction.amount, 0);
-    const expense = data.transactions
-      .filter((transaction) => transaction.type === "pengeluaran" && transaction.status === "tercatat")
-      .reduce((sum, transaction) => sum + transaction.amount, 0);
-    return { income, expense, net: income - expense, products: data.products.length, transactions: data.transactions.length };
-  }, [data]);
+  const totals = {
+    income: data.summary.income,
+    expense: data.summary.expense,
+    net: data.summary.balance,
+    products: data.summary.activeProducts,
+    transactions: data.summary.activeTransactions,
+  };
 
   const joinedLabel = formatJoinedAt(data.joinedAt);
   const displayName = data.sellerName || data.tenantName || "-";

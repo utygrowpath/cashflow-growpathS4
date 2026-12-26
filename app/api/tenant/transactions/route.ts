@@ -1,3 +1,4 @@
+import { count, desc, eq } from "drizzle-orm";
 import { requireTenant } from "@/lib/auth/guard";
 import { bad } from "@/lib/api";
 import { db } from "@/lib/db/client";
@@ -9,6 +10,56 @@ import {
   MAX_RECEIPT_BYTES,
   uploadReceipt,
 } from "@/lib/storage/b2";
+
+export async function GET(request: Request) {
+  const auth = await requireTenant();
+  if (!auth.ok) return auth.response;
+
+  const params = new URL(request.url).searchParams;
+  const page = Math.max(1, Number.parseInt(params.get("page") ?? "", 10) || 1);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(params.get("limit") ?? "", 10) || 10));
+
+  const [totalRows, rows] = await Promise.all([
+    db
+      .select({ count: count() })
+      .from(tenantTransactions)
+      .where(eq(tenantTransactions.tenantId, auth.tenantId)),
+    db
+      .select()
+      .from(tenantTransactions)
+      .where(eq(tenantTransactions.tenantId, auth.tenantId))
+      .orderBy(desc(tenantTransactions.createdAt), desc(tenantTransactions.id))
+      .limit(limit)
+      .offset((page - 1) * limit),
+  ]);
+
+  const receiptKeys = rows
+    .map((row) => row.receiptKey)
+    .filter((key): key is string => Boolean(key));
+  const receiptUrls = new Map<string, string>();
+  await Promise.all(
+    receiptKeys.map(async (key) => {
+      try {
+        receiptUrls.set(key, await getReceiptUrl(key));
+      } catch {
+        // B2 tidak terjangkau
+      }
+    }),
+  );
+
+  return Response.json({
+    transactions: rows.map((row) =>
+      toTenantTransaction(
+        row,
+        undefined,
+        row.receiptKey ? receiptUrls.get(row.receiptKey) : undefined,
+      ),
+    ),
+    total: totalRows[0]?.count ?? 0,
+    page,
+    limit,
+  });
+}
 
 /**
  * Catat pengeluaran tenant. Bukti (opsional) ikut dikirim dalam satu permintaan

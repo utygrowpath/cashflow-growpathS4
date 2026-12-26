@@ -47,6 +47,8 @@ export interface ProductSaleRecord {
   tenantName: string;
   tenantNumber: number | null;
   boothCode: string;
+  /** Klaster tenant — kolom "Kategori" pada daftar Top Tenant. */
+  tenantCluster: string | null;
   category: string;
   unitPrice: number;
   quantitySold: number;
@@ -88,15 +90,26 @@ export interface AdminSettings {
   previewHideData: boolean;
 }
 
+/**
+ * Angka-angka dashboard yang sudah dihitung backend (SQL + agregat
+ * pengunjung) — kirim angkanya saja, bukan daftar barisnya.
+ */
+export interface AdminMetrics {
+  totalTenantCount: number;
+  activeTenantCount: number;
+  totalVisitorCount: number;
+  /** Pengunjung per tanggal hari acara — untuk kartu per filter hari. */
+  visitorCounts: Record<string, number>;
+}
+
 export interface AdminStoreState {
   isLoaded: boolean;
   // Ringkasan cashflow global (agregat SQL dari bootstrap) — bukan daftar baris,
   // jadi ukurannya tidak ikut tumbuh seiring banyaknya transaksi.
   summary: CashflowSummary;
+  metrics: AdminMetrics;
   // 5 transaksi terbaru untuk dashboard ("Transaksi Terakhir").
   recentTransactions: Transaction[];
-  tenants: Tenant[];
-  visitors: VisitorLog[];
   // Rekap penjualan dari /api/admin/bootstrap (aggregate pesanan berhasil).
   productSales: ProductSaleRecord[];
   settings: AdminSettings;
@@ -112,12 +125,18 @@ export const INITIAL_SETTINGS: AdminSettings = {
   previewHideData: false,
 };
 
+const EMPTY_METRICS: AdminMetrics = {
+  totalTenantCount: 0,
+  activeTenantCount: 0,
+  totalVisitorCount: 0,
+  visitorCounts: {},
+};
+
 const EMPTY_STATE: AdminStoreState = {
   isLoaded: false,
   summary: calculateSummary([]),
+  metrics: EMPTY_METRICS,
   recentTransactions: [],
-  tenants: [],
-  visitors: [],
   productSales: [],
   settings: INITIAL_SETTINGS,
   lastUpdatedAt: null,
@@ -154,9 +173,8 @@ async function load(): Promise<void> {
     publish({
       isLoaded: true,
       summary: data.summary ?? calculateSummary([]),
+      metrics: data.metrics ?? EMPTY_METRICS,
       recentTransactions: data.recentTransactions ?? [],
-      tenants: data.tenants ?? [],
-      visitors: data.visitors ?? [],
       productSales: data.productSales ?? [],
       settings: { ...INITIAL_SETTINGS, ...data.settings },
       lastUpdatedAt: new Date().toISOString(),
@@ -226,27 +244,17 @@ export async function cancelAdminTransaction(
   return updated;
 }
 
+// Daftar tenant dikelola halaman sendiri (GET /api/admin/tenants dipanggil
+// saat halaman dibuka), jadi mutasi di bawah hanya memanggil API — halaman
+// yang memuat ulang daftarnya setelah berhasil.
+
 export async function addAdminTenant(
   input: Omit<Tenant, "id" | "createdAt" | "slug">
 ): Promise<Tenant> {
-  const tenant = await mutate<Tenant>("/api/admin/tenants", {
+  return mutate<Tenant>("/api/admin/tenants", {
     method: "POST",
     body: JSON.stringify(input),
   });
-  commit({ tenants: [tenant, ...snapshot.tenants] });
-  return tenant;
-}
-
-export async function updateTenantStatus(
-  id: string,
-  status: TenantStatus,
-  paid?: boolean
-): Promise<void> {
-  const updated = await mutate<Tenant>(
-    `/api/admin/tenants/${encodeURIComponent(id)}`,
-    { method: "PATCH", body: JSON.stringify({ status, paid }) }
-  );
-  commit({ tenants: snapshot.tenants.map((t) => (t.id === id ? updated : t)) });
 }
 
 /** Edit data tenant (modal "Ubah" di halaman Tenants). Kolom yang tidak ada
@@ -255,12 +263,10 @@ export async function updateAdminTenant(
   id: string,
   partial: Partial<Omit<Tenant, "id" | "createdAt">>
 ): Promise<Tenant> {
-  const updated = await mutate<Tenant>(
+  return mutate<Tenant>(
     `/api/admin/tenants/${encodeURIComponent(id)}`,
     { method: "PATCH", body: JSON.stringify(partial) }
   );
-  commit({ tenants: snapshot.tenants.map((t) => (t.id === id ? updated : t)) });
-  return updated;
 }
 
 export async function deleteAdminTenant(id: string): Promise<void> {
@@ -268,18 +274,6 @@ export async function deleteAdminTenant(id: string): Promise<void> {
     `/api/admin/tenants/${encodeURIComponent(id)}`,
     { method: "DELETE" }
   );
-  commit({ tenants: snapshot.tenants.filter((t) => t.id !== id) });
-}
-
-export async function addAdminVisitor(
-  input: Omit<VisitorLog, "id" | "checkedInAt">
-): Promise<VisitorLog> {
-  const visitor = await mutate<VisitorLog>("/api/admin/visitors", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
-  commit({ visitors: [visitor, ...snapshot.visitors] });
-  return visitor;
 }
 
 export async function updateAdminSettings(
@@ -298,37 +292,19 @@ export async function resetAdminDemoData(): Promise<void> {
   await load();
 }
 
+/** Angka dashboard — sudah dihitung backend (lihat AdminMetrics). */
 export function getAdminMetrics(state: AdminStoreState) {
-  const cashflow = state.summary;
-  const activeTenantCount = state.tenants.filter(
-    (t) => t.status === "aktif"
-  ).length;
-  const totalVisitorCount = state.visitors.length;
-
   return {
-    ...cashflow,
-    activeTenantCount,
-    totalTenantCount: state.tenants.length,
-    totalVisitorCount,
+    ...state.summary,
+    activeTenantCount: state.metrics.activeTenantCount,
+    totalTenantCount: state.metrics.totalTenantCount,
+    totalVisitorCount: state.metrics.totalVisitorCount,
   };
 }
 
 /** Peringkat tenant: jumlah transaksi tertinggi, lalu net revenue tertinggi. */
 export function getTopTenants(state: AdminStoreState): TopTenantRow[] {
   const byTenant = new Map<string, TopTenantRow>();
-
-  for (const tenant of state.tenants) {
-    byTenant.set(tenant.id, {
-      tenantId: tenant.id,
-      tenantNumber: tenant.tenantNumber ?? null,
-      boothCode: tenant.boothCode,
-      tenantName: tenant.name,
-      category: tenant.cluster,
-      transactionCount: 0,
-      grossRevenue: 0,
-      netRevenue: 0,
-    });
-  }
 
   for (const sale of state.productSales) {
     const gross = sale.unitPrice * sale.quantitySold;
@@ -345,7 +321,8 @@ export function getTopTenants(state: AdminStoreState): TopTenantRow[] {
         tenantNumber: sale.tenantNumber,
         boothCode: sale.boothCode,
         tenantName: sale.tenantName,
-        category: sale.category,
+        // Klaster tenant bawaan rekap penjualan; fallback kategori produk.
+        category: sale.tenantCluster || sale.category,
         transactionCount: sale.orderCount,
         grossRevenue: gross,
         netRevenue: net,

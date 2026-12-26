@@ -45,8 +45,43 @@ function statusBadgeClass(status: TenantStatus): string {
 const CLUSTERS = CLUSTER_OPTIONS;
 
 export default function TenantsPage() {
-  const { isLoaded, tenants, settings } = useAdminStore();
+  const { isLoaded, settings } = useAdminStore();
   const hideData = settings.previewHideData;
+
+  // Daftar tenant diambil sendiri saat halaman dibuka (bukan lewat bootstrap)
+  // supaya dashboard tidak ikut memuatnya.
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [tenantsLoaded, setTenantsLoaded] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    // Tunggu bootstrap: selain settings (mode sembunyikan data) sudah final,
+    // Strict Mode melakukan mount dua kali di dev — jadi fetch jalan tepat
+    // satu kali setelah isLoaded berubah, bukan dua.
+    if (!isLoaded || hideData) return;
+    let cancelled = false;
+    fetch("/api/admin/tenants", { cache: "no-store", credentials: "same-origin" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Gagal memuat data tenant.");
+        return (await response.json()) as { tenants?: Tenant[] };
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setTenants(Array.isArray(data.tenants) ? data.tenants : []);
+        setTenantsLoaded(true);
+      })
+      .catch(() => {
+        // Tampilkan keadaan kosong daripada daftar usang diam-diam.
+        if (!cancelled) {
+          setTenants([]);
+          setTenantsLoaded(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, hideData, reloadKey]);
+
   const visibleTenants = useMemo(
     () => (hideData ? [] : [...tenants].sort((left, right) => {
       if (left.tenantNumber == null) return right.tenantNumber == null ? left.name.localeCompare(right.name) : 1;
@@ -235,6 +270,8 @@ export default function TenantsPage() {
         });
         setFeedback(`Tenant ${tenant.name} berhasil ditambahkan.`);
       }
+      // Muat ulang daftar dari server supaya isyarat (mis. ada produk) ikut segar.
+      setReloadKey((key) => key + 1);
     } catch (error) {
       setFormError(errorMessage(error));
       setIsSaving(false);
@@ -259,9 +296,12 @@ export default function TenantsPage() {
     }
     setTenantToDelete(null);
     setFeedback(`Tenant ${tenantToDelete.name} berhasil dihapus.`);
+    setReloadKey((key) => key + 1);
   }
 
-  if (!isLoaded) {
+  // Tunggu juga daftar tenant (bukan saat mode sembunyikan data) supaya
+  // tabel tidak berkedip dari kosong ke terisi.
+  if (!isLoaded || (!hideData && !tenantsLoaded)) {
     return <RoleLoadingSkeleton layout="table" label="Data tenant" />;
   }
 

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { FormEvent } from "react";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
 import { showModalWithContainerFocus } from "@/lib/dialog-focus";
 import {
@@ -25,6 +25,9 @@ const FILTERS: { value: OrderFilter; label: string }[] = [
   { value: "berhasil", label: "Berhasil" },
   { value: "ditolak", label: "Ditolak" },
 ];
+
+/** Opsi jumlah baris per halaman daftar pesanan. */
+const PAGE_SIZE_OPTIONS = [10, 30, 50] as const;
 
 function formatOrderDate(value?: string) {
   if (!value) return "Waktu tidak tersedia";
@@ -53,7 +56,11 @@ function statusStyle(status: TenantOrder["status"]) {
 }
 
 export function TenantOrders() {
-  const { data, isLoaded, storageError } = useTenantPreview();
+  const { data: tenantData, isLoaded: tenantLoaded, storageError: tenantError } = useTenantPreview();
+  const [orders, setOrders] = useState<TenantOrder[]>([]);
+  const [counts, setCounts] = useState({ semua: 0, menunggu: 0, berhasil: 0, ditolak: 0 });
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [storageError, setStorageError] = useState(false);
   const [filter, setFilter] = useState<OrderFilter>("semua");
   const [feedback, setFeedback] = useState<TenantFeedback | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<TenantOrder | null>(null);
@@ -61,9 +68,60 @@ export function TenantOrders() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  // Paginasi di server: limit + offset diteruskan ke API, default 10 baris
+  // (pilihan 10/30/50) — filter status juga dihitung server supaya halaman
+  // berisi tepat baris yang cocok dengan tab yang dipilih.
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const outcomeInFlight = useRef(false);
   const detailDialogRef = useRef<HTMLDialogElement>(null);
   const rejectDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    async function fetchOrders() {
+      try {
+        const params = new URLSearchParams({
+          limit: String(pageSize),
+          offset: String((page - 1) * pageSize),
+        });
+        if (filter !== "semua") params.set("status", filter);
+        const response = await fetch(`/api/tenant/orders?${params.toString()}`, {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (!response.ok) throw new Error("Gagal memuat pesanan.");
+        const body = (await response.json()) as {
+          orders?: TenantOrder[];
+          counts?: Record<string, number>;
+          total?: number;
+        };
+
+        const rows = Array.isArray(body.orders) ? body.orders : [];
+        const nextCounts = {
+          semua: body.counts?.semua ?? rows.length,
+          menunggu: body.counts?.menunggu ?? 0,
+          berhasil: body.counts?.berhasil ?? 0,
+          ditolak: body.counts?.ditolak ?? 0,
+        };
+        setOrders(rows);
+        setCounts(nextCounts);
+        // Baris terakhir di halaman bisa hilang (pesanan diterima/ditolak) —
+        // jepit halaman ke rentang yang masih ada, bukan menampilkan kosong.
+        const totalCount = filter === "semua" ? nextCounts.semua : nextCounts[filter];
+        const maxPage = Math.max(1, Math.ceil(totalCount / pageSize));
+        if (page > maxPage) setPage(maxPage);
+        setIsLoaded(true);
+        setStorageError(false);
+      } catch {
+        setStorageError(true);
+      }
+    }
+
+    void fetchOrders();
+    const timer = setInterval(() => void fetchOrders(), 10000);
+    return () => clearInterval(timer);
+  }, [refreshKey, page, pageSize, filter]);
 
   useEffect(() => {
     const dialog = detailDialogRef.current;
@@ -74,13 +132,13 @@ export function TenantOrders() {
 
   useEffect(() => {
     function selectOrder(orderId: string) {
-      const order = data.orders.find((item) => item.id === orderId);
+      const order = orders.find((item) => item.id === orderId);
       if (order) setSelectedOrder(order);
     }
 
     function openOrderFromRequest() {
       const orderId = takeOrderToOpen();
-      if (!orderId || !data.orders.some((order) => order.id === orderId)) return;
+      if (!orderId || !orders.some((order) => order.id === orderId)) return;
       selectOrder(orderId);
     }
 
@@ -89,12 +147,14 @@ export function TenantOrders() {
       if (typeof orderId === "string") selectOrder(orderId);
     }
 
-    openOrderFromRequest();
-    window.addEventListener("tenant:open-order", openOrderFromEvent);
+    if (isLoaded) {
+      openOrderFromRequest();
+      window.addEventListener("tenant:open-order", openOrderFromEvent);
+    }
     return () => {
       window.removeEventListener("tenant:open-order", openOrderFromEvent);
     };
-  }, [data.orders]);
+  }, [isLoaded, orders]);
 
   useEffect(() => {
     const dialog = rejectDialogRef.current;
@@ -103,16 +163,18 @@ export function TenantOrders() {
     if (!rejectingOrder && dialog.open) dialog.close();
   }, [rejectingOrder]);
 
-  const counts = useMemo(() => ({
-    semua: data.orders.length,
-    menunggu: data.orders.filter((order) => order.status === "menunggu").length,
-    berhasil: data.orders.filter((order) => order.status === "berhasil").length,
-    ditolak: data.orders.filter((order) => order.status === "ditolak").length,
-  }), [data.orders]);
+  // Kembali ke halaman 1 setiap kali tab filter/ukuran halaman berubah
+  // (render-phase adjustment, sama seperti halaman Transaksi admin).
+  const listKey = `${filter}:${pageSize}`;
+  const [prevListKey, setPrevListKey] = useState(listKey);
+  if (listKey !== prevListKey) {
+    setPrevListKey(listKey);
+    setPage(1);
+  }
 
-  const visibleOrders = useMemo(() => data.orders.filter((order) => (
-    filter === "semua" || order.status === filter
-  )), [data.orders, filter]);
+  // Baris yang tampil sudah difilter & dipaginasi server.
+  const totalCount = filter === "semua" ? counts.semua : counts[filter];
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   async function runOutcome(
     order: TenantOrder,
@@ -134,6 +196,9 @@ export function TenantOrders() {
     try {
       if (outcome.status === "berhasil") await acceptTenantOrder(order.id);
       else await rejectTenantOrder(order.id, outcome.rejectionReason);
+      
+      // Trigger refresh data lokal & global (summary)
+      setRefreshKey((k) => k + 1);
     } catch (saveError) {
       setFeedback({
         tone: "error",
@@ -188,7 +253,7 @@ export function TenantOrders() {
     setRejectionReason("");
   }
 
-  if (!isLoaded) {
+  if (!isLoaded || !tenantLoaded) {
     return (
       <div className="min-h-dvh bg-warm-cream text-charcoal lg:pl-64">
         <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:px-8 lg:py-6">
@@ -216,7 +281,7 @@ export function TenantOrders() {
       </header>
 
       <main id="orders-main" className="mx-auto w-full max-w-7xl space-y-5 px-4 pb-[calc(11rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 sm:pt-6 md:px-6 lg:px-8 lg:pb-28">
-        {storageError && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">{STORAGE_ERROR_COPY}</p>}
+        {(storageError || tenantError) && <p role="alert" className="rounded-xl border border-terracotta/40 bg-soft-ivory px-4 py-3 text-sm text-terracotta">{STORAGE_ERROR_COPY}</p>}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 id="orders-title" className="text-2xl font-semibold tracking-tight text-royal-navy">Pesanan</h1>
@@ -228,21 +293,21 @@ export function TenantOrders() {
           <div role="group" aria-label="Filter status pesanan" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {FILTERS.map((item) => (
               <button key={item.value} type="button" aria-pressed={filter === item.value} onClick={() => setFilter(item.value)} className={`min-h-11 rounded-xl border px-3 text-sm font-medium transition-colors ${filter === item.value ? "border-royal-navy bg-royal-navy text-white" : "border-warm-border bg-soft-ivory text-descriptive hover:border-royal-navy hover:text-royal-navy"}`}>
-                {item.label} <span className="tabular-nums">({counts[item.value]})</span>
+                {item.label} <span className="tabular-nums">({counts[item.value as keyof typeof counts]})</span>
               </button>
             ))}
           </div>
 
-          {visibleOrders.length === 0 ? (
+          {orders.length === 0 ? (
             <div className="rounded-2xl border border-warm-border bg-soft-ivory px-5 py-8 text-center">
-              <h3 className="text-sm font-semibold text-royal-navy">{data.orders.length === 0 ? "Belum ada pesanan" : `Tidak ada pesanan ${filter}`}</h3>
-              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-descriptive">{data.orders.length === 0 ? data.products.length === 0 ? "Tambahkan menu dan pesanan pembeli akan muncul di sini." : "Pesanan pembeli akan muncul di sini untuk diperiksa." : "Coba pilih status lain untuk melihat pesanan."}</p>
-              {data.orders.length === 0 && data.products.length === 0 && <Link href="/tenant/produk" className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover">Tambah menu</Link>}
-              {data.orders.length > 0 && filter !== "semua" && <button type="button" onClick={() => setFilter("semua")} className="mt-4 min-h-11 rounded-xl border border-warm-border px-4 text-sm font-semibold text-royal-navy hover:bg-warm-cream">Tampilkan semua pesanan</button>}
+              <h3 className="text-sm font-semibold text-royal-navy">{counts.semua === 0 ? "Belum ada pesanan" : `Tidak ada pesanan ${filter}`}</h3>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-descriptive">{counts.semua === 0 ? tenantData.summary.activeProducts === 0 ? "Tambahkan menu dan pesanan pembeli akan muncul di sini." : "Pesanan pembeli akan muncul di sini untuk diperiksa." : "Coba pilih status lain untuk melihat pesanan."}</p>
+              {counts.semua === 0 && tenantData.summary.activeProducts === 0 && <Link href="/tenant/produk" className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-terracotta px-4 text-sm font-semibold text-white hover:bg-terracotta-hover">Tambah menu</Link>}
+              {counts.semua > 0 && filter !== "semua" && <button type="button" onClick={() => setFilter("semua")} className="mt-4 min-h-11 rounded-xl border border-warm-border px-4 text-sm font-semibold text-royal-navy hover:bg-warm-cream">Tampilkan semua pesanan</button>}
             </div>
           ) : (
             <ul className="space-y-3">
-              {visibleOrders.map((order) => (
+              {orders.map((order) => (
                 <li key={order.id}>
                   <article id={`order-${order.id}`} aria-labelledby={`order-${order.id}-title`} className="rounded-2xl border border-warm-border bg-soft-ivory p-4 sm:p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -261,6 +326,30 @@ export function TenantOrders() {
                 </li>
               ))}
             </ul>
+          )}
+
+          {/* Paginasi daftar pesanan — sama gayanya dengan halaman Transaksi. */}
+          {counts.semua > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-descriptive">
+                Menampilkan {orders.length} dari {totalCount} pesanan
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                {totalPages > 1 && (
+                  <>
+                    <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="inline-flex h-8 items-center rounded-lg border border-warm-border bg-white px-2 text-xs disabled:opacity-50">« Prev</button>
+                    <span className="text-xs">{page} / {totalPages}</span>
+                    <button type="button" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="inline-flex h-8 items-center rounded-lg border border-warm-border bg-white px-2 text-xs disabled:opacity-50">Next »</button>
+                  </>
+                )}
+                <label htmlFor="order-page-size" className="text-xs text-descriptive">Baris/halaman</label>
+                <select id="order-page-size" value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))} className="h-8 cursor-pointer rounded-lg border border-warm-border bg-white px-2 text-xs">
+                  {PAGE_SIZE_OPTIONS.map((size) => (
+                    <option key={size} value={size}>{size}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
           )}
         </section>
       </main>

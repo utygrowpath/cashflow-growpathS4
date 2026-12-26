@@ -58,27 +58,12 @@ export function TenantDashboard() {
   // Mobile-first seller dashboard, in the calm UTY direction: ENERGY 1 / RHYTHM 1 / MOTION 1.
   const snapshot = useTenantPreview();
   const { data, isLoaded, storageError } = snapshot;
-  const latestTransactions = useMemo(() => data.transactions
+  const latestTransactions = useMemo(() => data.latestTransactions
     .filter((transaction) => transaction.status === "tercatat")
     .sort((left, right) => new Date(right.createdAt ?? 0).getTime() - new Date(left.createdAt ?? 0).getTime())
-    .slice(0, 3), [data.transactions]);
+    .slice(0, 3), [data.latestTransactions]);
 
-  const totals = useMemo(() => {
-    const income = data.transactions
-      .filter((transaction) => transaction.type === "pemasukan" && transaction.status === "tercatat")
-      .reduce((sum, transaction) => sum + transaction.amount, 0);
-    const expense = data.transactions
-      .filter((transaction) => transaction.type === "pengeluaran" && transaction.status === "tercatat")
-      .reduce((sum, transaction) => sum + transaction.amount, 0);
-
-    return {
-      income,
-      expense,
-      balance: income - expense,
-      activeProducts: data.products.filter((product) => product.active && product.stock > 0).length,
-      activeTransactions: data.transactions.filter((transaction) => transaction.status === "tercatat").length,
-    };
-  }, [data]);
+  const totals = data.summary;
 
   const summaryValues = [
     formatIDR(totals.income),
