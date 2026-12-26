@@ -16,8 +16,8 @@ import { CLUSTER_OPTIONS } from "@/lib/tenant";
 
 const REGISTER_CATEGORIES = CLUSTER_OPTIONS;
 
-/** Jumlah baris per halaman daftar transaksi (paginasi di server). */
-const PAGE_SIZE = 50;
+/** Opsi jumlah baris per halaman daftar transaksi. */
+const PAGE_SIZE_OPTIONS = [10, 30, 50] as const;
 
 interface FeedbackBanner {
   tone: "info" | "warning";
@@ -72,6 +72,8 @@ export default function TransactionsPage() {
   // menarik seluruh tabel ke browser, jadi tetap ringan walau datanya puluhan
   // ribu. Halaman berubah lewat tombol di bawah tabel.
   const [page, setPage] = useState(1);
+  // Baris per halaman — default 10, bisa 30/50 (paginasi tetap di server).
+  const [pageSize, setPageSize] = useState(10);
   const [rows, setRows] = useState<Transaction[]>([]);
   const [filteredTotal, setFilteredTotal] = useState(0);
   const [rowsLoaded, setRowsLoaded] = useState(false);
@@ -81,9 +83,9 @@ export default function TransactionsPage() {
 
   // Kembali ke halaman 1 setiap kali salah satu filter berubah (render-phase adjustment).
   const [prevFilterKey, setPrevFilterKey] = useState(
-    `${tenantSearch}:${categoryFilter}:${typeFilter}:${startDate}:${endDate}:${noteSearch}`
+    `${tenantSearch}:${categoryFilter}:${typeFilter}:${startDate}:${endDate}:${noteSearch}:${pageSize}`
   );
-  const filterKey = `${tenantSearch}:${categoryFilter}:${typeFilter}:${startDate}:${endDate}:${noteSearch}`;
+  const filterKey = `${tenantSearch}:${categoryFilter}:${typeFilter}:${startDate}:${endDate}:${noteSearch}:${pageSize}`;
   if (filterKey !== prevFilterKey) {
     setPrevFilterKey(filterKey);
     setPage(1);
@@ -93,7 +95,7 @@ export default function TransactionsPage() {
   const displayFilteredTotal = useMemo(() => (hideData ? 0 : filteredTotal), [hideData, filteredTotal]);
   const displayRowsLoaded = useMemo(() => (hideData ? true : rowsLoaded), [hideData, rowsLoaded]);
 
-  const totalPages = Math.max(1, Math.ceil(displayFilteredTotal / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(displayFilteredTotal / pageSize));
   const requestKey = `${filterKey}:${page}:${reloadKey}`;
   const isLoadingRows = !hideData && loadedRequestKey !== requestKey;
   const dateRangeKey = `${startDate}:${endDate}`;
@@ -128,7 +130,7 @@ export default function TransactionsPage() {
     let cancelled = false;
     // Debounce 300ms supaya mengetik pencahan tidak membanjiri server.
     const timer = window.setTimeout(() => {
-      const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
+      const params = new URLSearchParams({ page: String(page), limit: String(pageSize) });
       if (typeFilter !== "semua") params.set("type", typeFilter);
       if (categoryFilter !== "semua") params.set("category", categoryFilter);
       if (startDate) params.set("from", startDate);
@@ -178,6 +180,7 @@ export default function TransactionsPage() {
   }, [
     isLoaded,
     page,
+    pageSize,
     reloadKey,
     hideData,
     typeFilter,
@@ -544,29 +547,46 @@ export default function TransactionsPage() {
             ? `Menampilkan ${displayFilteredTotal} transaksi dari ${resultDenominator} transaksi pada rentang tanggal yang dipilih`
             : `Menampilkan ${displayFilteredTotal} dari ${allTotal} transaksi`}
         </p>
-        {totalPages > 1 && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              disabled={page <= 1}
-              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-warm-border bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-            >
-              Sebelumnya
-            </button>
-            <span className="text-xs text-descriptive">
-              Halaman {page} dari {totalPages}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-              disabled={page >= totalPages}
-              className="inline-flex min-h-9 items-center justify-center rounded-lg border border-warm-border bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-            >
-              Berikutnya
-            </button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {totalPages > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                disabled={page <= 1}
+                className="inline-flex min-h-9 items-center justify-center rounded-lg border border-warm-border bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+              >
+                Sebelumnya
+              </button>
+              <span className="text-xs text-descriptive">
+                Halaman {page} dari {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                disabled={page >= totalPages}
+                className="inline-flex min-h-9 items-center justify-center rounded-lg border border-warm-border bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+              >
+                Berikutnya
+              </button>
+            </>
+          )}
+          <label htmlFor="tx-page-size" className="text-xs text-descriptive">
+            Baris/halaman
+          </label>
+          <select
+            id="tx-page-size"
+            value={pageSize}
+            onChange={(event) => setPageSize(Number(event.target.value))}
+            className="min-h-9 cursor-pointer rounded-lg border border-warm-border bg-white px-2 py-1.5 text-xs font-medium text-charcoal"
+          >
+            {PAGE_SIZE_OPTIONS.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {/* Tabel Transaksi */}

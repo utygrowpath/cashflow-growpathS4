@@ -20,6 +20,9 @@ const HOURS = [
   "17:00",
 ] as const;
 
+/** Opsi jumlah baris per halaman daftar pengunjung. */
+const PAGE_SIZE_OPTIONS = [10, 30, 50] as const;
+
 function capitalize(value: string): string {
   return value ? value.charAt(0).toUpperCase() + value.slice(1) : "-";
 }
@@ -68,6 +71,10 @@ export default function VisitorsPage() {
   const [visitorSearch, setVisitorSearch] = useState("");
   const [mounted, setMounted] = useState(false);
 
+  // Paginasi daftar pengunjung — default 10 baris, bisa 30/50.
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
   useEffect(() => {
     const id = window.requestAnimationFrame(() => setMounted(true));
     return () => window.cancelAnimationFrame(id);
@@ -88,6 +95,19 @@ export default function VisitorsPage() {
       )
       .filter((visitor) => visitor.name.toLowerCase().includes(query));
   }, [visibleVisitors, visitorSearch]);
+
+  // Kembali ke halaman 1 setiap kali pencarian/ukuran halaman berubah
+  // (render-phase adjustment, sama seperti halaman Transaksi).
+  const listKey = `${visitorSearch}:${pageSize}:${hideData}`;
+  const [prevListKey, setPrevListKey] = useState(listKey);
+  if (listKey !== prevListKey) {
+    setPrevListKey(listKey);
+    setPage(1);
+  }
+
+  const totalPages = Math.max(1, Math.ceil(tableVisitors.length / pageSize));
+  const pageStart = (page - 1) * pageSize;
+  const pagedVisitors = tableVisitors.slice(pageStart, pageStart + pageSize);
 
   // Perbandingan check-in memakai tanggal acara yang disimpan di pengaturan.
   const twoDayData = useMemo(() => {
@@ -501,7 +521,7 @@ export default function VisitorsPage() {
                   </td>
                 </tr>
               ) : (
-                tableVisitors.map((visitor) => (
+                pagedVisitors.map((visitor) => (
                   <tr
                     key={visitor.id}
                     className="transition-colors hover:bg-warm-cream/40"
@@ -531,6 +551,55 @@ export default function VisitorsPage() {
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Paginasi daftar pengunjung */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-descriptive">
+            {hideData
+              ? "Mode pratinjau aktif — data disembunyikan."
+              : `Menampilkan ${tableVisitors.length} dari ${visibleVisitors.length} pengunjung`}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {totalPages > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  disabled={page <= 1}
+                  className="inline-flex min-h-9 items-center justify-center rounded-lg border border-warm-border bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                >
+                  Sebelumnya
+                </button>
+                <span className="text-xs text-descriptive">
+                  Halaman {page} dari {totalPages}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                  disabled={page >= totalPages}
+                  className="inline-flex min-h-9 items-center justify-center rounded-lg border border-warm-border bg-white px-3 py-1.5 text-xs font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                >
+                  Berikutnya
+                </button>
+              </>
+            )}
+            <label htmlFor="visitor-page-size" className="text-xs text-descriptive">
+              Baris/halaman
+            </label>
+            <select
+              id="visitor-page-size"
+              value={pageSize}
+              onChange={(event) => setPageSize(Number(event.target.value))}
+              className="min-h-9 cursor-pointer rounded-lg border border-warm-border bg-white px-2 py-1.5 text-xs font-medium text-charcoal"
+            >
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </section>
     </div>

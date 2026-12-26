@@ -43,7 +43,7 @@ export async function GET(request: Request) {
   const page = Math.max(1, Number.parseInt(params.get("page") ?? "", 10) || 1);
   const limit = Math.min(
     100,
-    Math.max(1, Number.parseInt(params.get("limit") ?? "", 10) || 50),
+    Math.max(1, Number.parseInt(params.get("limit") ?? "", 10) || 10),
   );
   const category = (params.get("category") ?? "").trim();
   const tenantQuery = (params.get("q") ?? "").trim().toLowerCase();
