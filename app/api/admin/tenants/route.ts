@@ -1,14 +1,40 @@
+import { asc, eq } from "drizzle-orm";
 import { requireRole } from "@/lib/auth/guard";
 import { bad, readJson, textField } from "@/lib/api";
 import { db } from "@/lib/db/client";
 import { pgError } from "@/lib/db/errors";
 import { nextCode, uniqueSlug } from "@/lib/db/ids";
 import { toTenant } from "@/lib/db/mappers";
-import { clusterEnum, tenantStatusEnum, tenantTypeEnum, tenants } from "@/lib/db/schema";
+import { clusterEnum, products, tenantStatusEnum, tenantTypeEnum, tenants, users } from "@/lib/db/schema";
 import { LABEL_TO_BUSINESS_CATEGORY, type BusinessCategoryLabel } from "@/lib/tenant";
 
 type Cluster = (typeof clusterEnum.enumValues)[number];
 type TenantType = (typeof tenantTypeEnum.enumValues)[number];
+
+/**
+ * Daftar tenant untuk halaman Tenants & QR Generator — dipanggil saat
+ * halamannya dibuka, bukan ikut bootstrap dashboard.
+ */
+export async function GET() {
+  const auth = await requireRole("admin");
+  if (!auth.ok) return auth.response;
+
+  const [tenantRows, productTenantRows] = await Promise.all([
+    db
+      .select({ tenant: tenants, username: users.username })
+      .from(tenants)
+      .leftJoin(users, eq(tenants.userId, users.id))
+      .orderBy(asc(tenants.code)),
+    db.selectDistinct({ tenantId: products.tenantId }).from(products),
+  ]);
+  const tenantsWithProducts = new Set(productTenantRows.map((row) => row.tenantId));
+
+  return Response.json({
+    tenants: tenantRows.map((row) =>
+      toTenant(row.tenant, row.username, tenantsWithProducts.has(row.tenant.id)),
+    ),
+  });
+}
 
 export async function POST(request: Request) {
   const auth = await requireRole("admin");

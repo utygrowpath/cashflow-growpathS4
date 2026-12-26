@@ -23,7 +23,7 @@ interface OverviewDay {
 }
 
 export default function AnalyticsPage() {
-  const { isLoaded, tenants, settings } = useAdminStore();
+  const { isLoaded, metrics, settings } = useAdminStore();
   const hideData = settings.previewHideData;
   const [mounted, setMounted] = useState(false);
   const [categoryResult, setCategoryResult] = useState<{
@@ -106,15 +106,10 @@ export default function AnalyticsPage() {
       }, zero);
   }, [hideData, overview, selectedDay]);
 
-  const activeTenantCount = useMemo(
-    () => (hideData ? 0 : tenants.filter((t) => t.status === "aktif").length),
-    [hideData, tenants]
-  );
-
-  const totalTenantCount = useMemo(
-    () => (hideData ? 0 : tenants.length),
-    [hideData, tenants]
-  );
+  // Angka tenant datang sebagai angka dari backend — tidak ada daftar yang
+  // harus disaring di client.
+  const activeTenantCount = hideData ? 0 : metrics.activeTenantCount;
+  const totalTenantCount = hideData ? 0 : metrics.totalTenantCount;
 
   // Filter Hari 1/Hari 2 berlaku juga pada grafik perbandingan revenue.
   const dailyComparison = useMemo(() => {

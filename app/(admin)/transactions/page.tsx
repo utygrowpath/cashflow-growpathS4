@@ -44,7 +44,7 @@ function formatShortDate(iso: string): string {
 }
 
 export default function TransactionsPage() {
-  const { isLoaded, summary: allSummary, tenants, settings } = useAdminStore();
+  const { isLoaded, summary: allSummary, metrics, settings } = useAdminStore();
 
   const [tenantSearch, setTenantSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("semua");
@@ -187,10 +187,7 @@ export default function TransactionsPage() {
     dateRangeKey,
   ]);
 
-  const activeTenantCount = useMemo(
-    () => (hideData ? 0 : tenants.filter((t) => t.status === "aktif").length),
-    [hideData, tenants]
-  );
+  const activeTenantCount = hideData ? 0 : metrics.activeTenantCount;
 
   const selectedTransaction = useMemo(
     () => displayRows.find((tx) => tx.id === selectedTransactionId) ?? null,

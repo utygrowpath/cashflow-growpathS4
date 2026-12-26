@@ -219,6 +219,10 @@ export function DashboardOverview() {
     const summaries = selectedDays.map((entry) => entry.summary);
     const totalIncome = summaries.reduce((total, summary) => total + summary.totalIncome, 0);
     const totalExpense = summaries.reduce((total, summary) => total + summary.totalExpense, 0);
+    // Jumlah pengunjung per hari sudah dihitung backend (metrics.visitorCounts).
+    const selectedDate = selectedEventDay === 1
+      ? store.settings.eventDayOneDate
+      : store.settings.eventDayTwoDate;
     return {
       ...baseMetrics,
       currentBalance: totalIncome - totalExpense,
@@ -228,12 +232,11 @@ export function DashboardOverview() {
       cancelledCount: summaries.reduce((total, summary) => total + summary.cancelledCount, 0),
       incomeCount: summaries.reduce((total, summary) => total + summary.incomeCount, 0),
       expenseCount: summaries.reduce((total, summary) => total + summary.expenseCount, 0),
-      totalVisitorCount: store.visitors.filter((visitor) => {
-        const day = selectedDays.find((entry) => entry.date === getJakartaDate(visitor.checkedInAt));
-        return Boolean(day);
-      }).length,
+      totalVisitorCount: selectedEventDay === "all"
+        ? baseMetrics.totalVisitorCount
+        : store.metrics.visitorCounts[selectedDate] ?? 0,
     };
-  }, [baseMetrics, hideData, selectedDays, store.visitors]);
+  }, [baseMetrics, hideData, selectedDays, selectedEventDay, store.metrics, store.settings.eventDayOneDate, store.settings.eventDayTwoDate]);
 
   const hourlyBuckets = useMemo<HourlyBucket[]>(() => {
     if (hideData || !overview) return [];

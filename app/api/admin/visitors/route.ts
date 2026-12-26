@@ -1,4 +1,17 @@
 import { bad } from "@/lib/api";
+import { requireRole } from "@/lib/auth/guard";
+import { fetchVisitors } from "@/lib/visitors";
+
+/**
+ * Daftar check-in peserta — hanya dipanggil saat halaman /visitors dibuka,
+ * bukan ikut bootstrap dashboard.
+ */
+export async function GET() {
+  const auth = await requireRole("admin");
+  if (!auth.ok) return auth.response;
+
+  return Response.json({ visitors: await fetchVisitors() });
+}
 
 /**
  * Check-in manual tidak lagi disimpan di aplikasi ini — data peserta

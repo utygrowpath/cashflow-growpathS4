@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useAdminStore } from "@/app/(admin)/lib/admin-store";
+import { useAdminStore, type VisitorLog } from "@/app/(admin)/lib/admin-store";
 import { formatDateTimeWIB } from "@/lib/cashflow";
 import { formatEventDate, getWibDateAndHour } from "@/lib/event-time";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
@@ -25,8 +25,37 @@ function capitalize(value: string): string {
 }
 
 export default function VisitorsPage() {
-  const { isLoaded, visitors, settings } = useAdminStore();
+  const { isLoaded, settings } = useAdminStore();
   const hideData = settings.previewHideData;
+
+  // Daftar check-in diambil sendiri saat halaman dibuka (bukan lewat
+  // bootstrap) supaya dashboard tidak ikut memuatnya.
+  const [visitors, setVisitors] = useState<VisitorLog[]>([]);
+  const [visitorsLoaded, setVisitorsLoaded] = useState(false);
+
+  useEffect(() => {
+    if (hideData) return;
+    let cancelled = false;
+    fetch("/api/admin/visitors", { cache: "no-store", credentials: "same-origin" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Gagal memuat data pengunjung.");
+        return (await response.json()) as { visitors?: VisitorLog[] };
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setVisitors(Array.isArray(data.visitors) ? data.visitors : []);
+        setVisitorsLoaded(true);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setVisitors([]);
+          setVisitorsLoaded(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hideData]);
 
   const [selectedEventDay, setSelectedEventDay] = useState<1 | 2>(1);
   const [startHour, setStartHour] = useState("08:00");
@@ -47,7 +76,7 @@ export default function VisitorsPage() {
     [hideData, visitors]
   );
 
-  // Daftar check-in: data asli dari aplikasi pendaftaran (:3001) lewat bootstrap.
+  // Daftar check-in: data asli dari aplikasi pendaftaran (:3001).
   const tableVisitors = useMemo(() => {
     const query = visitorSearch.trim().toLowerCase();
     return [...visibleVisitors]
@@ -111,7 +140,8 @@ export default function VisitorsPage() {
     0,
   ];
 
-  if (!isLoaded) {
+  // Tunggu juga daftar pengunjung (bukan saat mode sembunyikan data).
+  if (!isLoaded || (!hideData && !visitorsLoaded)) {
     return <RoleLoadingSkeleton layout="chart" label="Data pengunjung" />;
   }
 

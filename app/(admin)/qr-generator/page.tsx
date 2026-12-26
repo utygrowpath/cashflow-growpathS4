@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { useAdminStore } from "@/app/(admin)/lib/admin-store";
+import { useAdminStore, type Tenant } from "@/app/(admin)/lib/admin-store";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 
 interface QrMatrix {
@@ -28,8 +28,37 @@ function createScannableQrMatrix(payload: string): QrMatrix {
 }
 
 export default function QrGeneratorPage() {
-  const { isLoaded, tenants, settings } = useAdminStore();
+  const { isLoaded, settings } = useAdminStore();
   const hideData = settings.previewHideData;
+
+  // Daftar tenant diambil sendiri saat halaman dibuka (bukan lewat bootstrap).
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [tenantsLoaded, setTenantsLoaded] = useState(false);
+
+  useEffect(() => {
+    if (hideData) return;
+    let cancelled = false;
+    fetch("/api/admin/tenants", { cache: "no-store", credentials: "same-origin" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Gagal memuat data tenant.");
+        return (await response.json()) as { tenants?: Tenant[] };
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setTenants(Array.isArray(data.tenants) ? data.tenants : []);
+        setTenantsLoaded(true);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setTenants([]);
+          setTenantsLoaded(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hideData]);
+
   const visibleTenants = useMemo(
     () => (hideData ? [] : tenants),
     [hideData, tenants]
@@ -127,7 +156,8 @@ export default function QrGeneratorPage() {
     }
   }
 
-  if (!isLoaded) {
+  // Tunggu juga daftar tenant (bukan saat mode sembunyikan data).
+  if (!isLoaded || (!hideData && !tenantsLoaded)) {
     return <RoleLoadingSkeleton layout="form" label="Data tenant untuk QR" />;
   }
 

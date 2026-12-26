@@ -1,24 +1,17 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
-import type { ProductSaleRecord, VisitorLog } from "@/app/(admin)/lib/admin-store";
+import { desc, eq, sql } from "drizzle-orm";
+import type { ProductSaleRecord } from "@/app/(admin)/lib/admin-store";
 import { requireRole } from "@/lib/auth/guard";
+import { wibDateKey } from "@/lib/cashflow";
 import { db } from "@/lib/db/client";
 import {
   toCashflowSummary,
   toSettings,
-  toTenant,
   toTransaction,
   type CashflowSummaryRow,
 } from "@/lib/db/mappers";
-import { products, settings, tenantTransactions, tenants, users } from "@/lib/db/schema";
+import { settings, tenantTransactions, tenants } from "@/lib/db/schema";
 import { formatBusinessCategory } from "@/lib/tenant";
-
-interface PesertaRow {
-  id: number;
-  name: string;
-  gender?: string;
-  status: string;
-  createdAt: string;
-}
+import { fetchVisitors } from "@/lib/visitors";
 
 interface ProductSaleRow {
   id: string;
@@ -27,6 +20,7 @@ interface ProductSaleRow {
   tenant_name: string;
   tenant_number: number | null;
   booth_code: string | null;
+  tenant_cluster: string | null;
   category: string;
   unit_price: string | number;
   quantity_sold: number;
@@ -41,7 +35,8 @@ interface ProductSaleRow {
  */
 async function fetchProductSales(): Promise<ProductSaleRecord[]> {
   const rows = (await db.execute(sql`
-    SELECT p.id, p.name, t.code AS tenant_code, t.name AS tenant_name, t.tenant_number, t.booth_code, p.category,
+    SELECT p.id, p.name, t.code AS tenant_code, t.name AS tenant_name, t.tenant_number, t.booth_code,
+           t.cluster::text AS tenant_cluster, p.category,
            p.price AS unit_price,
            CAST(SUM(oi.quantity) AS integer) AS quantity_sold,
            CAST(COUNT(DISTINCT o.id) AS integer) AS order_count,
@@ -64,6 +59,9 @@ async function fetchProductSales(): Promise<ProductSaleRecord[]> {
     tenantName: row.tenant_name,
     tenantNumber: row.tenant_number,
     boothCode: row.booth_code ?? "",
+    // Klaster tenant (bukan kategori produk) — dipakai kolom "Kategori" di
+    // daftar Top Tenant dashboard.
+    tenantCluster: row.tenant_cluster,
     category: row.category,
     unitPrice: Number(row.unit_price),
     quantitySold: Number(row.quantity_sold),
@@ -74,77 +72,21 @@ async function fetchProductSales(): Promise<ProductSaleRecord[]> {
 }
 
 /**
- * Daftar peserta dibaca langsung dari aplikasi pendaftaran (bukan DB lokal).
- * Instansi ← status (mahasiswa/umum); Sesi tidak ada padanannya → "-";
- * semua baris dianggap check-in lewat aplikasi, jadi Metode = "QR Check-in".
+ * Satu pintu untuk memuat data admin yang ukurannya terbatas & sudah
+ * berupa angka: ringkasan cashflow (agregat SQL), metrik dashboard (jumlah
+ * tenant & pengunjung — bukan daftarnya), 5 transaksi terbaru, rekap
+ * penjualan, dan pengaturan.
  *
- * Panggilan ini yang paling mahal (timeout 5s ke domain lain), jadi hasilnya
- * dibagi lewat cache pendek + satu fetch saja yang boleh jalan bersamaan:
- * tanpa ini, tiap request bootstrap menambah antrean di bawah beban. Gagal =
- * pakai data terakhir (atau [] sekali), bukan daftar kosong mendadak tiap
- * request. shortcut: kalau daftar harus selalu live, turunkan VISITOR_TTL_MS
- * atau pindahkan ke push/webhook dari aplikasi pendaftaran.
- */
-const VISITOR_TTL_MS = 15_000;
-let visitorCache: { at: number; data: VisitorLog[] } | null = null;
-let visitorInFlight: Promise<VisitorLog[]> | null = null;
-
-async function fetchVisitors(): Promise<VisitorLog[]> {
-  if (visitorCache && Date.now() - visitorCache.at < VISITOR_TTL_MS) {
-    return visitorCache.data;
-  }
-  if (visitorInFlight) return visitorInFlight;
-
-  visitorInFlight = (async () => {
-    let next = visitorCache?.data ?? [];
-    try {
-      const base = process.env.UTYGROWPATH_APP_URL?.replace(/\/$/, "");
-      if (base) {
-        const res = await fetch(`${base}/api/peserta?limit=500`, {
-          cache: "no-store",
-          signal: AbortSignal.timeout(5000),
-        });
-        if (res.ok) {
-          const body = (await res.json()) as { ok?: boolean; data?: PesertaRow[] };
-          if (body.ok && Array.isArray(body.data)) {
-            next = body.data.map((p) => ({
-              id: String(p.id),
-              name: p.name,
-              gender: p.gender || "-",
-              affiliation: p.status || "-",
-              session: "-",
-              checkedInAt: p.createdAt,
-              method: "QR Check-in" as const,
-            }));
-          }
-        }
-      }
-    } catch {
-      // Aplikasi pendaftaran mati — pertahankan data terakhir.
-    }
-    visitorCache = { at: Date.now(), data: next };
-    return next;
-  })().finally(() => {
-    visitorInFlight = null;
-  });
-  return visitorInFlight;
-}
-
-/**
- * Satu pintu untuk memuat data admin yang ukurannya terbatas: tenant,
- * pengunjung, rekap produk, pengaturan, ringkasan (agregat SQL) dan 5
- * transaksi terbaru untuk dashboard.
- *
- * Daftar transaksi lengkap TIDAK lagi dikirim di sini — jumlah barisnya tumbuh
- * tanpa batas dan akan memperlambat setiap halaman admin. Halaman Transaksi
- * menarik datanya sendiri lewat GET /api/admin/transactions (filter + paginasi),
- * dan Analytics/Dashboard memakai agregat dari /api/admin/analytics/overview.
+ * Daftar transaksi, tenant, dan pengunjung TIDAK lagi dikirim di sini —
+ * masing-masing punya endpoint sendiri yang dipanggil saat halamannya dibuka:
+ * GET /api/admin/transactions, GET /api/admin/tenants, GET /api/admin/visitors.
+ * Dashboard hanya menerima angka supaya payload tetap kecil dan cepat.
  */
 export async function GET() {
   const auth = await requireRole("admin");
   if (!auth.ok) return auth.response;
 
-  const [summaryRows, recentRows, tenantRows, productTenantRows, settingRows, visitors, productSales] =
+  const [summaryRows, recentRows, tenantCountRows, settingRows, visitors, productSales] =
     await Promise.all([
       // Ringkasan dihitung di SQL — satu baris hasil, berapa pun panjang tabel.
       db.execute(sql`
@@ -183,24 +125,48 @@ export async function GET() {
           .orderBy(desc(tenantTransactions.createdAt), desc(tenantTransactions.id))
           .limit(5),
       )).then((rowsByDay) => rowsByDay.flat()),
+      // Jumlah tenant (aktif & total) sebagai angka — daftar tenant sendiri
+      // diambil halaman Tenants lewat GET /api/admin/tenants.
       db
-        .select({ tenant: tenants, username: users.username })
-        .from(tenants)
-        .leftJoin(users, eq(tenants.userId, users.id))
-        .orderBy(asc(tenants.code)),
-      db.selectDistinct({ tenantId: products.tenantId }).from(products),
+        .select({
+          total: sql`CAST(COUNT(*) AS integer)`,
+          active: sql`CAST(COUNT(*) FILTER (WHERE ${tenants.status} = 'aktif') AS integer)`,
+        })
+        .from(tenants),
       db.select().from(settings).limit(1),
       fetchVisitors(),
       fetchProductSales(),
     ]);
 
-  const tenantsWithProducts = new Set(productTenantRows.map((row) => row.tenantId));
   const summary = toCashflowSummary(
     (summaryRows as unknown as CashflowSummaryRow[])[0],
   );
+  const settingsRow = settingRows[0] ? toSettings(settingRows[0]) : undefined;
+
+  // Jumlah pengunjung per hari acara (kartu "Total Pengunjung" di dashboard
+  // mengikuti filter hari). "Semua Hari" = pengunjung yang check-in pada
+  // salah satu hari acara — sama dengan perilaku lamanya.
+  const eventDates = new Set([
+    settingsRow?.eventDayOneDate ?? "2027-01-07",
+    settingsRow?.eventDayTwoDate ?? "2027-01-08",
+  ]);
+  const visitorCounts: Record<string, number> = {};
+  let totalVisitorCount = 0;
+  for (const visitor of visitors) {
+    const date = wibDateKey(visitor.checkedInAt);
+    if (!eventDates.has(date)) continue;
+    visitorCounts[date] = (visitorCounts[date] ?? 0) + 1;
+    totalVisitorCount += 1;
+  }
 
   return Response.json({
     summary,
+    metrics: {
+      totalTenantCount: Number(tenantCountRows[0]?.total ?? 0),
+      activeTenantCount: Number(tenantCountRows[0]?.active ?? 0),
+      totalVisitorCount,
+      visitorCounts,
+    },
     recentTransactions: recentRows.map((row) =>
       toTransaction(
         row.tx,
@@ -209,11 +175,7 @@ export async function GET() {
         row.tenantCluster ?? formatBusinessCategory(row.tenantBusinessCategory),
       ),
     ),
-    tenants: tenantRows.map((row) =>
-      toTenant(row.tenant, row.username, tenantsWithProducts.has(row.tenant.id)),
-    ),
-    visitors,
     productSales,
-    settings: settingRows[0] ? toSettings(settingRows[0]) : undefined,
+    settings: settingsRow,
   });
 }
