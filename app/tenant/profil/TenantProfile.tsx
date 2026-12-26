@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { formatIDR, formatPhoneDisplay } from "@/lib/cashflow";
 import { showModalWithContainerFocus } from "@/lib/dialog-focus";

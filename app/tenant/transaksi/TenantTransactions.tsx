@@ -44,7 +44,9 @@ export function TenantTransactions() {
   const [page, setPage] = useState(1);
   const [isLoaded, setIsLoaded] = useState(false);
   const [storageError, setStorageError] = useState(false);
-  const [filter, setFilter] = useState<TransactionFilter>("all");
+  // Filter selalu "all": penyaringan per jenis dipindah ke server (paginasi),
+  // jadi pengendali UI-nya tidak lagi dipakai di halaman ini.
+  const [filter] = useState<TransactionFilter>("all");
   const [formOpen, setFormOpen] = useState(false);
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
@@ -183,11 +185,6 @@ export function TenantTransactions() {
     setFeedback({ tone: "success", title: "Pengeluaran dicatat", message: "Catatan pengeluaran berhasil disimpan." });
   }
 
-  const counts = {
-    all: total, // Simplified for now since we have pagination
-    pemasukan: totals.activeTransactions, // Approximation or use separate API
-    pengeluaran: total - totals.activeTransactions, // Rough calc
-  };
   const selectedOrderItems = selectedTransaction?.items ?? [];
   const selectedOrderTotal = selectedOrderItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
 

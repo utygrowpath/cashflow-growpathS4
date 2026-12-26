@@ -41,7 +41,7 @@ function NavigationIcon({ name }: { name: (typeof ITEMS)[number]["icon"] }) {
 
 export function TenantNavigation() {
   const pathname = usePathname();
-  const { data, storageError } = useTenantPreview();
+  const { storageError } = useTenantPreview();
   // Ref supaya efek polling (deps kosong) selalu melihat nilai terbaru.
   const storageErrorRef = useRef(storageError);
   useEffect(() => {

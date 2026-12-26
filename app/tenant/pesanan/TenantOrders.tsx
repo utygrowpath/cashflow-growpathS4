@@ -70,9 +70,8 @@ export function TenantOrders() {
   const detailDialogRef = useRef<HTMLDialogElement>(null);
   const rejectDialogRef = useRef<HTMLDialogElement>(null);
 
-  const fetchOrders = useMemo(() => {
-    let cancelled = false;
-    return async () => {
+  useEffect(() => {
+    async function fetchOrders() {
       try {
         const response = await fetch("/api/tenant/orders", {
           cache: "no-store",
@@ -80,8 +79,7 @@ export function TenantOrders() {
         });
         if (!response.ok) throw new Error("Gagal memuat pesanan.");
         const body = (await response.json()) as { orders?: TenantOrder[]; counts?: Record<string, number> };
-        if (cancelled) return;
-        
+
         const rows = Array.isArray(body.orders) ? body.orders : [];
         setOrders(rows);
         setCounts({
@@ -93,16 +91,14 @@ export function TenantOrders() {
         setIsLoaded(true);
         setStorageError(false);
       } catch {
-        if (!cancelled) setStorageError(true);
+        setStorageError(true);
       }
-    };
-  }, []);
+    }
 
-  useEffect(() => {
     void fetchOrders();
     const timer = setInterval(() => void fetchOrders(), 10000);
     return () => clearInterval(timer);
-  }, [fetchOrders, refreshKey]);
+  }, [refreshKey]);
 
   useEffect(() => {
     const dialog = detailDialogRef.current;
