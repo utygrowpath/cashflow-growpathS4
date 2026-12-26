@@ -34,7 +34,9 @@ export default function VisitorsPage() {
   const [visitorsLoaded, setVisitorsLoaded] = useState(false);
 
   useEffect(() => {
-    if (hideData) return;
+    // Tunggu bootstrap supaya fetch jalan sekali setelah settings final
+    // (mount efek dua kali di dev Strict Mode tidak lagi memicu request).
+    if (!isLoaded || hideData) return;
     let cancelled = false;
     fetch("/api/admin/visitors", { cache: "no-store", credentials: "same-origin" })
       .then(async (response) => {
@@ -55,7 +57,7 @@ export default function VisitorsPage() {
     return () => {
       cancelled = true;
     };
-  }, [hideData]);
+  }, [isLoaded, hideData]);
 
   const [selectedEventDay, setSelectedEventDay] = useState<1 | 2>(1);
   const [startHour, setStartHour] = useState("08:00");

@@ -55,7 +55,10 @@ export default function TenantsPage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (hideData) return;
+    // Tunggu bootstrap: selain settings (mode sembunyikan data) sudah final,
+    // Strict Mode melakukan mount dua kali di dev — jadi fetch jalan tepat
+    // satu kali setelah isLoaded berubah, bukan dua.
+    if (!isLoaded || hideData) return;
     let cancelled = false;
     fetch("/api/admin/tenants", { cache: "no-store", credentials: "same-origin" })
       .then(async (response) => {
@@ -77,7 +80,7 @@ export default function TenantsPage() {
     return () => {
       cancelled = true;
     };
-  }, [hideData, reloadKey]);
+  }, [isLoaded, hideData, reloadKey]);
 
   const visibleTenants = useMemo(
     () => (hideData ? [] : [...tenants].sort((left, right) => {

@@ -120,7 +120,9 @@ export default function TransactionsPage() {
     : allTotal;
 
   useEffect(() => {
-    if (hideData) {
+    // Tunggu bootstrap supaya tidak ada request saat halaman masih menampilkan
+    // skeleton (dan tidak sama sekali di mode sembunyikan data).
+    if (!isLoaded || hideData) {
       return;
     }
     let cancelled = false;
@@ -174,6 +176,7 @@ export default function TransactionsPage() {
       window.clearTimeout(timer);
     };
   }, [
+    isLoaded,
     page,
     reloadKey,
     hideData,

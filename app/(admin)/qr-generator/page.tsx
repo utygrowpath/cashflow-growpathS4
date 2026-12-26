@@ -36,7 +36,9 @@ export default function QrGeneratorPage() {
   const [tenantsLoaded, setTenantsLoaded] = useState(false);
 
   useEffect(() => {
-    if (hideData) return;
+    // Tunggu bootstrap supaya fetch jalan sekali setelah settings final
+    // (mount efek dua kali di dev Strict Mode tidak lagi memicu request).
+    if (!isLoaded || hideData) return;
     let cancelled = false;
     fetch("/api/admin/tenants", { cache: "no-store", credentials: "same-origin" })
       .then(async (response) => {
@@ -57,7 +59,7 @@ export default function QrGeneratorPage() {
     return () => {
       cancelled = true;
     };
-  }, [hideData]);
+  }, [isLoaded, hideData]);
 
   const visibleTenants = useMemo(
     () => (hideData ? [] : tenants),

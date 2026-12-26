@@ -41,7 +41,10 @@ export default function AnalyticsPage() {
 
   // Performa kategori usaha dihitung di server (SQL) — di sini hanya menariknya.
   useEffect(() => {
-    if (hideData) return;
+    // Tunggu bootstrap: tanggal acara dari settings ikut menentukan key
+    // request, jadi fetch jalan sekali dengan tanggal yang benar (bukan dua
+    // kali: placeholder dulu, lalu tanggal asli).
+    if (!isLoaded || hideData) return;
     let cancelled = false;
     fetch(`/api/admin/analytics/categories?day=${selectedDay}`, { cache: "no-store", credentials: "same-origin" })
       .then(async (response) => {
@@ -63,13 +66,15 @@ export default function AnalyticsPage() {
     return () => {
       cancelled = true;
     };
-  }, [categoryRequestKey, hideData, selectedDay]);
+  }, [isLoaded, categoryRequestKey, hideData, selectedDay]);
 
   // Ringkasan & perbandingan harian juga dihitung di server (SQL) — browser
   // tidak lagi menyaring ribuan transaksi untuk angka-angka ini.
   const [overview, setOverview] = useState<OverviewDay[] | null>(null);
   useEffect(() => {
-    if (hideData) return;
+    // Tunggu bootstrap supaya tanggal acara sudah final (satu fetch, bukan
+    // dua: placeholder lalu tanggal asli).
+    if (!isLoaded || hideData) return;
     let cancelled = false;
     fetch("/api/admin/analytics/overview", { cache: "no-store", credentials: "same-origin" })
       .then(async (response) => {
@@ -85,7 +90,7 @@ export default function AnalyticsPage() {
     return () => {
       cancelled = true;
     };
-  }, [hideData, settings.eventDayOneDate, settings.eventDayTwoDate]);
+  }, [isLoaded, hideData, settings.eventDayOneDate, settings.eventDayTwoDate]);
 
   const summary = useMemo(() => {
     const zero = calculateSummary([]);

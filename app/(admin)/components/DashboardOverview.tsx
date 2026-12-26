@@ -173,7 +173,9 @@ export function DashboardOverview() {
   // Grafik per jam dihitung di SQL — browser hanya menarik bucket-nya.
   const [overview, setOverview] = useState<OverviewDay[] | null>(null);
   useEffect(() => {
-    if (hideData) return;
+    // Tunggu bootstrap supaya tanggal acara sudah final — tanpa ini grafik
+    // sempat menarik data dengan tanggal placeholder lalu menarik ulang.
+    if (!store.isLoaded || hideData) return;
     let cancelled = false;
     fetch("/api/admin/analytics/overview", { cache: "no-store", credentials: "same-origin" })
       .then(async (response) => {
@@ -190,7 +192,7 @@ export function DashboardOverview() {
     return () => {
       cancelled = true;
     };
-  }, [hideData, store.settings.eventDayOneDate, store.settings.eventDayTwoDate]);
+  }, [store.isLoaded, hideData, store.settings.eventDayOneDate, store.settings.eventDayTwoDate]);
 
   const baseMetrics = useMemo(() => {
     if (hideData) {
