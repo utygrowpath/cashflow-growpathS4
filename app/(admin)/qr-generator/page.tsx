@@ -11,6 +11,190 @@ interface QrMatrix {
   cells: { r: number; c: number }[];
 }
 
+const A4_WIDTH_PX = 2480;
+const A4_HEIGHT_PX = 3508;
+const PRINT_DPI = 300;
+
+function tenantNumberLabel(tenant: Tenant | null | undefined): string {
+  return tenant?.tenantNumber == null
+    ? "No. Tenant Belum Ditentukan"
+    : `No. Tenant ${tenant.tenantNumber}`;
+}
+
+function crc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function readUint32(bytes: Uint8Array, offset: number): number {
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(offset);
+}
+
+function writeUint16(view: DataView, offset: number, value: number) {
+  view.setUint16(offset, value, true);
+}
+
+function writeUint32(view: DataView, offset: number, value: number) {
+  view.setUint32(offset, value, true);
+}
+
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
+async function canvasToA4Png(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("PNG tidak berhasil dibuat.");
+
+  const png = new Uint8Array(await blob.arrayBuffer());
+  const headerChunkLength = readUint32(png, 8);
+  if (headerChunkLength !== 13 || String.fromCharCode(...png.subarray(12, 16)) !== "IHDR") {
+    throw new Error("Format PNG tidak valid.");
+  }
+
+  const pixelsPerMeter = Math.round(PRINT_DPI / 0.0254);
+  const physicalData = new Uint8Array(9);
+  const physicalView = new DataView(physicalData.buffer);
+  physicalView.setUint32(0, pixelsPerMeter);
+  physicalView.setUint32(4, pixelsPerMeter);
+  physicalData[8] = 1;
+
+  const chunk = new Uint8Array(21);
+  const chunkView = new DataView(chunk.buffer);
+  chunkView.setUint32(0, physicalData.length);
+  chunk.set([0x70, 0x48, 0x59, 0x73], 4);
+  chunk.set(physicalData, 8);
+  chunkView.setUint32(17, crc32(chunk.subarray(4, 17)));
+
+  const insertAt = 8 + 12 + headerChunkLength;
+  const result = new Uint8Array(png.length + chunk.length);
+  result.set(png.subarray(0, insertAt));
+  result.set(chunk, insertAt);
+  result.set(png.subarray(insertAt), insertAt + chunk.length);
+  return result;
+}
+
+function createZip(files: { name: string; data: Uint8Array }[]): Blob {
+  const encoder = new TextEncoder();
+  const localParts: Uint8Array[] = [];
+  const centralParts: Uint8Array[] = [];
+  let localOffset = 0;
+
+  for (const file of files) {
+    const name = encoder.encode(file.name);
+    const checksum = crc32(file.data);
+    const local = new Uint8Array(30 + name.length);
+    const localView = new DataView(local.buffer);
+    writeUint32(localView, 0, 0x04034b50);
+    writeUint16(localView, 4, 20);
+    writeUint16(localView, 6, 0x0800);
+    writeUint16(localView, 8, 0);
+    writeUint32(localView, 14, checksum);
+    writeUint32(localView, 18, file.data.length);
+    writeUint32(localView, 22, file.data.length);
+    writeUint16(localView, 26, name.length);
+    local.set(name, 30);
+    localParts.push(local, file.data);
+
+    const central = new Uint8Array(46 + name.length);
+    const centralView = new DataView(central.buffer);
+    writeUint32(centralView, 0, 0x02014b50);
+    writeUint16(centralView, 4, 20);
+    writeUint16(centralView, 6, 20);
+    writeUint16(centralView, 8, 0x0800);
+    writeUint16(centralView, 10, 0);
+    writeUint32(centralView, 16, checksum);
+    writeUint32(centralView, 20, file.data.length);
+    writeUint32(centralView, 24, file.data.length);
+    writeUint16(centralView, 28, name.length);
+    writeUint32(centralView, 42, localOffset);
+    central.set(name, 46);
+    centralParts.push(central);
+    localOffset += local.length + file.data.length;
+  }
+
+  const centralSize = centralParts.reduce((total, part) => total + part.length, 0);
+  const end = new Uint8Array(22);
+  const endView = new DataView(end.buffer);
+  writeUint32(endView, 0, 0x06054b50);
+  writeUint16(endView, 8, files.length);
+  writeUint16(endView, 10, files.length);
+  writeUint32(endView, 12, centralSize);
+  writeUint32(endView, 16, localOffset);
+
+  return new Blob(
+    [...localParts, ...centralParts, end].map(toArrayBuffer),
+    { type: "application/zip" },
+  );
+}
+
+async function createTenantA4Png(tenant: Tenant, origin: string): Promise<Uint8Array> {
+  const canvas = document.createElement("canvas");
+  canvas.width = A4_WIDTH_PX;
+  canvas.height = A4_HEIGHT_PX;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas tidak tersedia.");
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, A4_WIDTH_PX, A4_HEIGHT_PX);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  ctx.fillStyle = "#8D493A";
+  ctx.font = "600 76px Arial, sans-serif";
+  ctx.fillText("SCAN UNTUK PESAN", A4_WIDTH_PX / 2, 350);
+
+  ctx.fillStyle = "#2B4869";
+  let tenantFontSize = 100;
+  ctx.font = `700 ${tenantFontSize}px Arial, sans-serif`;
+  while (ctx.measureText(tenant.name).width > A4_WIDTH_PX - 240 && tenantFontSize > 48) {
+    tenantFontSize -= 4;
+    ctx.font = `700 ${tenantFontSize}px Arial, sans-serif`;
+  }
+  ctx.fillText(tenant.name, A4_WIDTH_PX / 2, 520, A4_WIDTH_PX - 240);
+
+  ctx.fillStyle = "#625B54";
+  ctx.font = "500 52px Arial, sans-serif";
+  ctx.fillText(tenant.cluster || "", A4_WIDTH_PX / 2, 650, A4_WIDTH_PX - 240);
+
+  const url = `${origin}/public/${tenant.slug}`;
+  const qrCanvas = document.createElement("canvas");
+  await QRCode.toCanvas(qrCanvas, url, {
+    width: 1800,
+    margin: 4,
+    errorCorrectionLevel: "M",
+    color: { dark: "#1B365D", light: "#FFFFFF" },
+  });
+  ctx.drawImage(qrCanvas, (A4_WIDTH_PX - 1800) / 2, 800, 1800, 1800);
+
+  ctx.fillStyle = "#2B4869";
+  ctx.font = "700 64px Arial, sans-serif";
+  ctx.fillText(tenantNumberLabel(tenant), A4_WIDTH_PX / 2, 2730, A4_WIDTH_PX - 200);
+
+  return canvasToA4Png(canvas);
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function safeFilename(value: string): string {
+  return value.normalize("NFKD").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-|-$/g, "") || "tenant";
+}
+
 function createScannableQrMatrix(payload: string): QrMatrix {
   const qr = QRCode.create(payload, { errorCorrectionLevel: "M" });
   const size = qr.modules.size;
@@ -68,9 +252,10 @@ export default function QrGeneratorPage() {
 
   const [selectedTenantId, setSelectedTenantId] = useState<string>("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [origin, setOrigin] = useState("https://growpath.uty.ac.id");
+  const [origin, setOrigin] = useState("https://cashflow.utygrowpath.my.id");
   const [copied, setCopied] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState<string | null>(null);
+  const [isDownloading, setIsDownloading] = useState(false);
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => {
@@ -104,57 +289,37 @@ export default function QrGeneratorPage() {
   }
 
   async function handleDownloadPng() {
+    if (!selectedTenant || isDownloading) return;
+    setIsDownloading(true);
     try {
-      const qrDataUrl = await QRCode.toDataURL(menuUrl, {
-        width: 560,
-        margin: 1,
-        color: {
-          dark: "#1B365D",
-          light: "#FFFFFF",
-        },
-      });
-
-      const qrImage = new window.Image();
-      qrImage.src = qrDataUrl;
-      await new Promise<void>((resolve, reject) => {
-        qrImage.onload = () => resolve();
-        qrImage.onerror = () => reject(new Error("Failed to load QR image"));
-      });
-
-      const canvas = document.createElement("canvas");
-      canvas.width = 720;
-      canvas.height = 820;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Canvas context unavailable");
-
-      // Background
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Header: SCAN UNTUK PESAN
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#A44A3F";
-      ctx.font = "bold 24px sans-serif";
-      ctx.fillText("SCAN UNTUK PESAN", canvas.width / 2, 72);
-
-      // Tenant Name
-      ctx.fillStyle = "#1B365D";
-      ctx.font = "bold 36px sans-serif";
-      ctx.fillText(selectedTenant?.name ?? "Tenant Expo", canvas.width / 2, 122);
-
-      // QR Code
-      const qrSize = 560;
-      const qrX = (canvas.width - qrSize) / 2;
-      const qrY = 165;
-      ctx.drawImage(qrImage, qrX, qrY, qrSize, qrSize);
-
-      const link = document.createElement("a");
-      link.href = canvas.toDataURL("image/png");
-      link.download = `qr-menu-${tenantSlug}.png`;
-      link.click();
-      setDownloadStatus(`QR Menu ${selectedTenant?.name ?? tenantSlug} berhasil diunduh.`);
+      const png = await createTenantA4Png(selectedTenant, origin);
+      downloadBlob(new Blob([toArrayBuffer(png)], { type: "image/png" }), `qr-menu-${safeFilename(selectedTenant.slug)}-A4.png`);
+      setDownloadStatus(`QR Menu ${selectedTenant.name} berhasil diunduh.`);
     } catch {
       setDownloadStatus("Gagal mengunduh QR code.");
+    } finally {
+      setIsDownloading(false);
+    }
+  }
+
+  async function handleDownloadAllPng() {
+    if (visibleTenants.length === 0 || isDownloading) return;
+    setIsDownloading(true);
+    const files: { name: string; data: Uint8Array }[] = [];
+    try {
+      for (const [index, tenant] of visibleTenants.entries()) {
+        setDownloadStatus(`Membuat QR ${index + 1} dari ${visibleTenants.length}: ${tenant.name}`);
+        files.push({
+          name: `qr-menu-${safeFilename(tenant.slug)}-A4.png`,
+          data: await createTenantA4Png(tenant, origin),
+        });
+      }
+      downloadBlob(createZip(files), "semua-qr-menu-A4.zip");
+      setDownloadStatus(`${files.length} QR berhasil diunduh dalam ZIP.`);
+    } catch {
+      setDownloadStatus("Gagal membuat semua QR. Coba unduh kembali.");
+    } finally {
+      setIsDownloading(false);
     }
   }
 
@@ -325,9 +490,18 @@ export default function QrGeneratorPage() {
                 <button
                   type="button"
                   onClick={handleDownloadPng}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-royal-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-royal-navy-hover cursor-pointer"
+                  disabled={isDownloading}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-royal-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-royal-navy-hover disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                 >
-                  Unduh QR (PNG)
+                  {isDownloading ? "Menyiapkan PNG…" : "Unduh QR (PNG)"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadAllPng}
+                  disabled={isDownloading || visibleTenants.length === 0}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-royal-navy bg-white px-4 text-sm font-semibold text-royal-navy transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                >
+                  {isDownloading ? "Memproses semua QR…" : "Unduh Semua QR (ZIP)"}
                 </button>
                 <Link
                   href={menuPath}
@@ -339,7 +513,7 @@ export default function QrGeneratorPage() {
               </div>
 
               {downloadStatus && (
-                <p className="text-xs font-medium text-royal-navy">
+                <p role="status" aria-live="polite" className="text-xs font-medium text-royal-navy">
                   {downloadStatus}
                 </p>
               )}
@@ -381,7 +555,11 @@ export default function QrGeneratorPage() {
               </svg>
             </div>
 
-            <p className="mt-3 font-mono text-[11px] text-descriptive">
+            <p className="mt-3 text-sm font-bold text-royal-navy">
+              {tenantNumberLabel(selectedTenant)}
+            </p>
+
+            <p className="mt-2 break-all font-mono text-[11px] text-descriptive">
               {menuPath}
             </p>
           </div>
