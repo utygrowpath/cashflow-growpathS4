@@ -111,6 +111,9 @@ export default function TenantsPage() {
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState<TenantStatus>("aktif");
   const [tenantNumber, setTenantNumber] = useState("");
+  const [eventDay, setEventDay] = useState<"" | "1" | "2">("");
+  const [eventDayOpen, setEventDayOpen] = useState(false);
+  const [activeEventDayIndex, setActiveEventDayIndex] = useState(0);
   const [tenantTypeOpen, setTenantTypeOpen] = useState(false);
   const [activeTenantTypeIndex, setActiveTenantTypeIndex] = useState(0);
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -167,6 +170,7 @@ export default function TenantsPage() {
     setCategoryOpen(false);
     setStatus("aktif");
     setTenantNumber("");
+    setEventDay("");
     setContact("");
     setFormError(null);
   }
@@ -190,6 +194,7 @@ export default function TenantsPage() {
     setActiveCategoryIndex(Math.max(0, CLUSTERS.indexOf(tenant.cluster as (typeof CLUSTERS)[number])));
     setStatus(tenant.status);
     setTenantNumber(tenant.tenantNumber == null ? "" : String(tenant.tenantNumber));
+    setEventDay(tenant.eventDay === 1 ? "1" : tenant.eventDay === 2 ? "2" : "");
     setContact(tenant.contact === "-" ? "" : tenant.contact);
     setFormError(null);
     setIsModalOpen(true);
@@ -222,15 +227,25 @@ export default function TenantsPage() {
       return;
     }
     const parsedTenantNumber = tenantNumber.trim() ? Number(tenantNumber) : null;
+    const parsedEventDay = eventDay === "1" ? 1 : eventDay === "2" ? 2 : null;
     if (parsedTenantNumber !== null && (!Number.isSafeInteger(parsedTenantNumber) || parsedTenantNumber < 1)) {
       setFormError("Nomor tenant harus berupa bilangan bulat positif.");
       return;
     }
     if (
       parsedTenantNumber !== null &&
-      tenants.some((tenant) => tenant.tenantNumber === parsedTenantNumber && tenant.id !== editingTenantId)
+      tenants.some(
+        (tenant) =>
+          (tenant.eventDay ?? null) === parsedEventDay &&
+          tenant.tenantNumber === parsedTenantNumber &&
+          tenant.id !== editingTenantId
+      )
     ) {
-      setFormError("Nomor tenant sudah dipakai tenant lain.");
+      setFormError(
+        parsedEventDay
+          ? `Nomor tenant ${parsedTenantNumber} sudah dipakai di Day ${parsedEventDay}.`
+          : "Nomor tenant sudah dipakai tenant lain."
+      );
       return;
     }
 
@@ -246,6 +261,7 @@ export default function TenantsPage() {
           name: name.trim(),
           cluster: category.trim(),
           tenantNumber: parsedTenantNumber,
+          eventDay: parsedEventDay,
           status,
           contact: contact.trim() || "-",
         });
@@ -254,6 +270,7 @@ export default function TenantsPage() {
         const tenant = await addAdminTenant({
           boothCode: "",
           tenantNumber: parsedTenantNumber,
+          eventDay: parsedEventDay,
           tenantType,
           username: username.trim() || undefined,
           npm: tenantType === "kwu" ? npm.trim() : undefined,
@@ -503,7 +520,16 @@ export default function TenantsPage() {
                         : "Belum ditentukan"}
                     </td>
                     <td className="px-4 py-3.5 font-medium text-charcoal">
-                      {tenant.tenantNumber == null ? "Belum ditentukan" : formatTenantNumber(tenant.tenantNumber)}
+                      <p>
+                        {tenant.tenantNumber == null
+                          ? "Belum ditentukan"
+                          : formatTenantNumber(tenant.tenantNumber)}
+                      </p>
+                      {tenant.eventDay ? (
+                        <span className="mt-1 inline-flex items-center rounded-full border border-royal-navy/20 bg-royal-navy/10 px-2 py-0.5 text-[11px] font-medium text-royal-navy">
+                          Day {tenant.eventDay}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3.5 text-charcoal">
                       <p className="font-medium">{tenant.picName}</p>
@@ -647,6 +673,77 @@ export default function TenantsPage() {
                     placeholder="Belum ditentukan"
                     className="w-full rounded-xl border border-warm-border px-3 py-2 text-sm text-charcoal focus:border-royal-navy focus:outline-none"
                   />
+                </div>
+                <div>
+                  <label htmlFor="tenant-event-day" className="mb-1 block text-xs font-medium text-charcoal">Hari Pelaksanaan</label>
+                  <div className="relative">
+                    <button
+                      id="tenant-event-day"
+                      type="button"
+                      aria-haspopup="listbox"
+                      aria-expanded={eventDayOpen}
+                      onClick={() => {
+                        const idx = ["", "1", "2"].indexOf(eventDay);
+                        setActiveEventDayIndex(Math.max(0, idx));
+                        setEventDayOpen((prev) => !prev);
+                        setTenantTypeOpen(false);
+                        setCategoryOpen(false);
+                        setStatusOpen(false);
+                      }}
+                      className="flex h-10 w-full items-center justify-between rounded-xl border border-warm-border bg-soft-ivory pl-3 pr-0 text-left text-sm transition-colors hover:border-royal-navy cursor-pointer"
+                    >
+                      <span className={eventDay ? "text-charcoal" : "text-descriptive"}>
+                        {eventDay === "1"
+                          ? "Day 1"
+                          : eventDay === "2"
+                            ? "Day 2"
+                            : "Belum dijadwalkan"}
+                      </span>
+                      <span aria-hidden="true" className="flex h-10 w-9 shrink-0 items-center justify-center rounded-r-[11px] border-l border-warm-border bg-warm-cream text-royal-navy">
+                        <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                          <path d={eventDayOpen ? "m5 12.5 5-5 5 5" : "m5 7.5 5 5 5-5"} />
+                        </svg>
+                      </span>
+                    </button>
+                    {eventDayOpen && (
+                      <div
+                        role="listbox"
+                        aria-labelledby="tenant-event-day"
+                        className="absolute inset-x-0 top-full z-30 mt-1.5 space-y-1 rounded-xl border border-warm-border bg-soft-ivory p-1.5 shadow-lg"
+                      >
+                        {(
+                          [
+                            { value: "", label: "Belum dijadwalkan" },
+                            { value: "1", label: "Day 1" },
+                            { value: "2", label: "Day 2" },
+                          ] as const
+                        ).map((option, index) => {
+                          const selected = eventDay === option.value;
+                          const isActive = activeEventDayIndex === index;
+                          return (
+                            <div
+                              key={option.value || "none"}
+                              role="option"
+                              aria-selected={selected}
+                              onMouseEnter={() => setActiveEventDayIndex(index)}
+                              onClick={() => {
+                                setEventDay(option.value);
+                                setEventDayOpen(false);
+                              }}
+                              className={`flex min-h-9 cursor-pointer items-center justify-between rounded-lg px-3 text-sm transition-colors ${
+                                isActive
+                                  ? "bg-royal-navy text-white"
+                                  : "text-charcoal hover:bg-warm-cream"
+                              }`}
+                            >
+                              <span>{option.label}</span>
+                              {selected && <span aria-hidden="true" className="font-semibold">✓</span>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <div>
                   <label htmlFor="tenant-type" className="mb-1 block text-xs font-medium text-charcoal">Jenis Tenant</label>
@@ -1029,6 +1126,12 @@ export default function TenantsPage() {
                 <dt className="text-xs text-descriptive">No. Tenant</dt>
                 <dd className="mt-0.5 font-medium text-charcoal">
                   {formatTenantNumber(detailTenant.tenantNumber)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-descriptive">Hari Pelaksanaan</dt>
+                <dd className="mt-0.5 font-medium text-charcoal">
+                  {detailTenant.eventDay ? `Day ${detailTenant.eventDay}` : "Belum Dijadwalkan"}
                 </dd>
               </div>
               <div>

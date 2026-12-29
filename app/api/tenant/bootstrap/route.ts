@@ -44,6 +44,7 @@ export async function GET() {
     booth: tenant.boothCode ?? "",
     status: tenant.status,
     tenantNumber: tenant.tenantNumber ?? null,
+    eventDay: tenant.eventDay ?? null,
     email: auth.user.email,
     phone: tenant.phone ?? "",
     businessCategory: tenant.businessCategory ?? "",

@@ -267,6 +267,7 @@ export function TenantProfile() {
           <dl className="mt-3 space-y-3">
             <ProfileRow icon="business" label="Nama Usaha" value={data.tenantName || "-"} />
             <ProfileRow icon="business" label="No. Tenant" value={formatTenantNumber(data.tenantNumber)} />
+            <ProfileRow icon="date" label="Hari Pelaksanaan" value={data.eventDay ? `Day ${data.eventDay}` : "Belum dijadwalkan"} />
             <ProfileRow icon="phone" label="Telepon" value={formatPhoneDisplay(data.phone)} />
             <ProfileRow icon="business" label="Kategori Usaha" value={formatBusinessCategory(data.businessCategory)} />
             <ProfileRow icon="date" label="Bergabung Sejak" value={joinedLabel} />

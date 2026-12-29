@@ -22,6 +22,8 @@ import { formatEventDate } from "@/lib/event-time";
 import { TransactionFormModal } from "@/app/(admin)/components/TransactionFormModal";
 import { EventDaySelect } from "@/app/(admin)/components/EventDaySelect";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
+import { useUmkmRecapStore } from "@/app/(admin)/lib/umkm-recap-store";
+import { calculateUmkmSummary } from "@/lib/umkm-recap";
 
 interface HourlyBucket {
   label: string;
@@ -158,6 +160,7 @@ function MetricIcon({
 
 export function DashboardOverview() {
   const store = useAdminStore();
+  const umkmStore = useUmkmRecapStore();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isTopProductsOpen, setIsTopProductsOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -228,6 +231,16 @@ export function DashboardOverview() {
     ? overview ?? []
     : (overview ?? []).filter((entry) => entry.day === selectedEventDay), [overview, selectedEventDay]);
 
+  const umkmSummary = useMemo(() => {
+    if (hideData) {
+      return calculateUmkmSummary([]);
+    }
+    const filtered = selectedEventDay === "all"
+      ? umkmStore.recaps
+      : umkmStore.recaps.filter((recap) => recap.eventDay === selectedEventDay);
+    return calculateUmkmSummary(filtered);
+  }, [hideData, umkmStore.recaps, selectedEventDay]);
+
   const metrics = useMemo(() => {
     if (hideData) return baseMetrics;
     const summaries = selectedDays.map((entry) => entry.summary);
@@ -251,6 +264,10 @@ export function DashboardOverview() {
         : store.metrics.visitorCounts[selectedDate] ?? 0,
     };
   }, [baseMetrics, hideData, selectedDays, selectedEventDay, store.metrics, store.settings.eventDayOneDate, store.settings.eventDayTwoDate]);
+
+  const combinedBalance = metrics.currentBalance + umkmSummary.netBalance;
+  const combinedIncome = metrics.totalIncome + umkmSummary.totalIncome;
+  const combinedExpense = metrics.totalExpense + umkmSummary.totalExpense;
 
   const hourlyBuckets = useMemo<HourlyBucket[]>(() => {
     if (hideData || !overview) return [];
@@ -407,7 +424,11 @@ export function DashboardOverview() {
             Total Pendapatan Bersih
           </p>
           <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-white">
-            {formatIDR(metrics.currentBalance)}
+            {formatIDR(combinedBalance)}
+          </p>
+          <p className="mt-2 text-[11px] tabular-nums text-white/75">
+            KWU: {formatIDR(metrics.currentBalance)} | UMKM:{" "}
+            {formatIDR(umkmSummary.netBalance)}
           </p>
         </article>
 
@@ -420,7 +441,11 @@ export function DashboardOverview() {
           </div>
           <p className="mt-4 text-xs font-medium text-white/85">Pemasukan</p>
           <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-white">
-            {formatIDR(metrics.totalIncome)}
+            {formatIDR(combinedIncome)}
+          </p>
+          <p className="mt-2 text-[11px] tabular-nums text-white/75">
+            KWU: {formatIDR(metrics.totalIncome)} | UMKM:{" "}
+            {formatIDR(umkmSummary.totalIncome)}
           </p>
         </article>
 
@@ -433,7 +458,11 @@ export function DashboardOverview() {
           </div>
           <p className="mt-4 text-xs font-medium text-white/85">Pengeluaran</p>
           <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-white">
-            {formatIDR(metrics.totalExpense)}
+            {formatIDR(combinedExpense)}
+          </p>
+          <p className="mt-2 text-[11px] tabular-nums text-white/75">
+            KWU: {formatIDR(metrics.totalExpense)} | UMKM:{" "}
+            {formatIDR(umkmSummary.totalExpense)}
           </p>
         </article>
 
@@ -498,7 +527,9 @@ export function DashboardOverview() {
                 Tren Pendapatan &amp; Pengeluaran
               </h2>
               <p className="mt-0.5 text-xs text-descriptive">
-                {selectedEventDay === "all" ? "Perbandingan arus kas per jam pada semua hari acara." : `Perbandingan arus kas per jam, ${formatEventDate(selectedEventDay === 1 ? store.settings.eventDayOneDate : store.settings.eventDayTwoDate)}.`}
+                {selectedEventDay === "all"
+                  ? "Perbandingan arus kas per jam pada semua hari acara (Khusus Tenant KWU)."
+                  : `Perbandingan arus kas per jam, ${formatEventDate(selectedEventDay === 1 ? store.settings.eventDayOneDate : store.settings.eventDayTwoDate)} (Khusus Tenant KWU).`}
               </p>
             </div>
           </div>

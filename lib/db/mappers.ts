@@ -99,6 +99,7 @@ export function toTenant(
     id: row.code,
     slug: row.slug,
     tenantNumber: row.tenantNumber,
+    eventDay: row.eventDay ?? null,
     username: accountUsername ?? row.username ?? undefined,
     // Pendaftaran lewat /register belum mengisi booth; admin mengisinya
     // lewat data booth. Tampilkan kosong, jangan "-".

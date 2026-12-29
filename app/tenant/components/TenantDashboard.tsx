@@ -145,6 +145,12 @@ export function TenantDashboard() {
                 <p className="text-white/90">Selamat datang</p>
                 <span aria-hidden="true" className="text-white/70">|</span>
                 <p className="text-white">{formatTenantNumber(data.tenantNumber)}</p>
+                {data.eventDay ? (
+                  <>
+                    <span aria-hidden="true" className="text-white/70">|</span>
+                    <p className="text-white">Day {data.eventDay}</p>
+                  </>
+                ) : null}
               </div>
               <h1 id="welcome-title" className="mt-1 text-2xl font-semibold tracking-tight text-white">{data.tenantName}</h1>
               <p className="mt-1 text-sm text-white/90">{data.sellerName}</p>

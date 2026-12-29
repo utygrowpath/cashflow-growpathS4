@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   cancelAdminTransaction,
   useAdminStore,
@@ -11,6 +12,7 @@ import {
   type Transaction,
 } from "@/lib/cashflow";
 import { TransactionDetailModal } from "@/app/(admin)/components/TransactionDetailModal";
+import { UmkmRecapSection } from "@/app/(admin)/components/UmkmRecapSection";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
 import { CLUSTER_OPTIONS } from "@/lib/tenant";
 
@@ -43,7 +45,27 @@ function formatShortDate(iso: string): string {
   }).format(date);
 }
 
-export default function TransactionsPage() {
+type TransactionsTab = "kwu" | "umkm";
+
+function TransactionsPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeTab: TransactionsTab =
+    searchParams.get("tab") === "umkm" ? "umkm" : "kwu";
+
+  function handleTabChange(nextTab: TransactionsTab) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextTab === "umkm") {
+      params.set("tab", "umkm");
+    } else {
+      params.delete("tab");
+    }
+    const query = params.toString();
+    router.replace(query ? `/transactions?${query}` : "/transactions", {
+      scroll: false,
+    });
+  }
+
   const { isLoaded, summary: allSummary, metrics, settings } = useAdminStore();
 
   const [tenantSearch, setTenantSearch] = useState("");
@@ -124,7 +146,7 @@ export default function TransactionsPage() {
   useEffect(() => {
     // Tunggu bootstrap supaya tidak ada request saat halaman masih menampilkan
     // skeleton (dan tidak sama sekali di mode sembunyikan data).
-    if (!isLoaded || hideData) {
+    if (!isLoaded || hideData || activeTab !== "kwu") {
       return;
     }
     let cancelled = false;
@@ -179,6 +201,7 @@ export default function TransactionsPage() {
     };
   }, [
     isLoaded,
+    activeTab,
     page,
     pageSize,
     reloadKey,
@@ -230,10 +253,68 @@ export default function TransactionsPage() {
           Transactions
         </h1>
         <p className="mt-1 text-sm text-descriptive">
-          Kelola dan monitor semua transaksi tenant
+          Kelola dan monitor transaksi tenant sistem (KWU) serta rekap manual
+          tenant UMKM
         </p>
       </div>
 
+      {/* Tab Navigasi Internal Halaman */}
+      <div
+        role="tablist"
+        aria-label="Jenis transaksi"
+        className="flex flex-wrap gap-2 border-b border-warm-border pb-3"
+      >
+        <button
+          id="tab-kwu"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "kwu"}
+          aria-controls="panel-kwu"
+          onClick={() => handleTabChange("kwu")}
+          className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors ${
+            activeTab === "kwu"
+              ? "border-royal-navy bg-royal-navy text-white"
+              : "border-warm-border bg-soft-ivory text-charcoal hover:bg-warm-cream"
+          }`}
+        >
+          <span>Transaksi Sistem (KWU)</span>
+        </button>
+        <button
+          id="tab-umkm"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "umkm"}
+          aria-controls="panel-umkm"
+          onClick={() => handleTabChange("umkm")}
+          className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors ${
+            activeTab === "umkm"
+              ? "border-royal-navy bg-royal-navy text-white"
+              : "border-warm-border bg-soft-ivory text-charcoal hover:bg-warm-cream"
+          }`}
+        >
+          <span>Rekap Manual (UMKM)</span>
+        </button>
+      </div>
+
+      {activeTab === "umkm" ? (
+        <div
+          id="panel-umkm"
+          role="tabpanel"
+          aria-labelledby="tab-umkm"
+        >
+          <UmkmRecapSection
+            dayOneDate={settings.eventDayOneDate}
+            dayTwoDate={settings.eventDayTwoDate}
+            hideData={hideData}
+          />
+        </div>
+      ) : (
+        <div
+          id="panel-kwu"
+          role="tabpanel"
+          aria-labelledby="tab-kwu"
+          className="space-y-6"
+        >
       {feedback && (
         <div
           role="status"
@@ -725,6 +806,16 @@ export default function TransactionsPage() {
           onCancelTransaction={handleCancelTransaction}
         />
       )}
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function TransactionsPage() {
+  return (
+    <Suspense fallback={<RoleLoadingSkeleton layout="table" label="Data transaksi" />}>
+      <TransactionsPageContent />
+    </Suspense>
   );
 }

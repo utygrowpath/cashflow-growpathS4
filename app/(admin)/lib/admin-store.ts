@@ -12,6 +12,7 @@ export interface Tenant {
   slug: string;
   boothCode: string;
   tenantNumber?: number | null;
+  eventDay?: number | null;
   tenantType?: TenantType;
   username?: string;
   npm?: string;

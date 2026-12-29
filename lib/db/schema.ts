@@ -87,6 +87,7 @@ export const tenants = pgTable(
     npm: text("npm"),
     prodi: text("prodi"),
     tenantNumber: integer("tenant_number"),
+    eventDay: integer("event_day"),
     boothCode: text("booth_code").unique(),
     slug: text("slug").notNull().unique(),
     feeAmount: bigint("fee_amount", { mode: "number" }).notNull().default(0),
@@ -97,7 +98,10 @@ export const tenants = pgTable(
   },
   (t) => [
     index("idx_tenants_status").on(t.status),
-    uniqueIndex("tenants_tenant_number_unique").on(t.tenantNumber),
+    uniqueIndex("tenants_event_day_tenant_number_unique").on(
+      t.eventDay,
+      t.tenantNumber
+    ),
     uniqueIndex("tenants_username_unique").on(t.username),
   ],
 );
