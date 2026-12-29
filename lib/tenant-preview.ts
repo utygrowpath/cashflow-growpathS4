@@ -59,6 +59,7 @@ export interface TenantPreviewData {
   booth: string;
   status: "aktif" | "menunggu" | "nonaktif";
   tenantNumber?: number | null;
+  eventDay?: number | null;
   email: string;
   phone: string;
   businessCategory: string;
