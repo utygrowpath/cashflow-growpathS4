@@ -36,6 +36,13 @@ export async function PATCH(
     }
     patch.tenantNumber = tenantNumber as number | null;
   }
+  if ("eventDay" in body) {
+    const eventDay = body.eventDay;
+    if (eventDay !== null && eventDay !== 1 && eventDay !== 2) {
+      return bad("Hari pelaksanaan tidak valid.");
+    }
+    patch.eventDay = eventDay as number | null;
+  }
   if ("tenantType" in body) {
     const tenantType = textField(body, "tenantType");
     if (!(tenantTypeEnum.enumValues as readonly string[]).includes(tenantType)) {
