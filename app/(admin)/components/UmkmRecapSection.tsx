@@ -1,21 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { formatIDR } from "@/lib/cashflow";
 import { formatEventDate } from "@/lib/event-time";
 import {
-  calculateUmkmSummary,
   type EventDay,
-  type UmkmRecap,
-} from "@/lib/umkm-recap";
-import {
-  addUmkmRecap,
-  deleteUmkmRecap,
-  loadUmkmRecaps,
-  updateUmkmRecap,
-  useUmkmRecapStore,
   type SaveUmkmRecapInput,
-} from "@/app/(admin)/lib/umkm-recap-store";
+  type UmkmRecap,
+  type UmkmRecapSummary,
+} from "@/lib/umkm-recap";
 import { UmkmRecapFormModal } from "@/app/(admin)/components/UmkmRecapFormModal";
 
 interface UmkmRecapSectionProps {
@@ -32,12 +25,31 @@ interface FeedbackBanner {
 
 const PAGE_SIZE_OPTIONS = [10, 30, 50] as const;
 
+const EMPTY_SUMMARY: UmkmRecapSummary = {
+  count: 0,
+  totalIncome: 0,
+  totalExpense: 0,
+  netBalance: 0,
+};
+const EMPTY_SUMMARIES: Record<string, UmkmRecapSummary> = {
+  all: EMPTY_SUMMARY,
+  "1": EMPTY_SUMMARY,
+  "2": EMPTY_SUMMARY,
+};
+
 export function UmkmRecapSection({
   dayOneDate,
   dayTwoDate,
   hideData,
 }: UmkmRecapSectionProps) {
-  const { isLoaded, recaps, error } = useUmkmRecapStore();
+  // Daftar & ringkasan datang dari /api/admin/umkm-recaps (filter hari,
+  // pencarian, dan paginasi dihitung server — kartu menerima angka siap pakai).
+  const [recaps, setRecaps] = useState<UmkmRecap[]>([]);
+  const [filteredTotal, setFilteredTotal] = useState(0);
+  const [summaries, setSummaries] = useState<Record<string, UmkmRecapSummary>>(EMPTY_SUMMARIES);
+  const [error, setError] = useState(false);
+  const [loadedRequestKey, setLoadedRequestKey] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [dayFilter, setDayFilter] = useState<"all" | EventDay>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -73,38 +85,67 @@ export function UmkmRecapSection({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [deleteTarget, isDeleting]);
 
-  const effectiveLoading = !isLoaded;
-  const effectiveError = !hideData && Boolean(error);
-  const baseRecaps = useMemo(
-    () => (hideData ? [] : recaps),
-    [hideData, recaps]
-  );
+  // Kunci permintaan supaya tabel menampilkan skeleton saat halaman atau
+  // filter berganti (pola sama dengan tab Transaksi Sistem KWU).
+  const requestKey = `${filterKey}:${page}:${reloadKey}`;
 
-  const dayFilteredRecaps = useMemo(() => {
-    if (dayFilter === "all") return baseRecaps;
-    return baseRecaps.filter((recap) => recap.eventDay === dayFilter);
-  }, [baseRecaps, dayFilter]);
+  useEffect(() => {
+    if (hideData) return;
+    let cancelled = false;
+    // Debounce 300ms supaya mengetik pencarian tidak membanjiri server.
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({
+        day: String(dayFilter),
+        page: String(page),
+        limit: String(pageSize),
+      });
+      if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      fetch(`/api/admin/umkm-recaps?${params.toString()}`, {
+        cache: "no-store",
+        credentials: "same-origin",
+      })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("Gagal memuat rekap UMKM.");
+          return (await response.json()) as {
+            recaps?: UmkmRecap[];
+            total?: number;
+            summaries?: Record<string, UmkmRecapSummary>;
+          };
+        })
+        .then((data) => {
+          if (cancelled) return;
+          setRecaps(Array.isArray(data.recaps) ? data.recaps : []);
+          setFilteredTotal(Number(data.total ?? 0));
+          setSummaries(data.summaries ?? EMPTY_SUMMARIES);
+          setError(false);
+          setLoadedRequestKey(requestKey);
+        })
+        .catch(() => {
+          // Tampilkan panel gagal-muat, bukan daftar usang diam-diam.
+          if (cancelled) return;
+          setRecaps([]);
+          setFilteredTotal(0);
+          setError(true);
+          setLoadedRequestKey(requestKey);
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [hideData, dayFilter, page, pageSize, searchQuery, reloadKey, requestKey]);
 
-  const filteredRecaps = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return dayFilteredRecaps;
-    return dayFilteredRecaps.filter((recap) =>
-      recap.tenantName.toLowerCase().includes(q)
-    );
-  }, [dayFilteredRecaps, searchQuery]);
-
-  // Paginasi lokal sementara — setelah API siap, kirim parameter `page` & `limit` ke server.
-  const totalPages = Math.max(1, Math.ceil(filteredRecaps.length / pageSize));
+  const effectiveLoading = !hideData && loadedRequestKey !== requestKey;
+  const effectiveError = !hideData && error;
+  const hasLoadedOnce = loadedRequestKey !== null;
+  // Baris halaman yang sedang tampil. "Ada data sama sekali" diambil dari
+  // ringkasan total supaya pesan "belum ada" vs "filter tidak cocok" tetap
+  // tepat walau daftar kini hanya memuat satu halaman.
+  const baseRecaps = hideData ? [] : recaps;
+  const hasAnyRecaps = summaries.all.count > 0;
+  const summary = hideData ? EMPTY_SUMMARY : summaries[String(dayFilter)] ?? EMPTY_SUMMARY;
+  const totalPages = Math.max(1, Math.ceil((hideData ? 0 : filteredTotal) / pageSize));
   const currentPage = Math.min(page, totalPages);
-  const paginatedRecaps = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredRecaps.slice(start, start + pageSize);
-  }, [filteredRecaps, currentPage, pageSize]);
-
-  const summary = useMemo(
-    () => calculateUmkmSummary(dayFilteredRecaps),
-    [dayFilteredRecaps]
-  );
 
   const hasActiveFilter = dayFilter !== "all" || Boolean(searchQuery.trim());
   const defaultFormDay: EventDay = dayFilter === 2 ? 2 : 1;
@@ -116,37 +157,55 @@ export function UmkmRecapSection({
   async function handleSaveRecap(input: SaveUmkmRecapInput) {
     if (!formState.open) return;
 
-    if (formState.mode === "edit") {
-      const updated = await updateUmkmRecap(formState.recap.id, input);
-      if (!updated) {
-        throw new Error("Data rekap tidak ditemukan. Muat ulang halaman lalu coba lagi.");
-      }
-      setFormState({ open: false });
+    const editing = formState.mode === "edit";
+    const response = await fetch(
+      editing ? `/api/admin/umkm-recaps/${formState.recap.id}` : "/api/admin/umkm-recaps",
+      {
+        method: editing ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(input),
+      },
+    );
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error ?? "Gagal menyimpan rekap. Coba lagi.");
+    }
+
+    setFormState({ open: false });
+    setReloadKey((key) => key + 1);
+    if (editing) {
       setFeedback({
         tone: "info",
-        title: `Rekap ${updated.tenantName} diperbarui`,
-        detail: `Hari ${updated.eventDay} · Pemasukan ${formatIDR(updated.income)} · Pengeluaran ${formatIDR(updated.expense)} · Bersih ${formatIDR(updated.income - updated.expense)}.`,
+        title: `Rekap ${input.tenantName} diperbarui`,
+        detail: `Hari ${input.eventDay} · Pemasukan ${formatIDR(input.income)} · Pengeluaran ${formatIDR(input.expense)} · Bersih ${formatIDR(input.income - input.expense)}.`,
       });
       return;
     }
-
-    const created = await addUmkmRecap(input);
-    setFormState({ open: false });
     setFeedback({
       tone: "info",
-      title: `Rekap ${created.tenantName} berhasil disimpan`,
+      title: `Rekap ${input.tenantName} berhasil disimpan`,
     });
   }
 
   async function handleConfirmDelete() {
     if (!deleteTarget || isDeleting) return;
     setIsDeleting(true);
-    const removed = await deleteUmkmRecap(deleteTarget.id);
+    const response = await fetch(`/api/admin/umkm-recaps/${deleteTarget.id}`, {
+      method: "DELETE",
+      credentials: "same-origin",
+    });
     setIsDeleting(false);
-    if (removed) {
+    if (response.ok) {
       setFeedback({
         tone: "warning",
         title: `Rekap ${deleteTarget.tenantName} dihapus`,
+      });
+      setReloadKey((key) => key + 1);
+    } else {
+      setFeedback({
+        tone: "warning",
+        title: "Rekap gagal dihapus. Coba lagi.",
       });
     }
     setDeleteTarget(null);
@@ -357,11 +416,11 @@ export function UmkmRecapSection({
       </section>
 
       {/* Info Count & Pagination (pola sama dengan tab Transaksi Sistem KWU) */}
-      {!effectiveLoading && !effectiveError && !hideData && (
+      {hasLoadedOnce && !effectiveError && !hideData && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-descriptive">
-            {baseRecaps.length > 0
-              ? `Menampilkan ${paginatedRecaps.length} dari ${filteredRecaps.length} rekap manual UMKM`
+            {filteredTotal > 0
+              ? `Menampilkan ${recaps.length} dari ${filteredTotal} rekap manual UMKM`
               : "Menampilkan 0 rekap manual UMKM"}
           </p>
           <div className="flex w-full flex-nowrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
@@ -444,7 +503,7 @@ export function UmkmRecapSection({
           </p>
           <button
             type="button"
-            onClick={loadUmkmRecaps}
+            onClick={() => setReloadKey((key) => key + 1)}
             className="mt-5 inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-royal-navy px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-royal-navy/90"
           >
             Coba Lagi
@@ -512,7 +571,7 @@ export function UmkmRecapSection({
                     </td>
                   </tr>
                 ))
-              ) : filteredRecaps.length === 0 ? (
+              ) : recaps.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center">
                     <div className="mx-auto flex max-w-md flex-col items-center">
@@ -531,17 +590,17 @@ export function UmkmRecapSection({
                         </svg>
                       </div>
                       <h3 className="mt-4 text-base font-semibold text-charcoal">
-                        {baseRecaps.length === 0
+                        {!hasAnyRecaps
                           ? "Belum ada rekap manual UMKM"
                           : "Tidak ada rekap yang cocok dengan filter"}
                       </h3>
                       <p className="mt-1 text-sm text-descriptive">
-                        {baseRecaps.length === 0
+                        {!hasAnyRecaps
                           ? "Masukkan total pemasukan dan pengeluaran harian tenant UMKM dari catatan PJ lapangan."
                           : "Coba ubah pilihan hari event atau kata kunci pencarian nama tenant."}
                       </p>
                       <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-                        {baseRecaps.length > 0 && hasActiveFilter && (
+                        {hasAnyRecaps && hasActiveFilter && (
                           <button
                             type="button"
                             onClick={() => {
@@ -567,7 +626,7 @@ export function UmkmRecapSection({
                   </td>
                 </tr>
               ) : (
-                paginatedRecaps.map((recap) => {
+                recaps.map((recap) => {
                   const net = recap.income - recap.expense;
                   return (
                     <tr
@@ -628,7 +687,8 @@ export function UmkmRecapSection({
         </div>
       )}
 
-      {/* Modal Tambah / Edit */}
+      {/* Modal Tambah / Edit — existingRecaps kini hanya berisi halaman aktif
+          (daftar dari server), jadi peringatan duplikat bersifat best-effort. */}
       {formState.open && (
         <UmkmRecapFormModal
           mode={formState.mode}

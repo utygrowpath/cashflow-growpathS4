@@ -8,11 +8,11 @@ import {
   parseNonNegativeAmount,
   validateUmkmRecapForm,
   type EventDay,
+  type SaveUmkmRecapInput,
   type UmkmRecap,
   type UmkmRecapFormErrors,
   type UmkmRecapFormValues,
 } from "@/lib/umkm-recap";
-import type { SaveUmkmRecapInput } from "@/app/(admin)/lib/umkm-recap-store";
 
 interface UmkmRecapFormModalProps {
   mode: "create" | "edit";

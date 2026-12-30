@@ -27,6 +27,14 @@ export interface UmkmRecapFormErrors {
   expenseRaw?: string;
 }
 
+/** Body yang dikirim ke API rekap UMKM (POST / PATCH). */
+export interface SaveUmkmRecapInput {
+  eventDay: EventDay;
+  tenantName: string;
+  income: number;
+  expense: number;
+}
+
 export interface UmkmRecapSummary {
   count: number;
   totalIncome: number;
