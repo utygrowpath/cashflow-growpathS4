@@ -4,20 +4,18 @@ import { useEffect, useState } from "react";
 import {
   Transaction,
   formatDateTimeWIB,
-  formatIDR,
   formatSignedIDR,
 } from "@/lib/cashflow";
 
 interface TransactionDetailModalProps {
   transaction: Transaction;
-  currentBalance: number;
+  currentBalance?: number;
   onClose: () => void;
   onCancelTransaction: (id: string, reason: string) => Promise<void>;
 }
 
 export function TransactionDetailModal({
   transaction,
-  currentBalance,
   onClose,
   onCancelTransaction,
 }: TransactionDetailModalProps) {
@@ -38,11 +36,6 @@ export function TransactionDetailModal({
 
   const isCancelled = transaction.status === "dibatalkan";
   const isIncome = transaction.type === "pemasukan";
-
-  // Calculate exact impact on balance if cancelled
-  const projectedBalance = isIncome
-    ? currentBalance - transaction.amount
-    : currentBalance + transaction.amount;
 
   async function handleConfirmCancel(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -230,19 +223,7 @@ export function TransactionDetailModal({
                   <span className="font-semibold">
                     {isIncome ? "mengurangi" : "menambah"}
                   </span>{" "}
-                  Saldo Saat Ini sebesar{" "}
-                  <span className="font-mono font-semibold tabular-nums">
-                    {formatIDR(transaction.amount)}
-                  </span>{" "}
-                  (dari{" "}
-                  <span className="font-mono tabular-nums">
-                    {formatIDR(currentBalance)}
-                  </span>{" "}
-                  menjadi{" "}
-                  <span className="font-mono font-semibold tabular-nums">
-                    {formatIDR(projectedBalance)}
-                  </span>
-                  ). Catatan tidak dihapus dan tetap tersimpan dengan status{" "}
+                  saldo saat Ini. Catatan tidak dihapus dan tetap tersimpan dengan status{" "}
                   <span className="font-semibold">Dibatalkan</span>.
                 </p>
               </div>

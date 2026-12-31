@@ -164,6 +164,7 @@ export function DashboardOverview() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [chartMounted, setChartMounted] = useState(false);
   const [selectedEventDay, setSelectedEventDay] = useState<"all" | 1 | 2>("all");
+  const [activeBucketLabel, setActiveBucketLabel] = useState<string | null>(null);
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => setChartMounted(true));
@@ -269,6 +270,9 @@ export function DashboardOverview() {
     const selectedDate = selectedEventDay === 1
       ? store.settings.eventDayOneDate
       : store.settings.eventDayTwoDate;
+    const dayTenants = selectedEventDay === "all"
+      ? null
+      : store.metrics.tenantCountsByDay?.[String(selectedEventDay)];
     return {
       ...baseMetrics,
       currentBalance: totalIncome - totalExpense,
@@ -278,6 +282,12 @@ export function DashboardOverview() {
       cancelledCount: summaries.reduce((total, summary) => total + summary.cancelledCount, 0),
       incomeCount: summaries.reduce((total, summary) => total + summary.incomeCount, 0),
       expenseCount: summaries.reduce((total, summary) => total + summary.expenseCount, 0),
+      activeTenantCount: selectedEventDay === "all"
+        ? baseMetrics.activeTenantCount
+        : dayTenants?.active ?? 0,
+      totalTenantCount: selectedEventDay === "all"
+        ? baseMetrics.totalTenantCount
+        : dayTenants?.total ?? 0,
       totalVisitorCount: selectedEventDay === "all"
         ? baseMetrics.totalVisitorCount
         : store.metrics.visitorCounts[selectedDate] ?? 0,
@@ -445,7 +455,7 @@ export function DashboardOverview() {
           <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-white">
             {formatIDR(combinedBalance)}
           </p>
-          <p className="mt-2 text-[11px] tabular-nums text-white/75">
+          <p className="mt-2 break-words text-[11px] tabular-nums text-white/75">
             KWU: {formatIDR(metrics.currentBalance)} | UMKM:{" "}
             {formatIDR(umkmSummary.netBalance)}
           </p>
@@ -462,7 +472,7 @@ export function DashboardOverview() {
           <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-white">
             {formatIDR(combinedIncome)}
           </p>
-          <p className="mt-2 text-[11px] tabular-nums text-white/75">
+          <p className="mt-2 break-words text-[11px] tabular-nums text-white/75">
             KWU: {formatIDR(metrics.totalIncome)} | UMKM:{" "}
             {formatIDR(umkmSummary.totalIncome)}
           </p>
@@ -479,7 +489,7 @@ export function DashboardOverview() {
           <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-white">
             {formatIDR(combinedExpense)}
           </p>
-          <p className="mt-2 text-[11px] tabular-nums text-white/75">
+          <p className="mt-2 break-words text-[11px] tabular-nums text-white/75">
             KWU: {formatIDR(metrics.totalExpense)} | UMKM:{" "}
             {formatIDR(umkmSummary.totalExpense)}
           </p>
@@ -531,11 +541,11 @@ export function DashboardOverview() {
         </article>
       </section>
 
-      {/* Row 3: Tren Pendapatan & Pengeluaran (2/3) + Aktivitas Terbaru (1/3) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+      {/* Row 3: Tren Pendapatan & Pengeluaran (2/3 di xl) + Aktivitas Terbaru (1/3 di xl) */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <section
           aria-labelledby="tren-heading"
-          className="rounded-2xl border border-warm-border bg-soft-ivory p-5 lg:col-span-2"
+          className="rounded-2xl border border-warm-border bg-soft-ivory p-4 sm:p-5 xl:col-span-2"
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
@@ -629,14 +639,35 @@ export function DashboardOverview() {
                           ? "right-0"
                           : "left-1/2 -translate-x-1/2";
 
+                      const isActiveBucket = activeBucketLabel === bucket.label;
+
                       return (
-                        <div
+                        <button
                           key={bucket.label}
-                          className="group relative z-10 flex h-full flex-1 items-end justify-center gap-1.5 hover:z-20"
+                          type="button"
+                          aria-label={`${bucket.label} WIB: Pemasukan ${formatIDR(bucket.income)}, Pengeluaran ${formatIDR(bucket.expense)}`}
+                          aria-pressed={isActiveBucket}
+                          onClick={() =>
+                            setActiveBucketLabel((prev) =>
+                              prev === bucket.label ? null : bucket.label
+                            )
+                          }
+                          onBlur={() =>
+                            setActiveBucketLabel((prev) =>
+                              prev === bucket.label ? null : prev
+                            )
+                          }
+                          className={`group relative z-10 flex h-full flex-1 cursor-pointer items-end justify-center gap-1.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus hover:z-20 ${
+                            isActiveBucket ? "z-20" : ""
+                          }`}
                         >
-                          {/* Hover Tooltip */}
+                          {/* Hover & Tap Tooltip */}
                           <div
-                            className={`pointer-events-none absolute z-30 w-48 -translate-y-1 scale-95 rounded-xl border border-white/10 bg-charcoal p-2.5 text-[11px] text-white opacity-0 shadow-lg transition-all duration-150 group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 ${tooltipAlignment}`}
+                            className={`pointer-events-none absolute z-30 w-48 rounded-xl border border-white/10 bg-charcoal p-2.5 text-left text-[11px] text-white shadow-lg transition-all duration-150 group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 ${
+                              isActiveBucket
+                                ? "translate-y-0 scale-100 opacity-100"
+                                : "-translate-y-1 scale-95 opacity-0"
+                            } ${tooltipAlignment}`}
                             style={{
                               bottom: `calc(${Math.min(Math.max(incomePct, expensePct), 62)}% + 10px)`,
                             }}
@@ -674,7 +705,7 @@ export function DashboardOverview() {
                             className="w-full max-w-7 rounded-t-lg bg-terracotta transition-all duration-700 ease-out"
                             style={{ height: chartMounted ? `${expensePct}%` : "0%" }}
                           />
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -795,12 +826,12 @@ export function DashboardOverview() {
         </section>
       </div>
 
-      {/* Row 4: Top Tenant (2/3) + Top Produk Terjual — 1 Produk Terlaris (1/3) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+      {/* Row 4: Top Tenant (2/3 di xl) + Top Produk Terjual (1/3 di xl) */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         {/* Top Tenant (Transaksi Terbanyak & Net Revenue Tertinggi) */}
         <section
           aria-labelledby="top-tenant-heading"
-          className="rounded-2xl border border-warm-border bg-soft-ivory p-5 lg:col-span-2"
+          className="rounded-2xl border border-warm-border bg-soft-ivory p-4 sm:p-5 xl:col-span-2"
         >
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2.5">

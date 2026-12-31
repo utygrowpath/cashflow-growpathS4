@@ -111,10 +111,14 @@ export default function AnalyticsPage() {
       }, zero);
   }, [hideData, overview, selectedDay]);
 
-  // Angka tenant datang sebagai angka dari backend — tidak ada daftar yang
-  // harus disaring di client.
-  const activeTenantCount = hideData ? 0 : metrics.activeTenantCount;
-  const totalTenantCount = hideData ? 0 : metrics.totalTenantCount;
+  // Angka tenant datang sebagai angka dari backend — mengikuti filter
+  // Semua hari / Hari 1 / Hari 2 sesuai label event_day pada tiap tenant.
+  const selectedDayTenants =
+    selectedDay === "all"
+      ? { total: metrics.totalTenantCount, active: metrics.activeTenantCount }
+      : metrics.tenantCountsByDay?.[String(selectedDay)] ?? { total: 0, active: 0 };
+  const activeTenantCount = hideData ? 0 : selectedDayTenants.active;
+  const totalTenantCount = hideData ? 0 : selectedDayTenants.total;
 
   // Filter Hari 1/Hari 2 berlaku juga pada grafik perbandingan revenue.
   const dailyComparison = useMemo(() => {
@@ -166,14 +170,14 @@ export default function AnalyticsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-royal-navy">
+        <h1 className="text-xl font-semibold tracking-tight text-royal-navy sm:text-2xl">
           Analytics
         </h1>
         <p className="mt-1 text-sm text-descriptive">
-          Evaluasi performa penjualan, kategori usaha, dan arus kas selama 2 hari acara.
+          Evaluasi performa penjualan, kategori usaha, dan arus kas selama 2 hari acara (Khusus Tenant KWU).
         </p>
       </div>
 
@@ -346,11 +350,11 @@ export default function AnalyticsPage() {
                   className="category-row-enter space-y-1.5"
                   style={{ animationDelay: `${Math.min(index * 55, 275)}ms` }}
                 >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-charcoal">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
+                    <span className="min-w-0 break-words font-medium text-charcoal">
                       {item.category} ({item.count} transaksi)
                     </span>
-                    <span className="font-semibold text-royal-navy">
+                    <span className="shrink-0 font-semibold tabular-nums text-royal-navy">
                       {formatIDR(item.total)}
                     </span>
                   </div>
