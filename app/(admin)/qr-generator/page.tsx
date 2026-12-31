@@ -11,14 +11,54 @@ interface QrMatrix {
   cells: { r: number; c: number }[];
 }
 
+type DayFilter = "all" | "1" | "2" | "unassigned";
+
 const A4_WIDTH_PX = 2480;
 const A4_HEIGHT_PX = 3508;
 const PRINT_DPI = 300;
 
 function tenantNumberLabel(tenant: Tenant | null | undefined): string {
-  return tenant?.tenantNumber == null
-    ? "No. Tenant Belum Ditentukan"
-    : `No. Tenant ${tenant.tenantNumber}`;
+  const numberText =
+    tenant?.tenantNumber == null
+      ? "No. Tenant Belum Ditentukan"
+      : `No. Tenant ${tenant.tenantNumber}`;
+
+  if (tenant?.eventDay === 1 || tenant?.eventDay === 2) {
+    return `${numberText} | Hari ${tenant.eventDay}`;
+  }
+  return numberText;
+}
+
+function eventDayLabel(eventDay: number | null | undefined): string {
+  if (eventDay === 1) return "Hari 1";
+  if (eventDay === 2) return "Hari 2";
+  return "Belum ditentukan";
+}
+
+function tenantFilePrefix(tenant: Tenant): string {
+  if (tenant.tenantNumber == null) return "";
+  return `T${String(tenant.tenantNumber).padStart(2, "0")}-`;
+}
+
+function tenantFolderName(eventDay: number | null | undefined): string {
+  if (eventDay === 1) return "Hari-1";
+  if (eventDay === 2) return "Hari-2";
+  return "Belum-Ditentukan";
+}
+
+function sortTenantsForQr(list: Tenant[]): Tenant[] {
+  return [...list].sort((left, right) => {
+    const leftDay = left.eventDay ?? 99;
+    const rightDay = right.eventDay ?? 99;
+    if (leftDay !== rightDay) return leftDay - rightDay;
+    if (left.tenantNumber == null) {
+      return right.tenantNumber == null
+        ? left.name.localeCompare(right.name)
+        : 1;
+    }
+    if (right.tenantNumber == null) return -1;
+    return left.tenantNumber - right.tenantNumber || left.name.localeCompare(right.name);
+  });
 }
 
 function crc32(bytes: Uint8Array): number {
@@ -246,16 +286,49 @@ export default function QrGeneratorPage() {
   }, [isLoaded, hideData]);
 
   const visibleTenants = useMemo(
-    () => (hideData ? [] : tenants),
+    () => (hideData ? [] : sortTenantsForQr(tenants)),
     [hideData, tenants]
   );
 
+  const [dayFilter, setDayFilter] = useState<DayFilter>("all");
   const [selectedTenantId, setSelectedTenantId] = useState<string>("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [origin, setOrigin] = useState("https://cashflow.utygrowpath.my.id");
   const [copied, setCopied] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+
+  const dayCounts = useMemo(() => {
+    let day1 = 0;
+    let day2 = 0;
+    let unassigned = 0;
+    for (const tenant of visibleTenants) {
+      if (tenant.eventDay === 1) day1 += 1;
+      else if (tenant.eventDay === 2) day2 += 1;
+      else unassigned += 1;
+    }
+    return {
+      all: visibleTenants.length,
+      day1,
+      day2,
+      unassigned,
+    };
+  }, [visibleTenants]);
+
+  const filteredTenants = useMemo(() => {
+    if (dayFilter === "1") {
+      return visibleTenants.filter((tenant) => tenant.eventDay === 1);
+    }
+    if (dayFilter === "2") {
+      return visibleTenants.filter((tenant) => tenant.eventDay === 2);
+    }
+    if (dayFilter === "unassigned") {
+      return visibleTenants.filter(
+        (tenant) => tenant.eventDay !== 1 && tenant.eventDay !== 2
+      );
+    }
+    return visibleTenants;
+  }, [dayFilter, visibleTenants]);
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => {
@@ -265,11 +338,11 @@ export default function QrGeneratorPage() {
   }, []);
 
   const selectedTenant = useMemo(() => {
-    if (visibleTenants.length === 0) return null;
+    if (filteredTenants.length === 0) return null;
     return (
-      visibleTenants.find((t) => t.id === selectedTenantId) ?? visibleTenants[0]
+      filteredTenants.find((t) => t.id === selectedTenantId) ?? filteredTenants[0]
     );
-  }, [selectedTenantId, visibleTenants]);
+  }, [selectedTenantId, filteredTenants]);
 
   const tenantSlug = selectedTenant?.slug || "tenant-expo";
 
@@ -277,6 +350,15 @@ export default function QrGeneratorPage() {
   const menuUrl = `${origin}${menuPath}`;
 
   const qrMatrix = useMemo(() => createScannableQrMatrix(menuUrl), [menuUrl]);
+
+  const zipDownloadLabel =
+    dayFilter === "1"
+      ? `Unduh Semua QR Hari 1 (ZIP)`
+      : dayFilter === "2"
+        ? `Unduh Semua QR Hari 2 (ZIP)`
+        : dayFilter === "unassigned"
+          ? `Unduh QR Belum Ditentukan (${filteredTenants.length} ZIP)`
+          : `Unduh Semua QR (ZIP)`;
 
   async function handleCopyUrl() {
     try {
@@ -293,7 +375,14 @@ export default function QrGeneratorPage() {
     setIsDownloading(true);
     try {
       const png = await createTenantA4Png(selectedTenant, origin);
-      downloadBlob(new Blob([toArrayBuffer(png)], { type: "image/png" }), `qr-menu-${safeFilename(selectedTenant.slug)}-A4.png`);
+      const daySuffix =
+        selectedTenant.eventDay === 1 || selectedTenant.eventDay === 2
+          ? `-hari-${selectedTenant.eventDay}`
+          : "";
+      downloadBlob(
+        new Blob([toArrayBuffer(png)], { type: "image/png" }),
+        `${tenantFilePrefix(selectedTenant)}qr-menu-${safeFilename(selectedTenant.slug)}${daySuffix}-A4.png`
+      );
       setDownloadStatus(`QR Menu ${selectedTenant.name} berhasil diunduh.`);
     } catch {
       setDownloadStatus("Gagal mengunduh QR code.");
@@ -302,22 +391,42 @@ export default function QrGeneratorPage() {
     }
   }
 
-  async function handleDownloadAllPng() {
-    if (visibleTenants.length === 0 || isDownloading) return;
+  async function handleDownloadFilteredZip() {
+    if (filteredTenants.length === 0 || isDownloading) return;
     setIsDownloading(true);
     const files: { name: string; data: Uint8Array }[] = [];
+    const includeDaySubfolders = dayFilter === "all";
+    const zipFilename =
+      dayFilter === "1"
+        ? "qr-menu-hari-1-A4.zip"
+        : dayFilter === "2"
+          ? "qr-menu-hari-2-A4.zip"
+          : dayFilter === "unassigned"
+            ? "qr-menu-belum-ditentukan-A4.zip"
+            : "semua-qr-menu-A4.zip";
+
     try {
-      for (const [index, tenant] of visibleTenants.entries()) {
-        setDownloadStatus(`Membuat QR ${index + 1} dari ${visibleTenants.length}: ${tenant.name}`);
+      for (const [index, tenant] of filteredTenants.entries()) {
+        setDownloadStatus(
+          `Membuat QR ${index + 1} dari ${filteredTenants.length}: ${tenant.name}`
+        );
+        const filename = `${tenantFilePrefix(tenant)}qr-menu-${safeFilename(tenant.slug)}-A4.png`;
+        const entryName = includeDaySubfolders
+          ? `${tenantFolderName(tenant.eventDay)}/${filename}`
+          : filename;
         files.push({
-          name: `qr-menu-${safeFilename(tenant.slug)}-A4.png`,
+          name: entryName,
           data: await createTenantA4Png(tenant, origin),
         });
       }
-      downloadBlob(createZip(files), "semua-qr-menu-A4.zip");
-      setDownloadStatus(`${files.length} QR berhasil diunduh dalam ZIP.`);
+      downloadBlob(createZip(files), zipFilename);
+      setDownloadStatus(
+        includeDaySubfolders
+          ? `${files.length} QR berhasil diunduh dalam ZIP (terpisah per folder Hari).`
+          : `${files.length} QR (${dayFilter === "unassigned" ? "Belum Ditentukan" : `Hari ${dayFilter}`}) berhasil diunduh dalam ZIP.`
+      );
     } catch {
-      setDownloadStatus("Gagal membuat semua QR. Coba unduh kembali.");
+      setDownloadStatus("Gagal membuat file ZIP QR. Coba unduh kembali.");
     } finally {
       setIsDownloading(false);
     }
@@ -329,10 +438,10 @@ export default function QrGeneratorPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-royal-navy">
+        <h1 className="text-xl font-semibold tracking-tight text-royal-navy sm:text-2xl">
           QR Generator Menu Tenant
         </h1>
         <p className="mt-1 text-sm text-descriptive">
@@ -347,7 +456,7 @@ export default function QrGeneratorPage() {
             1. Admin
           </span>
           <p className="mt-2 text-sm font-semibold text-charcoal">
-            Generate & Cetak QR
+            Generate &amp; Cetak QR
           </p>
           <p className="mt-0.5 text-xs text-descriptive">
             Pilih tenant lalu unduh QR yang mengarah ke URL menu masing-masing.
@@ -359,7 +468,7 @@ export default function QrGeneratorPage() {
             2. Pembeli
           </span>
           <p className="mt-2 text-sm font-semibold text-charcoal">
-            Scan QR & Order Produk
+            Scan QR &amp; Order Produk
           </p>
           <p className="mt-0.5 text-xs text-descriptive">
             Pembeli scan QR di booth untuk membuka menu dan membuat pesanan.
@@ -368,7 +477,7 @@ export default function QrGeneratorPage() {
 
         <div className="rounded-2xl border border-warm-border bg-soft-ivory p-4">
           <span className="inline-flex rounded-full bg-charcoal px-2.5 py-0.5 text-[11px] font-semibold text-white">
-            3. Tenant & Cashflow
+            3. Tenant &amp; Cashflow
           </span>
           <p className="mt-2 text-sm font-semibold text-charcoal">
             ACC Pesanan → Tercatat
@@ -379,15 +488,15 @@ export default function QrGeneratorPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
         {/* Konfigurasi Tenant */}
-        <section className="space-y-4 rounded-2xl border border-warm-border bg-soft-ivory p-5 lg:col-span-3">
+        <section className="space-y-4 rounded-2xl border border-warm-border bg-soft-ivory p-4 sm:p-5 xl:col-span-3">
           <div>
             <h2 className="text-base font-semibold text-royal-navy">
               Pilih Tenant
             </h2>
             <p className="text-xs text-descriptive">
-              Setiap tenant memiliki slug dan tautan menu publik yang berbeda.
+              Saring berdasarkan hari acara untuk memilih tenant atau mengunduh QR menu.
             </p>
           </div>
 
@@ -397,132 +506,217 @@ export default function QrGeneratorPage() {
             </div>
           ) : (
             <div className="space-y-4">
-              {/* Custom Dropdown Tenant */}
-              <div className="relative">
-                <label className="mb-1.5 block text-xs font-medium text-charcoal">
-                  Nama Tenant
-                </label>
-                <button
-                  type="button"
-                  aria-haspopup="listbox"
-                  aria-expanded={dropdownOpen}
-                  onClick={() => setDropdownOpen((prev) => !prev)}
-                  className="flex min-h-11 w-full items-center justify-between rounded-xl border border-warm-border bg-white pl-3.5 pr-0 text-left text-sm transition-colors hover:border-royal-navy cursor-pointer"
+              {/* Filter Hari Acara */}
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-charcoal">
+                  Filter Hari Acara
+                </span>
+                <div
+                  role="group"
+                  aria-label="Filter hari acara tenant untuk QR"
+                  className="grid grid-cols-2 gap-1.5 rounded-xl border border-warm-border bg-white p-1 sm:inline-flex sm:flex-wrap"
                 >
-                  <span className="font-medium text-charcoal">
-                    {selectedTenant?.name} ({selectedTenant?.picName})
-                  </span>
-                  <span aria-hidden="true" className="flex h-11 w-10 shrink-0 items-center justify-center rounded-r-[11px] border-l border-warm-border bg-warm-cream text-royal-navy">
-                    <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d={dropdownOpen ? "m5 12.5 5-5 5 5" : "m5 7.5 5 5 5-5"} />
-                    </svg>
-                  </span>
-                </button>
-
-                {dropdownOpen && (
-                  <div
-                    role="listbox"
-                    className="absolute inset-x-0 top-full z-30 mt-1.5 max-h-60 space-y-1 overflow-y-auto rounded-xl border border-warm-border bg-soft-ivory p-1.5 shadow-lg"
-                  >
-                    {visibleTenants.map((tenant) => {
-                      const isSelected = selectedTenant?.id === tenant.id;
-                      return (
-                        <button
-                          key={tenant.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedTenantId(tenant.id);
-                            setDropdownOpen(false);
-                          }}
-                          className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors cursor-pointer ${
-                            isSelected
-                              ? "bg-royal-navy text-white"
-                              : "text-charcoal hover:bg-royal-navy hover:text-white"
-                          }`}
-                        >
-                          <span>
-                            {tenant.name}{" "}
-                            <span className="opacity-75">({tenant.picName})</span>
-                          </span>
-                          {isSelected && <span className="font-semibold">✓</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                  {(
+                    [
+                      { value: "all" as const, label: `Semua` },
+                      { value: "1" as const, label: `Hari 1` },
+                      { value: "2" as const, label: `Hari 2` },
+                    ] as const
+                  ).map((option) => {
+                    const active = dayFilter === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setDayFilter(option.value);
+                          setDropdownOpen(false);
+                        }}
+                        className={`min-h-11 cursor-pointer rounded-lg px-3 text-center text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus ${
+                          active
+                            ? "bg-royal-navy text-white active:bg-royal-navy/90"
+                            : "text-charcoal hover:bg-warm-cream active:bg-warm-cream"
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              {/* Info Slug & URL */}
-              <div className="space-y-3 rounded-xl border border-warm-border bg-white p-4 text-sm">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-descriptive">Tenant Slug</span>
-                  <code className="rounded-lg bg-warm-cream px-2.5 py-1 font-mono text-xs font-semibold text-royal-navy">
-                    {tenantSlug}
-                  </code>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-descriptive">Kategori</span>
-                  <span className="text-xs font-medium text-charcoal">
-                    {selectedTenant?.cluster || "-"}
+              {dayCounts.unassigned > 0 && (
+                <div className="flex flex-col gap-2 rounded-xl border border-amber-focus/40 bg-amber-focus/10 px-3.5 py-2.5 text-xs text-charcoal sm:flex-row sm:items-center sm:justify-between">
+                  <span>
+                    Ada <span className="font-semibold">{dayCounts.unassigned} tenant</span> yang belum ditentukan harinya.
                   </span>
+                  <Link
+                    href="/tenants"
+                    className="font-semibold text-royal-navy hover:text-royal-navy/80"
+                  >
+                  </Link>
                 </div>
-                <div className="border-t border-warm-border pt-3">
-                  <p className="text-xs text-descriptive">URL Menu Pembeli</p>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <input
-                      type="text"
-                      readOnly
-                      value={menuUrl}
-                      className="min-h-9 w-full rounded-lg border border-warm-border bg-soft-ivory px-3 font-mono text-xs text-charcoal focus:outline-none"
-                    />
+              )}
+
+              {filteredTenants.length === 0 ? (
+                <div className="rounded-xl border border-warm-border bg-white p-6 text-center text-sm text-descriptive">
+                  Belum ada tenant pada pilihan hari ini.
+                </div>
+              ) : (
+                <>
+                  {/* Custom Dropdown Tenant */}
+                  <div className="relative">
+                    <label className="mb-1.5 block text-xs font-medium text-charcoal">
+                      Nama Tenant
+                    </label>
                     <button
                       type="button"
-                      onClick={handleCopyUrl}
-                      className="min-h-9 shrink-0 rounded-lg border border-warm-border bg-white px-3 text-xs font-semibold text-royal-navy transition-colors hover:bg-warm-cream cursor-pointer"
+                      aria-haspopup="listbox"
+                      aria-expanded={dropdownOpen}
+                      onClick={() => setDropdownOpen((prev) => !prev)}
+                      className="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-xl border border-warm-border bg-white pl-3.5 pr-0 text-left text-sm transition-colors hover:border-royal-navy active:bg-warm-cream/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
                     >
-                      {copied ? "Tersalin!" : "Salin"}
+                      <span className="min-w-0 truncate pr-2 font-medium text-charcoal">
+                        {selectedTenant?.tenantNumber != null
+                          ? `No. ${selectedTenant.tenantNumber} | `
+                          : ""}
+                        {selectedTenant?.name} ({selectedTenant?.picName})
+                      </span>
+                      <span aria-hidden="true" className="flex h-11 w-10 shrink-0 items-center justify-center rounded-r-[11px] border-l border-warm-border bg-warm-cream text-royal-navy">
+                        <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                          <path d={dropdownOpen ? "m5 12.5 5-5 5 5" : "m5 7.5 5 5 5-5"} />
+                        </svg>
+                      </span>
                     </button>
+
+                    {dropdownOpen && (
+                      <div
+                        role="listbox"
+                        className="absolute inset-x-0 top-full z-30 mt-1.5 max-h-60 space-y-1 overflow-y-auto rounded-xl border border-warm-border bg-soft-ivory p-1.5 shadow-lg"
+                      >
+                        {filteredTenants.map((tenant) => {
+                          const isSelected = selectedTenant?.id === tenant.id;
+                          return (
+                            <button
+                              key={tenant.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedTenantId(tenant.id);
+                                setDropdownOpen(false);
+                              }}
+                              className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                                isSelected
+                                  ? "bg-royal-navy text-white"
+                                  : "text-charcoal hover:bg-royal-navy hover:text-white"
+                              }`}
+                            >
+                              <span className="min-w-0 truncate">
+                                {tenant.tenantNumber != null
+                                  ? `No. ${tenant.tenantNumber} | `
+                                  : ""}
+                                {tenant.name}{" "}
+                                <span className="opacity-75">({tenant.picName})</span>
+                              </span>
+                              <span className="flex shrink-0 items-center gap-2 text-xs">
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                    isSelected
+                                      ? "bg-white/20 text-white"
+                                      : "bg-warm-cream text-royal-navy"
+                                  }`}
+                                >
+                                  {eventDayLabel(tenant.eventDay)}
+                                </span>
+                                {isSelected && <span className="font-semibold">✓</span>}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                </div>
-              </div>
 
-              <div className="flex flex-wrap gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleDownloadPng}
-                  disabled={isDownloading}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-royal-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-royal-navy-hover disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-                >
-                  {isDownloading ? "Menyiapkan PNG…" : "Unduh QR (PNG)"}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadAllPng}
-                  disabled={isDownloading || visibleTenants.length === 0}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-royal-navy bg-white px-4 text-sm font-semibold text-royal-navy transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-                >
-                  {isDownloading ? "Memproses semua QR…" : "Unduh Semua QR (ZIP)"}
-                </button>
-                <Link
-                  href={menuPath}
-                  target="_blank"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-warm-border bg-white px-4 text-sm font-semibold text-charcoal transition-colors hover:bg-warm-cream"
-                >
-                  Buka Menu Pembeli
-                </Link>
-              </div>
+                  {/* Info Slug & URL */}
+                  <div className="space-y-3 rounded-xl border border-warm-border bg-white p-4 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-descriptive">Hari Acara</span>
+                      <span className="rounded-full bg-warm-cream px-2.5 py-0.5 text-xs font-semibold text-royal-navy">
+                        {eventDayLabel(selectedTenant?.eventDay)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-descriptive">Tenant Slug</span>
+                      <code className="truncate rounded-lg bg-warm-cream px-2.5 py-1 font-mono text-xs font-semibold text-royal-navy">
+                        {tenantSlug}
+                      </code>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-descriptive">Kategori</span>
+                      <span className="text-xs font-medium text-charcoal">
+                        {selectedTenant?.cluster || "-"}
+                      </span>
+                    </div>
+                    <div className="border-t border-warm-border pt-3">
+                      <p className="text-xs text-descriptive">URL Menu Pembeli</p>
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <input
+                          type="text"
+                          readOnly
+                          value={menuUrl}
+                          aria-label="URL Menu Pembeli"
+                          className="min-h-11 w-full rounded-lg border border-warm-border bg-soft-ivory px-3 font-mono text-xs text-charcoal focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleCopyUrl}
+                          className="min-h-11 shrink-0 cursor-pointer rounded-lg border border-warm-border bg-white px-3.5 text-xs font-semibold text-royal-navy transition-colors hover:bg-warm-cream active:bg-warm-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+                        >
+                          {copied ? "Tersalin!" : "Salin"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
 
-              {downloadStatus && (
-                <p role="status" aria-live="polite" className="text-xs font-medium text-royal-navy">
-                  {downloadStatus}
-                </p>
+                  <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+                    <button
+                      type="button"
+                      onClick={handleDownloadPng}
+                      disabled={isDownloading}
+                      className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-royal-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-royal-navy-hover active:bg-royal-navy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isDownloading ? "Menyiapkan PNG..." : "Unduh QR (PNG)"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadFilteredZip}
+                      disabled={isDownloading || filteredTenants.length === 0}
+                      className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-royal-navy bg-white px-4 text-sm font-semibold text-royal-navy transition-colors hover:bg-warm-cream active:bg-warm-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isDownloading ? "Memproses ZIP QR..." : zipDownloadLabel}
+                    </button>
+                    <Link
+                      href={menuPath}
+                      target="_blank"
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-warm-border bg-white px-4 text-sm font-semibold text-charcoal transition-colors hover:bg-warm-cream active:bg-warm-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+                    >
+                      Buka Menu Pembeli
+                    </Link>
+                  </div>
+
+                  {downloadStatus && (
+                    <p role="status" aria-live="polite" className="text-xs font-medium text-royal-navy">
+                      {downloadStatus}
+                    </p>
+                  )}
+                </>
               )}
             </div>
           )}
         </section>
 
         {/* Preview QR Card */}
-        <section className="flex flex-col items-center justify-center rounded-2xl border border-warm-border bg-soft-ivory p-6 text-center lg:col-span-2">
+        <section className="flex flex-col items-center justify-center rounded-2xl border border-warm-border bg-soft-ivory p-5 text-center sm:p-6 xl:col-span-2">
           <div className="w-full max-w-xs rounded-2xl border border-warm-border bg-white p-6 shadow-xs">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-terracotta">
               Scan untuk Pesan
