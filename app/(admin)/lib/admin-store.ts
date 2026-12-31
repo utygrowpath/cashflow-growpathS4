@@ -95,9 +95,16 @@ export interface AdminSettings {
  * Angka-angka dashboard yang sudah dihitung backend (SQL + agregat
  * pengunjung) — kirim angkanya saja, bukan daftar barisnya.
  */
+export interface DayTenantCounts {
+  total: number;
+  active: number;
+}
+
 export interface AdminMetrics {
   totalTenantCount: number;
   activeTenantCount: number;
+  /** Jumlah tenant (total & aktif) per hari acara ("1" | "2"). */
+  tenantCountsByDay: Record<string, DayTenantCounts>;
   totalVisitorCount: number;
   /** Pengunjung per tanggal hari acara — untuk kartu per filter hari. */
   visitorCounts: Record<string, number>;
@@ -129,6 +136,7 @@ export const INITIAL_SETTINGS: AdminSettings = {
 const EMPTY_METRICS: AdminMetrics = {
   totalTenantCount: 0,
   activeTenantCount: 0,
+  tenantCountsByDay: {},
   totalVisitorCount: 0,
   visitorCounts: {},
 };
@@ -174,7 +182,7 @@ async function load(): Promise<void> {
     publish({
       isLoaded: true,
       summary: data.summary ?? calculateSummary([]),
-      metrics: data.metrics ?? EMPTY_METRICS,
+      metrics: { ...EMPTY_METRICS, ...data.metrics },
       recentTransactions: data.recentTransactions ?? [],
       productSales: data.productSales ?? [],
       settings: { ...INITIAL_SETTINGS, ...data.settings },
@@ -252,10 +260,12 @@ export async function cancelAdminTransaction(
 export async function addAdminTenant(
   input: Omit<Tenant, "id" | "createdAt" | "slug">
 ): Promise<Tenant> {
-  return mutate<Tenant>("/api/admin/tenants", {
+  const created = await mutate<Tenant>("/api/admin/tenants", {
     method: "POST",
     body: JSON.stringify(input),
   });
+  void load();
+  return created;
 }
 
 /** Edit data tenant (modal "Ubah" di halaman Tenants). Kolom yang tidak ada
@@ -264,10 +274,12 @@ export async function updateAdminTenant(
   id: string,
   partial: Partial<Omit<Tenant, "id" | "createdAt">>
 ): Promise<Tenant> {
-  return mutate<Tenant>(
+  const updated = await mutate<Tenant>(
     `/api/admin/tenants/${encodeURIComponent(id)}`,
     { method: "PATCH", body: JSON.stringify(partial) }
   );
+  void load();
+  return updated;
 }
 
 export async function deleteAdminTenant(id: string): Promise<void> {
@@ -275,6 +287,7 @@ export async function deleteAdminTenant(id: string): Promise<void> {
     `/api/admin/tenants/${encodeURIComponent(id)}`,
     { method: "DELETE" }
   );
+  void load();
 }
 
 export async function updateAdminSettings(

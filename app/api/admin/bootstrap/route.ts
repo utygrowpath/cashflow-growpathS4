@@ -125,12 +125,16 @@ export async function GET() {
           .orderBy(desc(tenantTransactions.createdAt), desc(tenantTransactions.id))
           .limit(5),
       )).then((rowsByDay) => rowsByDay.flat()),
-      // Jumlah tenant (aktif & total) sebagai angka — daftar tenant sendiri
-      // diambil halaman Tenants lewat GET /api/admin/tenants.
+      // Jumlah tenant (aktif & total, global maupun per hari acara) sebagai
+      // angka — daftar tenant sendiri diambil halaman Tenants lewat GET /api/admin/tenants.
       db
         .select({
-          total: sql`CAST(COUNT(*) AS integer)`,
-          active: sql`CAST(COUNT(*) FILTER (WHERE ${tenants.status} = 'aktif') AS integer)`,
+          total: sql<number>`CAST(COUNT(*) AS integer)`,
+          active: sql<number>`CAST(COUNT(*) FILTER (WHERE ${tenants.status} = 'aktif') AS integer)`,
+          day1Total: sql<number>`CAST(COUNT(*) FILTER (WHERE ${tenants.eventDay} = 1) AS integer)`,
+          day1Active: sql<number>`CAST(COUNT(*) FILTER (WHERE ${tenants.eventDay} = 1 AND ${tenants.status} = 'aktif') AS integer)`,
+          day2Total: sql<number>`CAST(COUNT(*) FILTER (WHERE ${tenants.eventDay} = 2) AS integer)`,
+          day2Active: sql<number>`CAST(COUNT(*) FILTER (WHERE ${tenants.eventDay} = 2 AND ${tenants.status} = 'aktif') AS integer)`,
         })
         .from(tenants),
       db.select().from(settings).limit(1),
@@ -164,6 +168,16 @@ export async function GET() {
     metrics: {
       totalTenantCount: Number(tenantCountRows[0]?.total ?? 0),
       activeTenantCount: Number(tenantCountRows[0]?.active ?? 0),
+      tenantCountsByDay: {
+        "1": {
+          total: Number(tenantCountRows[0]?.day1Total ?? 0),
+          active: Number(tenantCountRows[0]?.day1Active ?? 0),
+        },
+        "2": {
+          total: Number(tenantCountRows[0]?.day2Total ?? 0),
+          active: Number(tenantCountRows[0]?.day2Active ?? 0),
+        },
+      },
       totalVisitorCount,
       visitorCounts,
     },

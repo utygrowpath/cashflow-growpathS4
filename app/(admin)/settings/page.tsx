@@ -50,13 +50,13 @@ function EventDateSettings({ settings }: { settings: AdminSettings }) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-royal-navy">Pengaturan</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-royal-navy sm:text-2xl">Pengaturan</h1>
         <p className="mt-1 text-sm text-descriptive">Atur tanggal kegiatan sebagai acuan Dashboard, Analytics, dan Visitors.</p>
       </header>
 
-      <section className="rounded-2xl border border-warm-border bg-soft-ivory p-5 sm:p-6">
+      <section className="rounded-2xl border border-warm-border bg-soft-ivory p-4 sm:p-6">
         <div className="mb-5">
           <h2 className="text-base font-semibold text-royal-navy">Tanggal kegiatan acara</h2>
           <p className="mt-1 text-sm text-descriptive">Data transaksi dan kunjungan akan dikelompokkan menurut tanggal WIB ini.</p>
@@ -71,7 +71,7 @@ function EventDateSettings({ settings }: { settings: AdminSettings }) {
                 type="date"
                 value={dayOne}
                 onChange={(event) => setDayOne(event.target.value)}
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-warm-border bg-white px-3 text-sm text-charcoal focus:border-royal-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-warm-border bg-white px-3 text-base text-charcoal focus:border-royal-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus sm:text-sm"
               />
             </label>
             <label className="block text-sm font-medium text-charcoal">
@@ -82,7 +82,7 @@ function EventDateSettings({ settings }: { settings: AdminSettings }) {
                 value={dayTwo}
                 min={dayOne || undefined}
                 onChange={(event) => setDayTwo(event.target.value)}
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-warm-border bg-white px-3 text-sm text-charcoal focus:border-royal-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-warm-border bg-white px-3 text-base text-charcoal focus:border-royal-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus sm:text-sm"
               />
             </label>
           </div>
@@ -97,7 +97,7 @@ function EventDateSettings({ settings }: { settings: AdminSettings }) {
             <button
               type="submit"
               disabled={saving}
-              className="min-h-11 rounded-xl bg-royal-navy px-5 text-sm font-semibold text-white transition-colors hover:bg-royal-navy-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-11 w-full cursor-pointer rounded-xl bg-royal-navy px-5 text-sm font-semibold text-white transition-colors hover:bg-royal-navy-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
             >
               {saving ? "Menyimpan..." : "Simpan tanggal"}
             </button>

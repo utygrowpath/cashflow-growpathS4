@@ -144,7 +144,7 @@ export function UmkmRecapFormModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="umkm-recap-form-title"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-charcoal/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-charcoal/45 p-3 sm:p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget && !isSubmitting) {
           onClose();
@@ -153,11 +153,11 @@ export function UmkmRecapFormModal({
     >
       <div className="my-auto w-full max-w-lg rounded-2xl border border-warm-border bg-soft-ivory shadow-lg">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-warm-border px-6 py-4">
-          <div>
+        <div className="flex items-start justify-between gap-3 border-b border-warm-border px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="min-w-0">
             <h2
               id="umkm-recap-form-title"
-              className="text-lg font-semibold text-royal-navy"
+              className="text-base font-semibold text-royal-navy sm:text-lg"
             >
               {mode === "edit"
                 ? "Edit Rekap Manual UMKM"
@@ -172,7 +172,7 @@ export function UmkmRecapFormModal({
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Tutup formulir"
-            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-warm-border bg-white text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-warm-border bg-white text-charcoal transition-colors hover:bg-warm-cream active:bg-warm-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus disabled:cursor-not-allowed disabled:opacity-50"
           >
             <svg
               aria-hidden="true"
@@ -188,7 +188,7 @@ export function UmkmRecapFormModal({
         </div>
 
         {/* Form */}
-        <form onSubmit={handleFormSubmit} noValidate className="space-y-4 p-6">
+        <form onSubmit={handleFormSubmit} noValidate className="space-y-4 p-4 sm:p-6">
           {submitError && (
             <div
               role="alert"
@@ -220,10 +220,10 @@ export function UmkmRecapFormModal({
                     onClick={() =>
                       setValues((prev) => ({ ...prev, eventDay: option.day }))
                     }
-                    className={`flex min-h-12 cursor-pointer flex-col items-start justify-center rounded-xl border px-3.5 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                    className={`flex min-h-12 cursor-pointer flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus disabled:cursor-not-allowed disabled:opacity-60 sm:px-3.5 ${
                       selected
-                        ? "border-royal-navy bg-royal-navy text-white"
-                        : "border-warm-border bg-white text-charcoal hover:border-royal-navy"
+                        ? "border-royal-navy bg-royal-navy text-white active:bg-royal-navy/90"
+                        : "border-warm-border bg-white text-charcoal hover:border-royal-navy active:bg-warm-cream"
                     }`}
                   >
                     <span className="text-sm font-semibold">{option.label}</span>
@@ -272,7 +272,7 @@ export function UmkmRecapFormModal({
                     ? "umkm-tenant-name-duplicate"
                     : undefined
               }
-              className={`min-h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-charcoal placeholder:text-descriptive focus:outline-none disabled:opacity-60 ${
+              className={`min-h-11 w-full rounded-xl border bg-white px-3.5 text-base text-charcoal placeholder:text-descriptive focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus disabled:opacity-60 sm:text-sm ${
                 errors.tenantName
                   ? "border-terracotta focus:border-terracotta"
                   : "border-warm-border focus:border-royal-navy"
@@ -336,7 +336,7 @@ export function UmkmRecapFormModal({
                   aria-describedby={
                     errors.incomeRaw ? "umkm-income-error" : undefined
                   }
-                  className={`min-h-11 w-full rounded-xl border bg-white pl-10 pr-3.5 text-sm font-medium tabular-nums text-charcoal placeholder:text-descriptive focus:outline-none disabled:opacity-60 ${
+                  className={`min-h-11 w-full rounded-xl border bg-white pl-10 pr-3.5 text-base font-medium tabular-nums text-charcoal placeholder:text-descriptive focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus disabled:opacity-60 sm:text-sm ${
                     errors.incomeRaw
                       ? "border-terracotta focus:border-terracotta"
                       : "border-warm-border focus:border-royal-navy"
@@ -388,7 +388,7 @@ export function UmkmRecapFormModal({
                   aria-describedby={
                     errors.expenseRaw ? "umkm-expense-error" : undefined
                   }
-                  className={`min-h-11 w-full rounded-xl border bg-white pl-10 pr-3.5 text-sm font-medium tabular-nums text-charcoal placeholder:text-descriptive focus:outline-none disabled:opacity-60 ${
+                  className={`min-h-11 w-full rounded-xl border bg-white pl-10 pr-3.5 text-base font-medium tabular-nums text-charcoal placeholder:text-descriptive focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus disabled:opacity-60 sm:text-sm ${
                     errors.expenseRaw
                       ? "border-terracotta focus:border-terracotta"
                       : "border-warm-border focus:border-royal-navy"
@@ -438,14 +438,14 @@ export function UmkmRecapFormModal({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-warm-border bg-white px-4 py-2 text-sm font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-warm-border bg-white px-4 py-2 text-sm font-medium text-charcoal transition-colors hover:bg-warm-cream active:bg-warm-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus disabled:cursor-not-allowed disabled:opacity-50"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-royal-navy px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-royal-navy/90 disabled:cursor-not-allowed disabled:opacity-65"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-royal-navy px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-royal-navy/90 active:bg-royal-navy/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus disabled:cursor-not-allowed disabled:opacity-65"
             >
               {isSubmitting && (
                 <span

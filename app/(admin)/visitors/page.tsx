@@ -179,10 +179,10 @@ export default function VisitorsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-royal-navy">
+        <h1 className="text-xl font-semibold tracking-tight text-royal-navy sm:text-2xl">
           Visitor Analytics
         </h1>
         <p className="mt-1 text-sm text-descriptive">
@@ -191,8 +191,8 @@ export default function VisitorsPage() {
       </div>
 
       {/* 2 Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="flex items-center justify-between rounded-2xl border border-charcoal bg-charcoal p-5 text-white">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+        <div className="flex items-center justify-between rounded-2xl border border-charcoal bg-charcoal p-4 text-white sm:p-5">
           <div>
             <p className="text-xs font-medium text-white/80">
               Total Visitor Scan
@@ -201,7 +201,7 @@ export default function VisitorsPage() {
               {totalScans}
             </p>
           </div>
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
               <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
               <circle cx="9" cy="7" r="4" />
@@ -211,7 +211,7 @@ export default function VisitorsPage() {
           </span>
         </div>
 
-        <div className="flex items-center justify-between rounded-2xl border border-royal-navy bg-royal-navy p-5 text-white">
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-royal-navy bg-royal-navy p-4 text-white sm:p-5">
           <div>
             <p className="text-xs font-medium text-white/80">
               Pengunjung Hari 2
@@ -220,14 +220,14 @@ export default function VisitorsPage() {
               {dayTwoScans}
             </p>
           </div>
-          <span className="inline-flex items-center rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-semibold text-white">
+          <span className="inline-flex shrink-0 items-center rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-semibold text-white">
             {growthPercent >= 0 ? `+${growthPercent}%` : `${growthPercent}%`} vs Hari 1
           </span>
         </div>
       </div>
 
-      {/* Charts Grid */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {/* Charts Grid: 1 col di HP & iPad agar grafik penuh, 1/3 + 2/3 di Desktop (xl) */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         {/* Perbandingan 2 Hari */}
         <section className="rounded-2xl border border-warm-border bg-soft-ivory p-4 sm:p-5">
           <div className="flex items-center gap-2">
@@ -280,7 +280,7 @@ export default function VisitorsPage() {
         </section>
 
         {/* Trafik Per Jam */}
-        <section className="rounded-2xl border border-warm-border bg-soft-ivory p-4 sm:p-5 md:col-span-2 lg:col-span-2">
+        <section className="rounded-2xl border border-warm-border bg-soft-ivory p-4 sm:p-5 xl:col-span-2">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-warm-cream text-royal-navy">
@@ -316,7 +316,7 @@ export default function VisitorsPage() {
                       setStartHourOpen((prev) => !prev);
                       setEndHourOpen(false);
                     }}
-                    className="flex min-h-11 items-center gap-2 rounded-xl border border-warm-border bg-white pl-3 pr-2 text-xs font-medium text-charcoal transition-colors hover:border-royal-navy cursor-pointer"
+                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-warm-border bg-white pl-3 pr-2 text-xs font-medium text-charcoal transition-colors hover:border-royal-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
                   >
                     <span>{startHour}</span>
                     <svg viewBox="0 0 20 20" fill="none" className="h-3.5 w-3.5 text-royal-navy" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -327,7 +327,7 @@ export default function VisitorsPage() {
                     <div
                       role="listbox"
                       aria-label="Jam mulai"
-                      className="absolute right-0 top-full z-30 mt-1.5 max-h-48 w-24 space-y-1 overflow-y-auto rounded-xl border border-warm-border bg-soft-ivory p-1 shadow-lg"
+                      className="absolute left-0 top-full z-30 mt-1.5 max-h-48 w-24 space-y-1 overflow-y-auto rounded-xl border border-warm-border bg-soft-ivory p-1 shadow-lg sm:left-auto sm:right-0"
                     >
                       {HOURS.map((h) => (
                         <button
@@ -337,7 +337,7 @@ export default function VisitorsPage() {
                             setStartHour(h);
                             setStartHourOpen(false);
                           }}
-                           className={`flex min-h-11 w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition-colors cursor-pointer ${
+                          className={`flex min-h-11 w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition-colors ${
                             startHour === h
                               ? "bg-royal-navy text-white"
                               : "text-charcoal hover:bg-royal-navy hover:text-white"
@@ -362,7 +362,7 @@ export default function VisitorsPage() {
                       setEndHourOpen((prev) => !prev);
                       setStartHourOpen(false);
                     }}
-                    className="flex min-h-11 items-center gap-2 rounded-xl border border-warm-border bg-white pl-3 pr-2 text-xs font-medium text-charcoal transition-colors hover:border-royal-navy cursor-pointer"
+                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-warm-border bg-white pl-3 pr-2 text-xs font-medium text-charcoal transition-colors hover:border-royal-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
                   >
                     <span>{endHour}</span>
                     <svg viewBox="0 0 20 20" fill="none" className="h-3.5 w-3.5 text-royal-navy" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -373,7 +373,7 @@ export default function VisitorsPage() {
                     <div
                       role="listbox"
                       aria-label="Jam selesai"
-                      className="absolute right-0 top-full z-30 mt-1.5 max-h-48 w-24 space-y-1 overflow-y-auto rounded-xl border border-warm-border bg-soft-ivory p-1 shadow-lg"
+                      className="absolute left-0 top-full z-30 mt-1.5 max-h-48 w-24 space-y-1 overflow-y-auto rounded-xl border border-warm-border bg-soft-ivory p-1 shadow-lg sm:left-auto sm:right-0"
                     >
                       {HOURS.map((h) => (
                         <button
@@ -383,7 +383,7 @@ export default function VisitorsPage() {
                             setEndHour(h);
                             setEndHourOpen(false);
                           }}
-                           className={`flex min-h-11 w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition-colors cursor-pointer ${
+                          className={`flex min-h-11 w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition-colors ${
                             endHour === h
                               ? "bg-royal-navy text-white"
                               : "text-charcoal hover:bg-royal-navy hover:text-white"
@@ -401,91 +401,106 @@ export default function VisitorsPage() {
 
           <div
             role="region"
-            aria-label="Grafik trafik per jam. Geser secara horizontal untuk melihat semua jam."
+            aria-label="Grafik trafik per jam. Geser secara horizontal atau ketuk batang untuk melihat jumlah pengunjung."
             tabIndex={0}
             className="relative mt-6 overflow-x-auto rounded-xl border border-warm-border bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
           >
-            <div className="min-w-[560px] px-4 pb-4 pt-10">
-            <div className="flex h-52 gap-3 sm:h-60">
-              {/* Y-Axis Labels (0, 3, 6, 9, 12) */}
-              <div className="relative h-full w-6 shrink-0 text-right text-[11px] font-medium text-descriptive">
-                {yTicks.map((tick) => (
-                  <span
-                    key={tick}
-                    className="absolute right-0 -translate-y-1/2"
-                    style={{ bottom: `${(tick / maxHourly) * 100}%` }}
-                  >
-                    {tick}
-                  </span>
-                ))}
-              </div>
-
-              {/* Chart Area with Horizontal Gridlines */}
-              <div className="relative flex flex-1 items-end gap-2">
-                {/* 5 Horizontal Gridlines aligned to 0, 3, 6, 9, 12 */}
-                <div className="pointer-events-none absolute inset-0">
+            <div className="min-w-[560px] px-4 pb-4 pt-12">
+              <div className="flex h-52 gap-3 sm:h-60">
+                {/* Y-Axis Labels (0, 3, 6, 9, 12) */}
+                <div className="relative h-full w-6 shrink-0 text-right text-[11px] font-medium text-descriptive">
                   {yTicks.map((tick) => (
-                    <div
+                    <span
                       key={tick}
-                      className="absolute inset-x-0 border-b border-dashed border-warm-border/80"
+                      className="absolute right-0 -translate-y-1/2"
                       style={{ bottom: `${(tick / maxHourly) * 100}%` }}
-                    />
+                    >
+                      {tick}
+                    </span>
                   ))}
                 </div>
 
-                {hourlyData.map((item) => {
-                  const heightPct = Math.max(4, Math.round((item.count / maxHourly) * 100));
-                  const isHovered = hoveredHour === item.hour;
-                  return (
-                    <div
-                      key={item.hour}
-                      onMouseEnter={() => setHoveredHour(item.hour)}
-                      onMouseLeave={() => setHoveredHour(null)}
-                      className="relative z-10 flex h-full flex-1 items-end justify-center"
-                    >
-                      {isHovered && (
-                        <div
-                          className="pointer-events-none absolute z-40 whitespace-nowrap rounded-xl border border-white/10 bg-charcoal px-3 py-1.5 text-center text-[11px] text-white shadow-lg"
-                          style={{ bottom: `calc(${heightPct}% + 10px)` }}
-                        >
-                          <p className="font-mono text-[10px] text-white/75">
-                            Pukul {item.hour} WIB
-                          </p>
-                          <p className="font-semibold text-white">
-                            {item.count} Pengunjung
-                          </p>
-                        </div>
-                      )}
+                {/* Chart Area with Horizontal Gridlines */}
+                <div className="relative flex flex-1 items-end gap-2">
+                  {/* 5 Horizontal Gridlines aligned to 0, 3, 6, 9, 12 */}
+                  <div className="pointer-events-none absolute inset-0">
+                    {yTicks.map((tick) => (
                       <div
-                        className="w-full max-w-9 rounded-t-lg bg-royal-navy transition-all duration-700 ease-out hover:bg-royal-navy-hover"
-                        style={{ height: mounted ? `${heightPct}%` : "0%" }}
+                        key={tick}
+                        className="absolute inset-x-0 border-b border-dashed border-warm-border/80"
+                        style={{ bottom: `${(tick / maxHourly) * 100}%` }}
                       />
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+                    ))}
+                  </div>
 
-            {/* X-Axis Labels */}
-            <div className="mt-2.5 flex gap-3">
-              <div className="w-6 shrink-0" />
-              <div className="flex flex-1 gap-2">
-                {hourlyData.map((item) => (
-                  <span
-                    key={item.hour}
-                    className="flex-1 text-center text-[11px] font-medium text-descriptive"
-                  >
-                    {item.hour.slice(0, 5)}
-                  </span>
-                ))}
+                  {hourlyData.map((item, index) => {
+                    const heightPct = Math.max(4, Math.round((item.count / maxHourly) * 100));
+                    const isHovered = hoveredHour === item.hour;
+                    const tooltipPosition =
+                      index === 0
+                        ? "left-0"
+                        : index === hourlyData.length - 1
+                          ? "right-0"
+                          : "left-1/2 -translate-x-1/2";
+                    return (
+                      <button
+                        key={item.hour}
+                        type="button"
+                        aria-label={`Pukul ${item.hour} WIB: ${item.count} pengunjung`}
+                        aria-pressed={isHovered}
+                        onMouseEnter={() => setHoveredHour(item.hour)}
+                        onMouseLeave={() => setHoveredHour(null)}
+                        onFocus={() => setHoveredHour(item.hour)}
+                        onBlur={() => setHoveredHour((prev) => (prev === item.hour ? null : prev))}
+                        onClick={() =>
+                          setHoveredHour((prev) => (prev === item.hour ? null : item.hour))
+                        }
+                        className="relative z-10 flex h-full flex-1 cursor-pointer items-end justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+                      >
+                        {isHovered && (
+                          <div
+                            className={`pointer-events-none absolute z-40 whitespace-nowrap rounded-xl border border-white/10 bg-charcoal px-3 py-1.5 text-center text-[11px] text-white shadow-lg ${tooltipPosition}`}
+                            style={{ bottom: `calc(${heightPct}% + 10px)` }}
+                          >
+                            <p className="font-mono text-[10px] text-white/75">
+                              Pukul {item.hour} WIB
+                            </p>
+                            <p className="font-semibold text-white">
+                              {item.count} Pengunjung
+                            </p>
+                          </div>
+                        )}
+                        <div
+                          className="w-full max-w-9 rounded-t-lg bg-royal-navy transition-all duration-700 ease-out hover:bg-royal-navy-hover"
+                          style={{ height: mounted ? `${heightPct}%` : "0%" }}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+
+              {/* X-Axis Labels */}
+              <div className="mt-2.5 flex gap-3">
+                <div className="w-6 shrink-0" />
+                <div className="flex flex-1 gap-2">
+                  {hourlyData.map((item) => (
+                    <span
+                      key={item.hour}
+                      className="flex-1 text-center text-[11px] font-medium text-descriptive"
+                    >
+                      {item.hour.slice(0, 5)}
+                    </span>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </section>
       </div>
+
       {/* Daftar Pengunjung / Peserta */}
-      <section className="space-y-4 rounded-2xl border border-warm-border bg-soft-ivory p-3 sm:p-5">
+      <section className="space-y-4 rounded-2xl border border-warm-border bg-soft-ivory p-3.5 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-base font-semibold text-royal-navy">
@@ -514,7 +529,7 @@ export default function VisitorsPage() {
               onChange={(e) => setVisitorSearch(e.target.value)}
               placeholder="Cari nama pengunjung..."
               aria-label="Cari nama pengunjung"
-              className="min-h-11 w-full rounded-xl border border-warm-border bg-white pl-9 pr-3 text-sm text-charcoal placeholder:text-descriptive focus:border-royal-navy focus:outline-none sm:w-60"
+              className="min-h-11 w-full rounded-xl border border-warm-border bg-white pl-9 pr-3 text-base text-charcoal placeholder:text-descriptive focus:border-royal-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus sm:w-60 sm:text-sm"
             />
           </div>
         </div>
@@ -538,7 +553,7 @@ export default function VisitorsPage() {
                   onClick={() => setPage((current) => Math.max(1, current - 1))}
                   disabled={page <= 1}
                   aria-label="Sebelumnya"
-                  className="inline-flex min-h-11 min-w-11 flex-none items-center justify-center rounded-lg border border-warm-border bg-white text-base font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  className="inline-flex min-h-11 min-w-11 flex-none cursor-pointer items-center justify-center rounded-lg border border-warm-border bg-white text-base font-medium text-charcoal transition-colors hover:bg-warm-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {"<"}
                 </button>
@@ -550,28 +565,28 @@ export default function VisitorsPage() {
                   onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
                   disabled={page >= totalPages}
                   aria-label="Berikutnya"
-                  className="inline-flex min-h-11 min-w-11 flex-none items-center justify-center rounded-lg border border-warm-border bg-white text-base font-medium text-charcoal transition-colors hover:bg-warm-cream disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  className="inline-flex min-h-11 min-w-11 flex-none cursor-pointer items-center justify-center rounded-lg border border-warm-border bg-white text-base font-medium text-charcoal transition-colors hover:bg-warm-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {">"}
                 </button>
               </div>
             )}
             <div className="flex items-center gap-1.5 sm:gap-2">
-            <label htmlFor="visitor-page-size" className="whitespace-nowrap text-[11px] text-descriptive sm:text-xs">
-              Baris/halaman
-            </label>
-            <select
-              id="visitor-page-size"
-              value={pageSize}
-              onChange={(event) => setPageSize(Number(event.target.value))}
-              className="min-h-11 cursor-pointer rounded-lg border border-warm-border bg-white px-2 py-1.5 text-xs font-medium text-charcoal"
-            >
-              {PAGE_SIZE_OPTIONS.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
+              <label htmlFor="visitor-page-size" className="whitespace-nowrap text-[11px] text-descriptive sm:text-xs">
+                Baris/halaman
+              </label>
+              <select
+                id="visitor-page-size"
+                value={pageSize}
+                onChange={(event) => setPageSize(Number(event.target.value))}
+                className="min-h-11 cursor-pointer rounded-lg border border-warm-border bg-white px-2.5 py-1.5 text-xs font-medium text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+              >
+                {PAGE_SIZE_OPTIONS.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         </div>
@@ -591,9 +606,9 @@ export default function VisitorsPage() {
                 <tr>
                   <td colSpan={4} className="px-4 py-10 text-center text-sm text-descriptive">
                     {hideData
-                      ? "Mode pratinjau aktif — data disembunyikan."
+                      ? "Mode pratinjau aktif, data disembunyikan."
                       : isLoadingRows
-                        ? "Memuat data pengunjung…"
+                        ? "Memuat data pengunjung..."
                         : visitorSearch.trim()
                           ? "Pengunjung tidak ditemukan."
                           : "Belum ada pengunjung yang tercatat."}
@@ -605,7 +620,7 @@ export default function VisitorsPage() {
                     key={visitor.id}
                     className="transition-colors hover:bg-warm-cream/40"
                   >
-                    <td className="px-4 py-3.5 font-mono text-xs text-descriptive">
+                    <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-descriptive">
                       {formatDateTimeWIB(visitor.checkedInAt)}
                     </td>
                     <td className="px-4 py-3.5 font-medium text-charcoal">
@@ -638,7 +653,7 @@ export default function VisitorsPage() {
               {hideData
                 ? "Mode pratinjau aktif, data disembunyikan."
                 : isLoadingRows
-                  ? "Memuat data pengunjung…"
+                  ? "Memuat data pengunjung..."
                   : visitorSearch.trim()
                     ? "Pengunjung tidak ditemukan."
                     : "Belum ada pengunjung yang tercatat."}
@@ -672,7 +687,6 @@ export default function VisitorsPage() {
             ))
           )}
         </ul>
-
       </section>
     </div>
   );

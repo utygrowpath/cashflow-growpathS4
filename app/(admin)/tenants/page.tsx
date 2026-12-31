@@ -132,6 +132,17 @@ export default function TenantsPage() {
   }, [categoryOpen, activeCategoryIndex]);
 
   useEffect(() => {
+    if (!detailTenant) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setDetailTenant(null);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [detailTenant]);
+
+  useEffect(() => {
     const dialog = deleteDialogRef.current;
     if (!dialog) return;
     if (tenantToDelete && !dialog.open) showModalWithContainerFocus(dialog);
@@ -323,10 +334,10 @@ export default function TenantsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-royal-navy">
+        <h1 className="text-xl font-semibold tracking-tight text-royal-navy sm:text-2xl">
           Manajemen Tenant
         </h1>
         <p className="mt-1 text-sm text-descriptive">
@@ -334,16 +345,16 @@ export default function TenantsPage() {
         </p>
       </div>
 
-      {/* 3 Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="flex items-center justify-between rounded-2xl bg-charcoal p-5 text-white">
+      {/* 3 Summary Cards (1 col HP -> 2 col iPad -> 3 col Desktop) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+        <div className="flex items-center justify-between rounded-2xl bg-charcoal p-4 text-white sm:p-5">
           <div>
             <p className="text-xs font-medium text-white/80">Total Tenant</p>
-            <p className="mt-1.5 text-2xl font-bold text-white">
+            <p className="mt-1.5 text-2xl font-bold tabular-nums text-white">
               {visibleTenants.length}
             </p>
           </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -360,16 +371,16 @@ export default function TenantsPage() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-2xl bg-royal-navy p-5 text-white">
+        <div className="flex items-center justify-between rounded-2xl bg-royal-navy p-4 text-white sm:p-5">
           <div>
             <p className="text-xs font-medium text-white/80">
               Tenant Aktif
             </p>
-            <p className="mt-1.5 text-2xl font-bold text-white">
+            <p className="mt-1.5 text-2xl font-bold tabular-nums text-white">
               {activeTenantCount}
             </p>
           </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -386,14 +397,14 @@ export default function TenantsPage() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-2xl bg-[#8E4B3E] p-5 text-white">
+        <div className="flex items-center justify-between rounded-2xl bg-[#8E4B3E] p-4 text-white sm:col-span-2 sm:p-5 xl:col-span-1">
           <div>
             <p className="text-xs font-medium text-white/80">Tenant Menunggu/Non-Aktif</p>
-            <p className="mt-1.5 text-2xl font-bold text-white">
+            <p className="mt-1.5 text-2xl font-bold tabular-nums text-white">
               {inactiveTenantCount}
             </p>
           </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-white">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -416,13 +427,13 @@ export default function TenantsPage() {
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center justify-between rounded-xl border border-royal-navy/30 bg-soft-ivory px-4 py-3 text-sm text-charcoal"
+          className="flex flex-col gap-2.5 rounded-xl border border-royal-navy/30 bg-soft-ivory px-4 py-3 text-sm text-charcoal sm:flex-row sm:items-center sm:justify-between"
         >
-          <span>{feedback}</span>
+          <span className="break-words">{feedback}</span>
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="text-xs font-semibold text-royal-navy hover:underline"
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-warm-border bg-warm-cream px-3.5 text-xs font-semibold text-royal-navy transition-colors hover:bg-warm-border/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
           >
             Tutup
           </button>
@@ -441,15 +452,15 @@ export default function TenantsPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
+          <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center">
+            <div className="relative w-full sm:w-60">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-descriptive"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-descriptive"
               >
                 <circle cx="11" cy="11" r="8" />
                 <path d="m21 21-4.3-4.3" />
@@ -460,14 +471,14 @@ export default function TenantsPage() {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari tenant..."
                 aria-label="Cari tenant"
-                className="min-h-10 w-56 rounded-xl border border-warm-border bg-white pl-9 pr-3 text-sm text-charcoal placeholder:text-descriptive focus:border-royal-navy focus:outline-none"
+                className="min-h-11 w-full rounded-xl border border-warm-border bg-white pl-10 pr-3.5 text-base text-charcoal placeholder:text-descriptive focus:border-royal-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus sm:text-sm"
               />
             </div>
 
             <button
               type="button"
               onClick={openAddModal}
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-royal-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-royal-navy-hover cursor-pointer"
+              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-royal-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-royal-navy-hover active:bg-royal-navy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
             >
               <svg
                 aria-hidden="true"
@@ -484,8 +495,136 @@ export default function TenantsPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-warm-border bg-white">
-          <table className="w-full border-collapse text-left text-sm">
+        {/* Mobile Card View (< 768px) */}
+        <div className="space-y-3 md:hidden">
+          {filteredTenants.length === 0 ? (
+            <div className="rounded-2xl border border-warm-border bg-white px-4 py-10 text-center text-sm text-descriptive">
+              Belum ada data tenant yang sesuai.
+            </div>
+          ) : (
+            filteredTenants.map((tenant) => (
+              <article
+                key={tenant.id}
+                className="space-y-3 rounded-2xl border border-warm-border bg-white p-4"
+              >
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <h3 className="break-words text-base font-semibold text-charcoal">
+                      {tenant.name}
+                    </h3>
+                    <p className="mt-0.5 break-words text-xs text-descriptive">
+                      {tenant.picName} ·{" "}
+                      {tenant.tenantType
+                        ? TENANT_TYPE_LABELS[tenant.tenantType]
+                        : "Jenis belum ditentukan"}
+                    </p>
+                  </div>
+                  <span
+                    className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusBadgeClass(tenant.status)}`}
+                  >
+                    {statusLabel(tenant.status)}
+                  </span>
+                </div>
+
+                <dl className="grid grid-cols-2 gap-2 rounded-xl border border-warm-border bg-soft-ivory p-3 text-xs">
+                  <div>
+                    <dt className="text-descriptive">No. Tenant</dt>
+                    <dd className="mt-0.5 flex flex-wrap items-center gap-1.5 font-medium text-charcoal">
+                      <span>
+                        {tenant.tenantNumber == null
+                          ? "Belum ditentukan"
+                          : formatTenantNumber(tenant.tenantNumber)}
+                      </span>
+                      {tenant.eventDay ? (
+                        <span className="inline-flex items-center rounded-full border border-royal-navy/20 bg-royal-navy/10 px-2 py-0.5 text-[11px] font-medium text-royal-navy">
+                          Day {tenant.eventDay}
+                        </span>
+                      ) : null}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-descriptive">Kategori</dt>
+                    <dd className="mt-0.5 break-words font-medium text-charcoal">
+                      {tenant.cluster || "-"}
+                    </dd>
+                  </div>
+                  <div className="col-span-2 border-t border-warm-border/60 pt-2">
+                    <dt className="text-descriptive">Telepon</dt>
+                    <dd className="mt-0.5 font-mono text-charcoal">
+                      {formatPhoneDisplay(tenant.contact)}
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDetailTenant(tenant)}
+                    className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-warm-border bg-white px-2.5 text-xs font-semibold text-charcoal transition-colors hover:bg-soft-ivory active:bg-warm-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      className="h-4 w-4 shrink-0 text-royal-navy"
+                    >
+                      <circle cx="12" cy="12" r="10" />
+                      <path d="M12 16v-4" />
+                      <path d="M12 8h.01" />
+                    </svg>
+                    <span>Detail</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(tenant)}
+                    className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-warm-border bg-white px-2.5 text-xs font-semibold text-charcoal transition-colors hover:bg-soft-ivory active:bg-warm-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      className="h-4 w-4 shrink-0 text-royal-navy"
+                    >
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                    </svg>
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteError(null);
+                      setTenantToDelete(tenant);
+                    }}
+                    className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 active:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      className="h-4 w-4 shrink-0"
+                    >
+                      <path d="M3 6h18" />
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                    </svg>
+                    <span>Hapus</span>
+                  </button>
+                </div>
+              </article>
+            ))
+          )}
+        </div>
+
+        {/* Tablet (iPad) & Desktop Table (>= 768px) */}
+        <div className="hidden overflow-x-auto rounded-2xl border border-warm-border bg-white md:block">
+          <table className="w-full min-w-[820px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-warm-border bg-soft-ivory/60 text-[11px] font-semibold uppercase tracking-wider text-descriptive">
                 <th className="px-4 py-3.5">JENIS TENANT</th>
@@ -514,12 +653,12 @@ export default function TenantsPage() {
                     key={tenant.id}
                     className="transition-colors hover:bg-soft-ivory/40"
                   >
-                    <td className="px-4 py-3.5 text-charcoal">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-charcoal">
                       {tenant.tenantType
                         ? TENANT_TYPE_LABELS[tenant.tenantType]
                         : "Belum ditentukan"}
                     </td>
-                    <td className="px-4 py-3.5 font-medium text-charcoal">
+                    <td className="whitespace-nowrap px-4 py-3.5 font-medium text-charcoal">
                       <p>
                         {tenant.tenantNumber == null
                           ? "Belum ditentukan"
@@ -537,13 +676,13 @@ export default function TenantsPage() {
                     <td className="px-4 py-3.5 font-medium text-charcoal">
                       {tenant.name}
                     </td>
-                    <td className="px-4 py-3.5 text-descriptive">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-descriptive">
                       {tenant.cluster || "-"}
                     </td>
-                    <td className="px-4 py-3.5 text-descriptive">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-descriptive">
                       {formatPhoneDisplay(tenant.contact)}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="whitespace-nowrap px-4 py-3.5">
                       <span
                         className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusBadgeClass(tenant.status)}`}
                       >
@@ -557,7 +696,7 @@ export default function TenantsPage() {
                           onClick={() => setDetailTenant(tenant)}
                           aria-label={`Info ${tenant.name}`}
                           title="Lihat detail tenant"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-warm-border text-descriptive transition-colors hover:bg-soft-ivory hover:text-royal-navy cursor-pointer"
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-warm-border text-descriptive transition-colors hover:bg-soft-ivory hover:text-royal-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
                         >
                           <svg
                             aria-hidden="true"
@@ -576,7 +715,7 @@ export default function TenantsPage() {
                           type="button"
                           onClick={() => openEditModal(tenant)}
                           aria-label={`Edit ${tenant.name}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-warm-border text-descriptive transition-colors hover:bg-soft-ivory hover:text-royal-navy cursor-pointer"
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-warm-border text-descriptive transition-colors hover:bg-soft-ivory hover:text-royal-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
                         >
                           <svg
                             aria-hidden="true"
@@ -597,7 +736,7 @@ export default function TenantsPage() {
                             setTenantToDelete(tenant);
                           }}
                           aria-label={`Hapus ${tenant.name}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-warm-border text-red-500 transition-colors hover:bg-red-50 cursor-pointer"
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-warm-border text-red-500 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
                         >
                           <svg
                             aria-hidden="true"
@@ -671,7 +810,7 @@ export default function TenantsPage() {
                     value={tenantNumber}
                     onChange={(event) => setTenantNumber(event.target.value)}
                     placeholder="Belum ditentukan"
-                    className="w-full rounded-xl border border-warm-border px-3 py-2 text-sm text-charcoal focus:border-royal-navy focus:outline-none"
+                    className="min-h-11 w-full rounded-xl border border-warm-border px-3 text-base text-charcoal focus:border-royal-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus sm:text-sm"
                   />
                 </div>
                 <div>
@@ -690,7 +829,7 @@ export default function TenantsPage() {
                         setCategoryOpen(false);
                         setStatusOpen(false);
                       }}
-                      className="flex h-10 w-full items-center justify-between rounded-xl border border-warm-border bg-soft-ivory pl-3 pr-0 text-left text-sm transition-colors hover:border-royal-navy cursor-pointer"
+                      className="flex h-11 w-full cursor-pointer items-center justify-between rounded-xl border border-warm-border bg-soft-ivory pl-3 pr-0 text-left text-sm transition-colors hover:border-royal-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
                     >
                       <span className={eventDay ? "text-charcoal" : "text-descriptive"}>
                         {eventDay === "1"
@@ -699,7 +838,7 @@ export default function TenantsPage() {
                             ? "Day 2"
                             : "Belum dijadwalkan"}
                       </span>
-                      <span aria-hidden="true" className="flex h-10 w-9 shrink-0 items-center justify-center rounded-r-[11px] border-l border-warm-border bg-warm-cream text-royal-navy">
+                      <span aria-hidden="true" className="flex h-11 w-10 shrink-0 items-center justify-center rounded-r-[11px] border-l border-warm-border bg-warm-cream text-royal-navy">
                         <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                           <path d={eventDayOpen ? "m5 12.5 5-5 5 5" : "m5 7.5 5 5 5-5"} />
                         </svg>
@@ -730,7 +869,7 @@ export default function TenantsPage() {
                                 setEventDay(option.value);
                                 setEventDayOpen(false);
                               }}
-                              className={`flex min-h-9 cursor-pointer items-center justify-between rounded-lg px-3 text-sm transition-colors ${
+                              className={`flex min-h-11 cursor-pointer items-center justify-between rounded-lg px-3 text-sm transition-colors ${
                                 isActive
                                   ? "bg-royal-navy text-white"
                                   : "text-charcoal hover:bg-warm-cream"
@@ -759,7 +898,7 @@ export default function TenantsPage() {
                         setCategoryOpen(false);
                         setStatusOpen(false);
                       }}
-                      className="flex h-10 w-full items-center justify-between rounded-xl border border-warm-border bg-soft-ivory pl-3 pr-0 text-left text-sm transition-colors hover:border-royal-navy cursor-pointer"
+                      className="flex h-11 w-full cursor-pointer items-center justify-between rounded-xl border border-warm-border bg-soft-ivory pl-3 pr-0 text-left text-sm transition-colors hover:border-royal-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
                     >
                       <span className={tenantType ? "text-charcoal" : "text-descriptive"}>
                         {tenantType === "kwu"
@@ -768,7 +907,7 @@ export default function TenantsPage() {
                             ? "Tenant Umum"
                             : "Pilih jenis"}
                       </span>
-                      <span aria-hidden="true" className="flex h-10 w-9 shrink-0 items-center justify-center rounded-r-[11px] border-l border-warm-border bg-warm-cream text-royal-navy">
+                      <span aria-hidden="true" className="flex h-11 w-10 shrink-0 items-center justify-center rounded-r-[11px] border-l border-warm-border bg-warm-cream text-royal-navy">
                         <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                           <path d={tenantTypeOpen ? "m5 12.5 5-5 5 5" : "m5 7.5 5 5 5-5"} />
                         </svg>
@@ -823,7 +962,7 @@ export default function TenantsPage() {
                       value={npm}
                       onChange={(e) => setNpm(e.target.value)}
                       placeholder="Contoh: 20230001"
-                      className="w-full rounded-xl border border-warm-border px-3 py-2 text-sm text-charcoal focus:border-royal-navy focus:outline-none"
+                      className="min-h-11 w-full rounded-xl border border-warm-border px-3 text-base text-charcoal focus:border-royal-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus sm:text-sm"
                     />
                   </div>
                 )}
@@ -837,7 +976,7 @@ export default function TenantsPage() {
                     value={picName}
                     onChange={(e) => setPicName(e.target.value)}
                     placeholder="Contoh: Ayu Pratama"
-                    className="w-full rounded-xl border border-warm-border px-3 py-2 text-sm text-charcoal focus:border-royal-navy focus:outline-none"
+                    className="min-h-11 w-full rounded-xl border border-warm-border px-3 text-base text-charcoal focus:border-royal-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus sm:text-sm"
                   />
                 </div>
 
@@ -850,7 +989,7 @@ export default function TenantsPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="tenant@growpath.test"
-                    className="w-full rounded-xl border border-warm-border px-3 py-2 text-sm text-charcoal focus:border-royal-navy focus:outline-none"
+                    className="min-h-11 w-full rounded-xl border border-warm-border px-3 text-base text-charcoal focus:border-royal-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus sm:text-sm"
                   />
                 </div>
 
@@ -864,7 +1003,7 @@ export default function TenantsPage() {
                       value={prodi}
                       onChange={(e) => setProdi(e.target.value)}
                       placeholder="Contoh: Manajemen"
-                      className="w-full rounded-xl border border-warm-border px-3 py-2 text-sm text-charcoal focus:border-royal-navy focus:outline-none"
+                      className="min-h-11 w-full rounded-xl border border-warm-border px-3 text-base text-charcoal focus:border-royal-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus sm:text-sm"
                     />
                   </div>
                 )}
@@ -872,7 +1011,7 @@ export default function TenantsPage() {
                 {editingTenantId ? (
                   <div>
                     <span className="mb-1 block text-xs font-medium text-charcoal">Username</span>
-                    <p className="flex min-h-10 items-center rounded-xl border border-warm-border bg-warm-cream px-3 text-sm text-charcoal">
+                    <p className="flex min-h-11 items-center rounded-xl border border-warm-border bg-warm-cream px-3 text-sm text-charcoal">
                       {username ? `@${username}` : "Belum ada username"}
                     </p>
                   </div>
@@ -885,7 +1024,7 @@ export default function TenantsPage() {
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       placeholder="Opsional untuk akun manual"
-                      className="w-full rounded-xl border border-warm-border px-3 py-2 text-sm text-charcoal focus:border-royal-navy focus:outline-none"
+                      className="min-h-11 w-full rounded-xl border border-warm-border px-3 text-base text-charcoal focus:border-royal-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus sm:text-sm"
                     />
                   </div>
                 )}
@@ -899,7 +1038,7 @@ export default function TenantsPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Contoh: Kedai Padi"
-                    className="w-full rounded-xl border border-warm-border px-3 py-2 text-sm text-charcoal focus:border-royal-navy focus:outline-none"
+                    className="min-h-11 w-full rounded-xl border border-warm-border px-3 text-base text-charcoal focus:border-royal-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus sm:text-sm"
                   />
                 </div>
 
@@ -925,12 +1064,12 @@ export default function TenantsPage() {
                           setCategoryOpen(true);
                         }
                       }}
-                      className="flex h-10 w-full items-center justify-between rounded-xl border border-warm-border bg-soft-ivory pl-3 pr-0 text-left text-sm transition-colors hover:border-royal-navy cursor-pointer"
+                      className="flex h-11 w-full cursor-pointer items-center justify-between rounded-xl border border-warm-border bg-soft-ivory pl-3 pr-0 text-left text-sm transition-colors hover:border-royal-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
                     >
                       <span className={category ? "text-charcoal" : "text-descriptive"}>
                         {category || "Pilih kategori usaha"}
                       </span>
-                      <span aria-hidden="true" className="flex h-10 w-9 shrink-0 items-center justify-center rounded-r-[11px] border-l border-warm-border bg-warm-cream text-royal-navy">
+                      <span aria-hidden="true" className="flex h-11 w-10 shrink-0 items-center justify-center rounded-r-[11px] border-l border-warm-border bg-warm-cream text-royal-navy">
                         <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                           <path d={categoryOpen ? "m5 12.5 5-5 5 5" : "m5 7.5 5 5 5-5"} />
                         </svg>
@@ -1005,10 +1144,10 @@ export default function TenantsPage() {
                         setTenantTypeOpen(false);
                         setCategoryOpen(false);
                       }}
-                      className="flex h-10 w-full items-center justify-between rounded-xl border border-warm-border bg-soft-ivory pl-3 pr-0 text-left text-sm transition-colors hover:border-royal-navy cursor-pointer"
+                      className="flex h-11 w-full cursor-pointer items-center justify-between rounded-xl border border-warm-border bg-soft-ivory pl-3 pr-0 text-left text-sm transition-colors hover:border-royal-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
                     >
                       <span className="text-charcoal">{statusLabel(status)}</span>
-                      <span aria-hidden="true" className="flex h-10 w-9 shrink-0 items-center justify-center rounded-r-[11px] border-l border-warm-border bg-warm-cream text-royal-navy">
+                      <span aria-hidden="true" className="flex h-11 w-10 shrink-0 items-center justify-center rounded-r-[11px] border-l border-warm-border bg-warm-cream text-royal-navy">
                         <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                           <path d={statusOpen ? "m5 12.5 5-5 5 5" : "m5 7.5 5 5 5-5"} />
                         </svg>
@@ -1064,14 +1203,14 @@ export default function TenantsPage() {
                     value={contact}
                     onChange={(e) => setContact(e.target.value)}
                     placeholder="Contoh: 081234567890"
-                    className="w-full rounded-xl border border-warm-border px-3 py-2 text-sm text-charcoal focus:border-royal-navy focus:outline-none"
+                    className="min-h-11 w-full rounded-xl border border-warm-border px-3 text-base text-charcoal focus:border-royal-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus sm:text-sm"
                   />
                 </div>
               </div>
 
               </div>
 
-              <div className="flex shrink-0 justify-end gap-2.5 border-t border-warm-border bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6">
+              <div className="flex shrink-0 flex-col-reverse gap-2.5 border-t border-warm-border bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:flex-row sm:justify-end sm:px-6">
                 <button
                   type="button"
                   disabled={isSaving}
@@ -1079,17 +1218,17 @@ export default function TenantsPage() {
                     resetForm();
                     setIsModalOpen(false);
                   }}
-                  className="min-h-11 rounded-xl border border-warm-border px-4 py-2 text-sm font-medium text-charcoal hover:bg-soft-ivory"
+                  className="min-h-11 cursor-pointer rounded-xl border border-warm-border px-4 py-2 text-sm font-medium text-charcoal hover:bg-soft-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-royal-navy px-4 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover disabled:cursor-not-allowed disabled:opacity-70"
+                  className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-royal-navy px-4 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {isSaving && <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white motion-reduce:animate-none" />}
-                  {isSaving ? "Menyimpan…" : editingTenantId ? "Simpan Perubahan" : "Tambah Tenant"}
+                  {isSaving ? "Menyimpan..." : editingTenantId ? "Simpan Perubahan" : "Tambah Tenant"}
                 </button>
               </div>
             </form>
@@ -1102,26 +1241,32 @@ export default function TenantsPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="tenant-detail-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setDetailTenant(null);
+            }
+          }}
         >
-          <div className="w-full max-w-lg rounded-2xl border border-warm-border bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-warm-border pb-3">
+          <div className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-warm-border bg-white shadow-xl">
+            <div className="flex shrink-0 items-center justify-between border-b border-warm-border px-4 py-3 sm:px-6">
               <h2
                 id="tenant-detail-title"
-                className="text-lg font-semibold text-royal-navy"
+                className="text-base font-semibold text-royal-navy sm:text-lg"
               >
                 Detail Informasi Tenant
               </h2>
               <button
                 type="button"
                 onClick={() => setDetailTenant(null)}
-                className="rounded-lg px-2 py-1 text-sm text-descriptive hover:bg-soft-ivory cursor-pointer"
+                aria-label="Tutup detail tenant"
+                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl text-sm text-descriptive hover:bg-soft-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
               >
                 ✕
               </button>
             </div>
 
-            <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+            <dl className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto overscroll-contain px-4 py-4 text-sm sm:grid-cols-2 sm:px-6">
               <div>
                 <dt className="text-xs text-descriptive">No. Tenant</dt>
                 <dd className="mt-0.5 font-medium text-charcoal">
@@ -1154,13 +1299,13 @@ export default function TenantsPage() {
               </div>
               <div>
                 <dt className="text-xs text-descriptive">Nama Pemilik</dt>
-                <dd className="mt-0.5 font-medium text-charcoal">
+                <dd className="mt-0.5 break-words font-medium text-charcoal">
                   {detailTenant.picName}
                 </dd>
               </div>
               <div>
                 <dt className="text-xs text-descriptive">Username</dt>
-                <dd className="mt-0.5 text-charcoal">
+                <dd className="mt-0.5 break-words text-charcoal">
                   {detailTenant.username ? `@${detailTenant.username}` : "-"}
                 </dd>
               </div>
@@ -1172,13 +1317,13 @@ export default function TenantsPage() {
               </div>
               <div>
                 <dt className="text-xs text-descriptive">Program Studi</dt>
-                <dd className="mt-0.5 text-charcoal">
+                <dd className="mt-0.5 break-words text-charcoal">
                   {detailTenant.prodi || "-"}
                 </dd>
               </div>
               <div>
                 <dt className="text-xs text-descriptive">Nama Usaha</dt>
-                <dd className="mt-0.5 font-medium text-charcoal">
+                <dd className="mt-0.5 break-words font-medium text-charcoal">
                   {detailTenant.name}
                 </dd>
               </div>
@@ -1190,7 +1335,7 @@ export default function TenantsPage() {
               </div>
               <div>
                 <dt className="text-xs text-descriptive">Email</dt>
-                <dd className="mt-0.5 text-charcoal">
+                <dd className="mt-0.5 break-all text-charcoal">
                   {detailTenant.email || "-"}
                 </dd>
               </div>
@@ -1208,11 +1353,11 @@ export default function TenantsPage() {
               </div>
             </dl>
 
-            <div className="mt-5 flex justify-end border-t border-warm-border pt-4">
+            <div className="flex shrink-0 justify-end border-t border-warm-border bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6">
               <button
                 type="button"
                 onClick={() => setDetailTenant(null)}
-                className="rounded-xl bg-royal-navy px-4 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover cursor-pointer"
+                className="min-h-11 w-full cursor-pointer rounded-xl bg-royal-navy px-5 py-2 text-sm font-semibold text-white hover:bg-royal-navy-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus sm:w-auto"
               >
                 Tutup
               </button>
