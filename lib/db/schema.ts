@@ -197,6 +197,27 @@ export const tenantTransactions = pgTable(
   ],
 );
 
+/**
+ * Rekap manual harian tenant UMKM — tab UMKM di halaman /transactions, diisi
+ * admin dari catatan PJ lapangan. Bukan cashflow sistem (KWU): tidak terhubung
+ * ke pesanan/transaksi tenant, hanya angka pemasukan/pengeluaran harian.
+ */
+export const umkmRecaps = pgTable(
+  "umkm_recaps",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventDay: integer("event_day").notNull(),
+    tenantName: text("tenant_name").notNull(),
+    income: bigint("income", { mode: "number" }).notNull().default(0),
+    expense: bigint("expense", { mode: "number" }).notNull().default(0),
+    // Username admin yang mencatat — diisi dari sesi, bukan dari body.
+    recordedBy: text("recorded_by"),
+    createdAt,
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("idx_umkm_recaps_day_created").on(t.eventDay, t.createdAt)],
+);
+
 /** Tabel satu baris untuk pengaturan event. */
 export const settings = pgTable("settings", {
   id: text("id").primaryKey().default("main"),

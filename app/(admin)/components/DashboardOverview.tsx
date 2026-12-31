@@ -22,8 +22,7 @@ import { formatEventDate } from "@/lib/event-time";
 import { TransactionFormModal } from "@/app/(admin)/components/TransactionFormModal";
 import { EventDaySelect } from "@/app/(admin)/components/EventDaySelect";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
-import { useUmkmRecapStore } from "@/app/(admin)/lib/umkm-recap-store";
-import { calculateUmkmSummary } from "@/lib/umkm-recap";
+import { calculateUmkmSummary, type UmkmRecapSummary } from "@/lib/umkm-recap";
 
 interface HourlyBucket {
   label: string;
@@ -160,7 +159,6 @@ function MetricIcon({
 
 export function DashboardOverview() {
   const store = useAdminStore();
-  const umkmStore = useUmkmRecapStore();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isTopProductsOpen, setIsTopProductsOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -209,6 +207,30 @@ export function DashboardOverview() {
     };
   }, [store.isLoaded, hideData, store.settings.eventDayOneDate, store.settings.eventDayTwoDate]);
 
+  // Ringkasan rekap UMKM untuk kartu saldo gabungan — dihitung SQL di
+  // /api/admin/umkm-recaps, browser hanya menerima angkanya (limit=1: baris
+  // daftar tidak dipakai di sini).
+  const [umkmSummaries, setUmkmSummaries] = useState<Record<string, UmkmRecapSummary> | null>(null);
+  useEffect(() => {
+    if (!store.isLoaded || hideData) return;
+    let cancelled = false;
+    fetch("/api/admin/umkm-recaps?limit=1", { cache: "no-store", credentials: "same-origin" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Gagal memuat rekap UMKM.");
+        return (await response.json()) as { summaries?: Record<string, UmkmRecapSummary> };
+      })
+      .then((data) => {
+        if (!cancelled) setUmkmSummaries(data.summaries ?? {});
+      })
+      .catch(() => {
+        // Gagal memuat: kartu tampil nol, halaman tetap bisa dipakai.
+        if (!cancelled) setUmkmSummaries({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [store.isLoaded, hideData]);
+
   const baseMetrics = useMemo(() => {
     if (hideData) {
       return {
@@ -232,14 +254,11 @@ export function DashboardOverview() {
     : (overview ?? []).filter((entry) => entry.day === selectedEventDay), [overview, selectedEventDay]);
 
   const umkmSummary = useMemo(() => {
-    if (hideData) {
+    if (hideData || !umkmSummaries) {
       return calculateUmkmSummary([]);
     }
-    const filtered = selectedEventDay === "all"
-      ? umkmStore.recaps
-      : umkmStore.recaps.filter((recap) => recap.eventDay === selectedEventDay);
-    return calculateUmkmSummary(filtered);
-  }, [hideData, umkmStore.recaps, selectedEventDay]);
+    return umkmSummaries[String(selectedEventDay)] ?? calculateUmkmSummary([]);
+  }, [hideData, umkmSummaries, selectedEventDay]);
 
   const metrics = useMemo(() => {
     if (hideData) return baseMetrics;
