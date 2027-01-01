@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
@@ -92,4 +93,35 @@ export async function requireTenant(): Promise<
   const auth = await requireRole("tenant");
   if (!auth.ok) return auth;
   return { ok: true, user: auth.user, tenantId: auth.tenantId! };
+}
+
+/**
+ * Penjaga untuk API eksternal (aplikasi lain, mis. UTYGROWPATH_APP): cocokkan
+ * header `x-api-key` ke UTYGROWPATH_API_KEY dengan perbandingan waktu-konstan.
+ * Fail-closed — tanpa key di server, tidak ada yang bisa memanggil.
+ */
+export function requireApiKey(
+  request: Request,
+): { ok: true } | { ok: false; response: Response } {
+  const expected = process.env.UTYGROWPATH_API_KEY;
+  if (!expected) {
+    return {
+      ok: false,
+      response: Response.json(
+        { error: "API key belum dikonfigurasi di server." },
+        { status: 503 },
+      ),
+    };
+  }
+  const given = request.headers.get("x-api-key") ?? "";
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  // timingSafeEqual butuh panjang sama; beda panjang = sudah pasti salah.
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    return {
+      ok: false,
+      response: Response.json({ error: "API key tidak valid." }, { status: 401 }),
+    };
+  }
+  return { ok: true };
 }
