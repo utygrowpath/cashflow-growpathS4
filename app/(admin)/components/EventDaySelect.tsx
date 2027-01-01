@@ -13,12 +13,14 @@ export function EventDaySelect({
   options,
   value,
   onChange,
+  className = "w-full sm:w-48",
 }: {
   id: string;
   label: string;
   options: EventDayOption[];
   value: string;
   onChange: (value: string) => void;
+  className?: string;
 }) {
   const generatedId = useId().replaceAll(":", "");
   const listboxId = `${id}-${generatedId}-options`;
@@ -67,7 +69,7 @@ export function EventDaySelect({
   }
 
   return (
-    <div ref={rootRef} className="relative w-full sm:w-48">
+    <div ref={rootRef} className={`relative ${className}`}>
       <button
         id={id}
         type="button"
@@ -82,7 +84,7 @@ export function EventDaySelect({
           setOpen((current) => !current);
         }}
         onKeyDown={handleKeyDown}
-        className="flex min-h-11 w-full items-center justify-between rounded-xl border border-warm-border bg-white pl-3.5 pr-0 text-left text-sm text-charcoal transition-colors hover:border-royal-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+        className="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-xl border border-warm-border bg-white pl-3.5 pr-0 text-left text-sm text-charcoal transition-colors hover:border-royal-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
       >
         <span className="truncate pr-3 font-medium">{selectedOption?.label ?? "Pilih hari"}</span>
         <span aria-hidden="true" className="flex min-h-11 w-10 shrink-0 items-center justify-center rounded-r-[11px] border-l border-warm-border bg-warm-cream text-royal-navy">
