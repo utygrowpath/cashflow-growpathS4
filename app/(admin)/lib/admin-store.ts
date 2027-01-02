@@ -290,6 +290,39 @@ export async function deleteAdminTenant(id: string): Promise<void> {
   void load();
 }
 
+/**
+ * Reset password akun login tenant oleh Admin (tanpa password lama).
+ * Kontrak untuk tim backend: POST /api/admin/tenants/[id]/password
+ * Body: { newPassword: string } -> Response: { ok: true } atau { error: string }
+ */
+export async function resetAdminTenantPassword(
+  id: string,
+  newPassword: string
+): Promise<void> {
+  const response = await fetch(
+    `/api/admin/tenants/${encodeURIComponent(id)}/password`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ newPassword }),
+    }
+  );
+  const body = (await response.json().catch(() => null)) as {
+    error?: string;
+  } | null;
+  if (response.status === 404 && !body?.error) {
+    throw new Error(
+      "Endpoint backend POST /api/admin/tenants/[id]/password belum tersedia."
+    );
+  }
+  if (!response.ok) {
+    throw new Error(
+      body?.error ?? "Gagal mereset password tenant. Coba lagi."
+    );
+  }
+}
+
 export async function updateAdminSettings(
   partial: Partial<AdminSettings>
 ): Promise<void> {

@@ -14,6 +14,7 @@ import { formatPhoneDisplay } from "@/lib/cashflow";
 import { showModalWithContainerFocus } from "@/lib/dialog-focus";
 import { CLUSTER_OPTIONS, formatTenantNumber, TENANT_TYPE_LABELS, type TenantType } from "@/lib/tenant";
 import { RoleLoadingSkeleton } from "@/app/components/RoleLoadingSkeleton";
+import { TenantPasswordResetModal } from "@/app/(admin)/components/TenantPasswordResetModal";
 
 function formatShortDate(iso: string): string {
   const date = new Date(iso);
@@ -95,6 +96,7 @@ export default function TenantsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTenantId, setEditingTenantId] = useState<string | null>(null);
   const [detailTenant, setDetailTenant] = useState<Tenant | null>(null);
+  const [resetPasswordTenant, setResetPasswordTenant] = useState<Tenant | null>(null);
   const [tenantToDelete, setTenantToDelete] = useState<Tenant | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -556,7 +558,7 @@ export default function TenantsPage() {
                   </div>
                 </dl>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setDetailTenant(tenant)}
@@ -593,6 +595,25 @@ export default function TenantsPage() {
                       <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
                     </svg>
                     <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setResetPasswordTenant(tenant)}
+                    className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-warm-border bg-white px-2.5 text-xs font-semibold text-charcoal transition-colors hover:bg-soft-ivory active:bg-warm-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      className="h-4 w-4 shrink-0 text-royal-navy"
+                    >
+                      <circle cx="7.5" cy="15.5" r="4.5" />
+                      <path d="m21 2-9.6 9.6" />
+                      <path d="m15.5 7.5 3 3L22 7l-3-3" />
+                    </svg>
+                    <span>Reset Sandi</span>
                   </button>
                   <button
                     type="button"
@@ -715,6 +736,7 @@ export default function TenantsPage() {
                           type="button"
                           onClick={() => openEditModal(tenant)}
                           aria-label={`Edit ${tenant.name}`}
+                          title="Edit tenant"
                           className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-warm-border text-descriptive transition-colors hover:bg-soft-ivory hover:text-royal-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
                         >
                           <svg
@@ -727,6 +749,26 @@ export default function TenantsPage() {
                           >
                             <path d="M12 20h9" />
                             <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setResetPasswordTenant(tenant)}
+                          aria-label={`Reset password ${tenant.name}`}
+                          title="Reset password tenant"
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-warm-border text-descriptive transition-colors hover:bg-soft-ivory hover:text-royal-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+                        >
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            className="h-4 w-4"
+                          >
+                            <circle cx="7.5" cy="15.5" r="4.5" />
+                            <path d="m21 2-9.6 9.6" />
+                            <path d="m15.5 7.5 3 3L22 7l-3-3" />
                           </svg>
                         </button>
                         <button
@@ -1353,7 +1395,30 @@ export default function TenantsPage() {
               </div>
             </dl>
 
-            <div className="flex shrink-0 justify-end border-t border-warm-border bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6">
+            <div className="flex shrink-0 flex-col-reverse gap-2.5 border-t border-warm-border bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:flex-row sm:justify-between sm:px-6">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = detailTenant;
+                  setDetailTenant(null);
+                  setResetPasswordTenant(target);
+                }}
+                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-warm-border bg-soft-ivory px-4 py-2 text-sm font-semibold text-royal-navy transition-colors hover:bg-warm-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-focus"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="h-4 w-4 shrink-0"
+                >
+                  <circle cx="7.5" cy="15.5" r="4.5" />
+                  <path d="m21 2-9.6 9.6" />
+                  <path d="m15.5 7.5 3 3L22 7l-3-3" />
+                </svg>
+                <span>Reset Password</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setDetailTenant(null)}
@@ -1364,6 +1429,15 @@ export default function TenantsPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {resetPasswordTenant && (
+        <TenantPasswordResetModal
+          key={resetPasswordTenant.id}
+          tenant={resetPasswordTenant}
+          onClose={() => setResetPasswordTenant(null)}
+          onSuccess={(msg) => setFeedback(msg)}
+        />
       )}
 
       <dialog
